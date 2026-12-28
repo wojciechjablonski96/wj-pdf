@@ -1,0 +1,124 @@
+import { GAP, pageAt, pageCount, pageHeight } from './layout';
+import { computed, signal, untracked, type Signal } from './signals';
+
+/** What is at the top edge of the window. */
+interface Anchor {
+  /** From 0. */
+  readonly index: number;
+  /** How much of the page is above the edge, from 0 to 1. */
+  readonly part: number;
+  /** Pixels past the end of the page, when the edge is in the space after it. */
+  readonly past: number;
+}
+
+const START: Anchor = { index: 0, part: 0, past: 0 };
+
+/**
+ * Two positions this close are the same. The browser rounds the scroll position, the height of the
+ * content and that of the window, each on its own.
+ */
+const ROUNDING = 2;
+
+function isSameAnchor(a: Anchor, b: Anchor): boolean {
+  return a.index === b.index && a.part === b.part && a.past === b.past;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * The place of the reader in the document (D4). The anchor is the only state: the page and the
+ * scroll position are computed from it, so no zoom, resize or late page size can change the page.
+ *
+ * The owner calls `restore` after each render and each resize, before the browser can send a scroll
+ * event, and `scrolled` at each scroll event, with the height of the window already up to date.
+ */
+export class Place {
+  private readonly anchor = signal(START, { equal: isSameAnchor });
+
+  /** The layout that is in the DOM. After a zoom, `offsets` is ahead of it until the render. */
+  private rendered: Float64Array = new Float64Array(1);
+
+  /** The current page, from 1. Before a document is there, the page that was asked for. */
+  readonly page: Signal<number> = computed(() => {
+    const count = pageCount(this.offsets());
+    const page = this.anchor().index + 1;
+    return count === 0 ? page : Math.min(page, count);
+  });
+
+  /** The scroll position of the anchor in the newest layout. */
+  readonly top: Signal<number> = computed(() => this.topIn(this.offsets()));
+
+  constructor(
+    private readonly offsets: Signal<Float64Array>,
+    private readonly windowHeight: Signal<number>,
+  ) {}
+
+  /** The window was scrolled, by the reader or by `restore`: only the reader moves the anchor. */
+  scrolled(scrollTop: number): void {
+    untracked(() => {
+      const end = this.endOf(this.rendered);
+      // Safari goes past both ends, and comes back.
+      const top = clamp(scrollTop, 0, end);
+      if (Math.abs(top - this.topIn(this.rendered)) > ROUNDING) {
+        this.anchor.set(end - top <= ROUNDING ? this.lastAnchor() : this.anchorAt(top));
+      }
+    });
+  }
+
+  /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
+  goTo(page: number, position = 0): void {
+    const count = untracked(() => pageCount(this.offsets()));
+    const index = Math.trunc(page) - 1 || 0;
+    this.anchor.set({
+      index: clamp(index, 0, count === 0 ? Infinity : count - 1),
+      part: clamp(position || 0, 0, 1),
+      past: 0,
+    });
+  }
+
+  /**
+   * The newest layout is in the DOM. Returns the scroll position to set, which is the given one
+   * when the place is already right.
+   */
+  restore(scrollTop: number): number {
+    return untracked(() => {
+      this.rendered = this.offsets();
+      const top = this.top();
+      return Math.abs(top - scrollTop) > ROUNDING ? top : scrollTop;
+    });
+  }
+
+  private topIn(offsets: Float64Array): number {
+    const count = pageCount(offsets);
+    if (count === 0) {
+      return 0;
+    }
+    const { index, part, past } = this.anchor();
+    const page = Math.min(index, count - 1);
+    const top = offsets[page] + part * pageHeight(offsets, page) + past;
+    return Math.min(top, this.endOf(offsets));
+  }
+
+  /** The largest scroll position. */
+  private endOf(offsets: Float64Array): number {
+    return Math.max(0, offsets[pageCount(offsets)] - this.windowHeight());
+  }
+
+  private anchorAt(top: number): Anchor {
+    const index = pageAt(this.rendered, top);
+    const height = pageHeight(this.rendered, index);
+    const above = top - this.rendered[index];
+    return {
+      index,
+      part: Math.min(1, above / height),
+      past: clamp(above - height, 0, GAP),
+    };
+  }
+
+  /** At the end of the scroll the page is the last one, also when it is shorter than the window. */
+  private lastAnchor(): Anchor {
+    return { index: pageCount(this.rendered) - 1, part: 1, past: 0 };
+  }
+}

@@ -1,0 +1,267 @@
+import { pageOffsets, type Size } from './layout';
+import { Place } from './place';
+import { computed, signal } from './signals';
+
+const PORTRAIT: Size = { width: 600, height: 800 };
+const LANDSCAPE: Size = { width: 800, height: 600 };
+
+function pages(count: number, ...sizes: Size[]): Size[] {
+  return Array.from({ length: count }, (_, index) => sizes[index % sizes.length] ?? PORTRAIT);
+}
+
+/**
+ * A viewer and its browser, which rounds and limits the scroll position, and sends the scroll event
+ * only after the running code has ended.
+ */
+class Reader {
+  readonly sizes = signal<readonly Size[]>([]);
+  readonly scale = signal(1);
+  readonly height = signal(700);
+  readonly offsets = computed(() => pageOffsets(this.sizes(), this.scale()));
+  readonly place = new Place(this.offsets, this.height);
+  scrollTop = 0;
+  /** Heights in the DOM: they change with `render`. */
+  private contentHeight = 0;
+
+  constructor(sizes: readonly Size[] = []) {
+    this.sizes.set(sizes);
+    this.render();
+  }
+
+  /** What a component does after each render. */
+  render(): void {
+    this.contentHeight = Math.round(this.offsets()[this.sizes().length]);
+    const before = this.scrollTop;
+    this.moveTo(before);
+    this.moveTo(this.place.restore(this.scrollTop));
+    this.sendScroll(before);
+  }
+
+  scrollTo(top: number): void {
+    const before = this.scrollTop;
+    this.moveTo(top);
+    this.sendScroll(before);
+  }
+
+  goTo(page: number, position?: number): void {
+    this.place.goTo(page, position);
+    this.render();
+  }
+
+  zoom(scale: number): void {
+    this.scale.set(scale);
+    this.render();
+  }
+
+  resize(height: number): void {
+    this.height.set(height);
+    this.render();
+  }
+
+  /** The part of a page that is above the window. */
+  partOf(page: number): number {
+    const top = this.offsets()[page - 1];
+    return (this.scrollTop - top) / (this.offsets()[page] - top - 10);
+  }
+
+  get end(): number {
+    return Math.max(0, this.contentHeight - this.height());
+  }
+
+  private moveTo(top: number): void {
+    this.scrollTop = Math.min(this.end, Math.max(0, Math.round(top)));
+  }
+
+  private sendScroll(before: number): void {
+    if (this.scrollTop !== before) {
+      this.place.scrolled(this.scrollTop);
+    }
+  }
+}
+
+describe('Place', () => {
+  it('starts from page 1, with or without pages', () => {
+    for (const count of [0, 1, 2000]) {
+      const reader = new Reader(pages(count));
+      expect(reader.place.page()).toBe(1);
+      expect(reader.scrollTop).toBe(0);
+    }
+  });
+
+  it('follows the reader through 2,000 pages', () => {
+    const reader = new Reader(pages(2000, PORTRAIT, LANDSCAPE));
+    for (const page of [2, 3, 1000, 1999]) {
+      reader.scrollTo(reader.offsets()[page - 1] + 3);
+      expect(reader.place.page()).toBe(page);
+    }
+  });
+
+  it('does not move the reader, wherever they stop', () => {
+    const reader = new Reader(pages(10, PORTRAIT, LANDSCAPE));
+    reader.zoom(1.37);
+    for (let top = 0; top <= reader.end; top += 7) {
+      reader.scrollTo(top);
+      reader.render();
+      expect(reader.scrollTop).toBe(top);
+    }
+  });
+
+  it('follows a slow scroll', () => {
+    const reader = new Reader(pages(3));
+    for (let top = 1; top <= 900; top++) {
+      reader.scrollTo(top);
+    }
+    expect(reader.place.page()).toBe(2);
+    expect(reader.scrollTop).toBe(900);
+  });
+
+  it('keeps page and part through zooms', () => {
+    const reader = new Reader(pages(500, PORTRAIT, LANDSCAPE));
+    reader.goTo(41, 0.4);
+    for (const scale of [0.1, 3, 0.73, 10, 1]) {
+      reader.zoom(scale);
+      expect(reader.place.page()).toBe(41);
+      expect(Math.abs(reader.partOf(41) - 0.4) * 800 * scale).toBeLessThan(2.5);
+    }
+  });
+
+  it('keeps the page when the edge is in the space after it', () => {
+    const reader = new Reader(pages(50));
+    reader.scrollTo(reader.offsets()[7] - 5);
+    expect(reader.place.page()).toBe(7);
+    reader.zoom(10);
+    expect(reader.place.page()).toBe(7);
+    expect(reader.offsets()[7] - reader.scrollTop).toBeCloseTo(5, 0);
+  });
+
+  it('keeps the page through resizes', () => {
+    const reader = new Reader(pages(50));
+    reader.goTo(50);
+    for (const height of [2000, 300, 40_000, 700]) {
+      reader.resize(height);
+      expect(reader.place.page()).toBe(50);
+    }
+  });
+
+  it('is not moved by a late size of a page above', () => {
+    const reader = new Reader(pages(50));
+    reader.goTo(41, 0.5);
+    reader.sizes.update((sizes) => sizes.map((size, index) => (index === 3 ? LANDSCAPE : size)));
+    reader.render();
+    expect(reader.place.page()).toBe(41);
+    expect(reader.partOf(41)).toBeCloseTo(0.5, 2);
+  });
+
+  it('reads a scroll in the layout that is in the DOM, not in the newest one', () => {
+    const reader = new Reader(pages(50));
+    reader.goTo(20);
+    reader.scale.set(2);
+    // The reader scrolls before the render: page 21 starts here in the old layout.
+    reader.scrollTo(20 * 810 + 3);
+    expect(reader.place.page()).toBe(21);
+    reader.render();
+    expect(reader.place.page()).toBe(21);
+  });
+
+  it('is not moved when the browser limits the scroll before the resize is rendered', () => {
+    const reader = new Reader(pages(5, LANDSCAPE));
+    reader.goTo(5);
+    reader.height.set(1500);
+    reader.place.scrolled(reader.end);
+    expect(reader.place.page()).toBe(5);
+  });
+
+  describe('goTo', () => {
+    it('goes to a page', () => {
+      const reader = new Reader(pages(500));
+      reader.goTo(400);
+      expect(reader.place.page()).toBe(400);
+      expect(reader.scrollTop).toBe(399 * 810);
+    });
+
+    it('goes to a position in the current page', () => {
+      const reader = new Reader(pages(10));
+      reader.goTo(4);
+      reader.goTo(4, 0.5);
+      expect(reader.place.page()).toBe(4);
+      expect(reader.scrollTop).toBe(3 * 810 + 400);
+    });
+
+    it('reports the last page, also when it is shorter than the window', () => {
+      const reader = new Reader(pages(40, LANDSCAPE));
+      reader.goTo(40);
+      expect(reader.scrollTop).toBe(reader.end);
+      expect(reader.place.page()).toBe(40);
+      reader.goTo(39);
+      expect(reader.place.page()).toBe(39);
+    });
+
+    it('reports the page when the whole document is in the window', () => {
+      const reader = new Reader(pages(3));
+      reader.zoom(0.1);
+      reader.goTo(3);
+      expect(reader.scrollTop).toBe(0);
+      expect(reader.place.page()).toBe(3);
+    });
+
+    it('brings page and position within range', () => {
+      const reader = new Reader(pages(10));
+      const goTo = (page: number, position?: number) => {
+        reader.goTo(page, position);
+        return [reader.place.page(), Math.round(reader.partOf(reader.place.page()) * 100)];
+      };
+      expect(goTo(0)).toEqual([1, 0]);
+      expect(goTo(-3, -1)).toEqual([1, 0]);
+      expect(goTo(4.9, 7)).toEqual([4, 100]);
+      expect(goTo(NaN, NaN)).toEqual([1, 0]);
+      goTo(99);
+      expect(reader.place.page()).toBe(10);
+    });
+
+    it('keeps a page asked for before the document, then brings it within range', () => {
+      const reader = new Reader();
+      reader.goTo(41);
+      expect(reader.place.page()).toBe(41);
+      reader.sizes.set(pages(100));
+      reader.render();
+      expect(reader.place.page()).toBe(41);
+      expect(reader.scrollTop).toBe(40 * 810);
+      reader.sizes.set(pages(12));
+      reader.render();
+      expect(reader.place.page()).toBe(12);
+    });
+  });
+
+  describe('at the end of the scroll', () => {
+    it('is on the last page, and stays there', () => {
+      const reader = new Reader(pages(40, LANDSCAPE));
+      reader.scrollTo(reader.end);
+      expect(reader.place.page()).toBe(40);
+      for (const scale of [0.2, 3, 1]) {
+        reader.zoom(scale);
+        expect(reader.place.page()).toBe(40);
+        expect(reader.scrollTop).toBe(reader.end);
+      }
+    });
+
+    it('goes back to the page at the top edge when the reader scrolls up', () => {
+      const reader = new Reader(pages(40, LANDSCAPE));
+      reader.scrollTo(reader.end);
+      reader.scrollTo(reader.end - 20);
+      expect(reader.place.page()).toBe(39);
+    });
+
+    it('ignores a scroll past the two ends', () => {
+      const reader = new Reader(pages(40, LANDSCAPE));
+      reader.goTo(40);
+      reader.place.scrolled(reader.end + 80);
+      // Still at the start of page 40, not at its end.
+      reader.zoom(3);
+      expect(reader.place.page()).toBe(40);
+      expect(reader.partOf(40)).toBeCloseTo(0, 2);
+      reader.goTo(1);
+      reader.place.scrolled(-80);
+      expect(reader.place.top()).toBe(0);
+    });
+  });
+});
