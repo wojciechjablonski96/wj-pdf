@@ -7,6 +7,9 @@ import type { Drawing, RenderJob, RenderQueue } from './render-queue';
 /** Pixels in a canvas (D9). A cautious guess, until an iPhone is measured (#1). */
 export const MAX_CANVAS_PIXELS = 16_000_000;
 
+/** The longest side of a canvas in Firefox; the other browsers allow more. */
+const MAX_CANVAS_SIDE = 32_767;
+
 export interface PageCanvasOptions {
   readonly kind: RenderJob['kind'];
   /** The page cannot be drawn. */
@@ -64,7 +67,11 @@ export class PageCanvas {
   private sizeAt(scale: number): Size {
     const { width, height } = pageViewport(this.page, scale);
     const { maxPixels = MAX_CANVAS_PIXELS } = this.options;
-    const fit = Math.min(1, Math.sqrt(maxPixels / (width * height)));
+    const fit = Math.min(
+      1,
+      Math.sqrt(maxPixels / (width * height)),
+      MAX_CANVAS_SIDE / Math.max(width, height),
+    );
     return {
       width: Math.max(1, Math.floor(width * fit)),
       height: Math.max(1, Math.floor(height * fit)),
@@ -72,9 +79,15 @@ export class PageCanvas {
   }
 
   private start(size: Size): Drawing {
+    if (this.page.destroyed) {
+      // The document was closed while the job waited: pdf.js might never answer.
+      return { promise: Promise.resolve(), cancel: () => undefined };
+    }
     let isCancelled = false;
     let task: RenderTask | null = null;
     let canvas: HTMLCanvasElement | null = null;
+    // pdf.js also stops the drawing by itself, when the document is closed. There is nobody to tell.
+    const isStopped = () => isCancelled || this.page.destroyed;
 
     const attempt = async () => {
       canvas = createCanvas(size);
@@ -84,7 +97,7 @@ export class PageCanvas {
     const run = async () => {
       try {
         await attempt().catch((cause: unknown) => {
-          if (isCancelled || !task?.isWorkerRendering) {
+          if (isStopped() || !task?.isWorkerRendering) {
             throw cause;
           }
           // The render worker may have died. If so, pdf.js now draws on the main thread.
@@ -100,7 +113,9 @@ export class PageCanvas {
         if (!isCancelled) {
           this.discard(canvas);
           this.pending = null;
-          this.options.failed(cause);
+          if (!isStopped()) {
+            this.options.failed(cause);
+          }
         }
       }
     };

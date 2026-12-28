@@ -12,7 +12,11 @@ describe('DrawScale', () => {
     queries = new Map();
     vi.stubGlobal('matchMedia', (query: string) => ({
       addEventListener: (_: string, listener: () => void) => queries.set(query, listener),
-      removeEventListener: () => queries.delete(query),
+      removeEventListener: (_: string, listener: () => void) => {
+        if (queries.get(query) === listener) {
+          queries.delete(query);
+        }
+      },
     }));
     vi.spyOn(window, 'devicePixelRatio', 'get').mockImplementation(() => ratio);
     scale = new DrawScale();
@@ -79,6 +83,12 @@ describe('DrawScale', () => {
     scale.destroy();
     vi.runAllTimers();
     expect(scale.value()).toBe(1);
+    expect(queries.size).toBe(0);
+  });
+
+  it('stops also after a change of screen', () => {
+    moveToScreen(2);
+    scale.destroy();
     expect(queries.size).toBe(0);
   });
 });

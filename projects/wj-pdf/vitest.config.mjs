@@ -66,6 +66,8 @@ const folders = {
 };
 
 export default defineConfig({
+  // Above the longest wait of a test, so that a slow machine fails with the reason.
+  test: { testTimeout: 60_000 },
   plugins: [
     {
       name: 'wj-test-files',
