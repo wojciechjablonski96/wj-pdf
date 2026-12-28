@@ -1,0 +1,59 @@
+{
+  "name": "wj-pdf-workspace",
+  "scripts": {
+    "ng": "ng",
+    "build:pdf": "ng build wj-pdf",
+    "build:host": "npm run build:pdf && node scripts/install-packed.mjs && ng build host-angular",
+    "api:pdf": "npm run build:pdf && api-extractor run --local -c projects/wj-pdf/api-extractor.json",
+    "api:check": "api-extractor run -c projects/wj-pdf/api-extractor.json",
+    "fixtures": "node e2e/fixtures/make-pdf.mjs",
+    "test": "ng test wj-pdf",
+    "test:scripts": "node --test \"scripts/*.test.mjs\" \"e2e/**/*.test.mjs\"",
+    "test:contract": "playwright test",
+    "lint": "eslint . --max-warnings 0 && stylelint --allow-empty-input \"projects/**/*.css\" && tsc -p e2e/tsconfig.json",
+    "format": "prettier --write \"{projects,e2e,scripts}/**/*.{ts,html,css,js,mjs,json}\" \"*.{ts,js,json}\"",
+    "format:check": "prettier --check \"{projects,e2e,scripts}/**/*.{ts,html,css,js,mjs,json}\" \"*.{ts,js,json}\"",
+    "prepare": "husky"
+  },
+  "private": true,
+  "packageManager": "npm@11.17.0",
+  "dependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.2.7",
+    "@angular/compiler-cli": "^22.3.4",
+    "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "7.61.2",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.0.0",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "angular-eslint": "22.9.0",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "ng-packagr": "^22.3.0",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.66.1",
+    "prettier": "^3.10.3",
+    "stylelint": "^18.3.0",
+    "stylelint-config-standard": "^41.0.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@angular/build": {
+      "vite": "~8.3.7"
+    }
+  }
+}

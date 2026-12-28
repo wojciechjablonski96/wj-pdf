@@ -1,0 +1,26 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 4710;
+
+/** The contract tests: the same for the host of every framework, in three browser engines. */
+export default defineConfig({
+  testDir: 'e2e/contract',
+  fullyParallel: true,
+  forbidOnly: !!process.env['CI'],
+  // No retries: a test that passes only the second time is a defect to find.
+  retries: 0,
+  reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
+  webServer: {
+    command: `node e2e/serve.mjs dist/host-angular ${PORT}`,
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: false,
+    // Short: it fails when the host is not built (`npm run build:host`).
+    timeout: 10_000,
+  },
+});

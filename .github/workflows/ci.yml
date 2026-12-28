@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every job runs on a GitHub-hosted runner, never on a self-hosted one: a pull request from a fork
+# would run its code on that machine.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # An `if` cannot read a secret; the token itself goes to the analysis only.
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history: Sonar needs blame to tell new code from old
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # The unit tests run in Chromium through Playwright; its version follows the lock file.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test -- --watch=false --coverage --coverage-reporters=lcov
+      - run: npm run test:scripts
+      - run: npm run build:pdf
+      # Fails when the public API is not the one of its report: `npm run api:pdf` updates it.
+      - run: npm run api:check
+      # Secrets are not passed to pull requests from forks: skip the analysis there.
+      - if: env.HAS_SONAR_TOKEN == 'true'
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  # The packed library in its hosts, in Chromium, Firefox and WebKit.
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run fixtures
+      - run: npm run build:host
+      - run: npm run test:contract
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+
+  # The one check to require on main. A job skipped because of a failure would pass a required
+  # check: this job turns it into a failure.
+  ci-ok:
+    needs: [build, contract]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a needed job did not succeed
+        if: needs.build.result != 'success' || needs.contract.result != 'success'
+        run: exit 1

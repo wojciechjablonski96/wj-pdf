@@ -1,0 +1,30 @@
+{
+  "name": "@wojciechjablonski/pdf-viewer-angular",
+  "version": "0.0.0",
+  "description": "A PDF viewer component for Angular, built on signals and pdf.js, with no iframe.",
+  "license": "MIT",
+  "author": "Wojciech Jablonski",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wojciechjablonski96/wj-pdf.git",
+    "directory": "projects/wj-pdf"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "angular",
+    "pdf",
+    "pdf-viewer",
+    "pdfjs",
+    "signals"
+  ],
+  "peerDependencies": {
+    "@angular/common": "^22.2.0",
+    "@angular/core": "^22.2.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false
+}

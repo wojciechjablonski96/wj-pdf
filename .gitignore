@@ -19,6 +19,10 @@ npm-debug.log
 
 # Tests
 /coverage
+/e2e/fixtures/generated/
+/projects/wj-pdf/temp/
+/.scannerwork
+/.vitest/
 /bench-results
 /test-results
 /playwright-report

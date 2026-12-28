@@ -260,6 +260,8 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Test:** the smoke test opens the Angular host, built from the packed library, and finds the empty component.
 - **Done when:** CI is green in three browser engines, the API report exists, and an Angular import added to another core file
   fails the lint. Then `main` is protected and requires `ci-ok`.
+- **State:** GitHub does not protect branches of a private repository on the free plan. `main` is protected when the repository
+  becomes public, or with GitHub Pro. Until then `ci-ok` is checked by hand before a merge. The release job comes with step 11.
 
 ### Step 3: Signals, layout and place
 

@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "packageManager": "npm", "analytics": false },
+  "newProjectRoot": "projects",
+  "projects": {
+    "wj-pdf": {
+      "projectType": "library",
+      "root": "projects/wj-pdf",
+      "sourceRoot": "projects/wj-pdf/src",
+      "prefix": "wj",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": { "tsConfig": "projects/wj-pdf/tsconfig.lib.prod.json" },
+            "development": { "tsConfig": "projects/wj-pdf/tsconfig.lib.json" }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/wj-pdf/tsconfig.spec.json",
+            "browsers": ["ChromiumHeadless"]
+          }
+        }
+      }
+    },
+    "host-angular": {
+      "projectType": "application",
+      "root": "e2e/hosts/angular",
+      "sourceRoot": "e2e/hosts/angular/src",
+      "prefix": "host",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "e2e/hosts/angular/src/main.ts",
+            "index": "e2e/hosts/angular/src/index.html",
+            "outputPath": { "base": "dist/host-angular", "browser": "" },
+            "tsConfig": "e2e/hosts/angular/tsconfig.json"
+          }
+        }
+      }
+    }
+  }
+}
