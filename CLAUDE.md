@@ -43,7 +43,22 @@ the three browsers on Linux.
 - release-please will write the version and the changelog from step 11: never edit them by hand. Publishing on npm is for good:
   only when the owner asks.
 
-## Plugins
+## Analysis with egm, implementation with ecc
 
-`.claude/settings.json` enables `ecc` (workflow and code review) and `egm` (review of documents: `egm:egm-synthesizer`). This file
-wins where they differ.
+`.claude/settings.json` enables both plugins. This file wins where they differ.
+
+1. **Analysis of a feature: egm, before any code.** Write the analysis in `docs/analysis/<issue>-<short-slug>.md`, have it
+   reviewed by `egm:egm-synthesizer`, and correct it. Only the owner can start the `/egm:*` skills. Decisions go in the plan.
+2. **Implementation: the pipeline of ecc that fits the work.**
+
+   | Work                              | Skill                     |
+   | :-------------------------------- | :------------------------ |
+   | A new feature, a step of the plan | `ecc:orch-add-feature`    |
+   | Something that works must change  | `ecc:orch-change-feature` |
+   | A defect: first a test that fails | `ecc:orch-fix-defect`     |
+   | Same behaviour, better structure  | `ecc:orch-refine-code`    |
+
+   Each one stops twice for the owner: after the plan, and before the commit. The review is by `ecc:code-reviewer` and
+   `ecc:typescript-reviewer`; fix what is CRITICAL or HIGH before the commit.
+
+If a plugin is not loaded, say so before starting: do not replace it in silence.
