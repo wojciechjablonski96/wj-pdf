@@ -350,10 +350,16 @@ describe('PageCanvas, failure', () => {
     const queue = new RenderQueue(() => 0);
     const page = await (await open(SMALL)).getPage(1);
     const render = vi.spyOn(page, 'render');
+    let endOther = () => undefined as void;
+    const other = new Promise<void>((resolve) => (endOther = resolve));
+    const cancel = () => undefined;
+    queue.add({ kind: 'page', index: 0, start: () => ({ promise: other, cancel }) });
     canvasOf(page, {}, queue).draw(1);
     cleanUps.at(-1)!();
-    const next = vi.fn(() => ({ promise: Promise.resolve(), cancel: () => undefined }));
+    await until(() => expect(page.destroyed).toBe(true));
+    const next = vi.fn(() => ({ promise: Promise.resolve(), cancel }));
     queue.add({ kind: 'thumbnail', index: 0, start: next });
+    endOther();
     await until(() => expect(next).toHaveBeenCalled());
     expect(render).not.toHaveBeenCalled();
     expect(failed).not.toHaveBeenCalled();
