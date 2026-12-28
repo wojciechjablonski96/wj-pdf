@@ -1,6 +1,6 @@
 # wj-pdf: a PDF viewer component built on signals
 
-Status: draft, revised after [the egm review](reviews/wj-pdf-plan-review.md) of 2026-12-28. The name is a working name.
+Status: draft, revised after [the egm review](reviews/wj-pdf-plan-review.md) of 2026-12-28.
 
 ## Terms
 
@@ -119,8 +119,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   browser page, and each viewer adds and removes its own ranges.
 - **D12. Outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), read its
   signals and call `goTo`. An app that does not use them does not download them.
-- **D13. One package per framework.** `@wojciechjablonski/pdf-angular`, then `pdf-react` and `pdf-vue`. Each contains the
-  shared source; there is no shared npm package. This is #796 D5. Names are assumed.
+- **D13. One package per framework.** `@wojciechjablonski/pdf-viewer-angular`, then `pdf-viewer-react`
+  and `pdf-viewer-vue`. Each contains the
+  shared source; there is no shared npm package. This is #796 D5.
 - **D14. Angular 22.2 is the minimum**, the same as wj-grid, so that one app can use both.
 
 ### Public API of 0.1
@@ -181,13 +182,13 @@ Rules:
 
 The plan assumes the second column. Step 1 does not depend on any of them. Step 2 waits for the first two.
 
-| Decision       | Assumed                                                       |
-| :------------- | :------------------------------------------------------------ |
-| Name           | packages `@wojciechjablonski/pdf-*`, selector `wj-pdf-viewer` |
-| Repository     | its own, `wojciechjablonski96/wj-pdf`, private for now        |
-| Browsers       | the list in Goals                                             |
-| Fillable forms | after 1.0; they need pdf.js's `AnnotationLayer`               |
-| Printing       | after 1.0; it needs every page drawn at print resolution      |
+| Decision       | Assumed                                                                       |
+| :------------- | :---------------------------------------------------------------------------- |
+| Name           | decided: packages `@wojciechjablonski/pdf-viewer-*`, selector `wj-pdf-viewer` |
+| Repository     | its own, `wojciechjablonski96/wj-pdf`, private for now                        |
+| Browsers       | the list in Goals                                                             |
+| Fillable forms | after 1.0; they need pdf.js's `AnnotationLayer`                               |
+| Printing       | after 1.0; it needs every page drawn at print resolution                      |
 
 ## Detailed Implementation Plan
 
