@@ -88,13 +88,13 @@ export async function smallPages() {
   return document.save();
 }
 
-/** 40 landscape pages of 40,000 curves each: slow to draw on purpose. */
-export async function heavyPages() {
+/** Landscape pages of 40,000 curves each: slow to draw on purpose. */
+export async function heavyPages(count = 40) {
   const document = await PDFDocument.create();
   const random = randomFrom(7);
   const point = () => `${(random() * 842).toFixed(1)} ${(random() * 595).toFixed(1)}`;
   const color = () => `${random().toFixed(2)} ${random().toFixed(2)} ${random().toFixed(2)}`;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < count; i++) {
     const page = document.addPage([842, 595]);
     const curves = Array.from(
       { length: 40_000 },

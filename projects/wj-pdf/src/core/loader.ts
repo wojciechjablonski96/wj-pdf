@@ -1,8 +1,9 @@
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 
 import { assetUrls, drawsInWorker, setWorkers, type LoaderConfig } from './config';
 import { isWorkerMissing, toError, type WjPdfError } from './errors';
 import type { Size } from './layout';
+import { pageSize } from './page-viewport';
 import { batch, signal, type Signal } from './signals';
 
 /** A file to ask for with headers or cookies. */
@@ -36,17 +37,8 @@ interface Listener {
   progress(part: number | null): void;
 }
 
-/** CSS pixels, 96 for an inch, for a point of the document, 72 for an inch. */
-const PIXELS_PER_POINT = 96 / 72;
-
 const IDLE: LoadState = { status: 'idle' };
 const LOADING: LoadState = { status: 'loading' };
-
-/** The size of a page at a zoom of 1. */
-export function pageSize(page: PDFPageProxy): Size {
-  const { width, height } = page.getViewport({ scale: PIXELS_PER_POINT });
-  return { width, height };
-}
 
 /** The document of one viewer: at most one is open, or opening. */
 export class Loader {

@@ -3,13 +3,14 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
-import { smallPages } from '../../e2e/fixtures/make-pdf.mjs';
+import { heavyPages, smallPages } from '../../e2e/fixtures/make-pdf.mjs';
 
 const PDFJS = new URL('../../node_modules/pdfjs-dist/', import.meta.url);
 const ENCRYPTED = new URL('../../e2e/fixtures/encrypted.pdf', import.meta.url);
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', PDFJS), 'utf8'));
 const small = Buffer.from(await smallPages());
+const heavy = Buffer.from(await heavyPages(1));
 
 function send(response, body, headers = {}) {
   response.writeHead(200, { 'Content-Length': body.length, ...headers });
@@ -27,6 +28,7 @@ function sendPdfjs(response, path) {
 
 const documents = {
   'small.pdf': (response) => send(response, small),
+  'heavy.pdf': (response) => send(response, heavy),
   'encrypted.pdf': (response) => send(response, readFileSync(ENCRYPTED)),
   'damaged.pdf': (response) => send(response, Buffer.from('%PDF-1.7\nnothing of a document\n')),
   'unsized.pdf': (response) => {
@@ -49,6 +51,15 @@ const folders = {
   'old-pdfjs': (response, path) => {
     const worker = readFileSync(new URL(path, PDFJS), 'utf8').replaceAll(version, '6.0.0');
     send(response, Buffer.from(worker), { 'Content-Type': 'text/javascript' });
+  },
+  /** The render worker sends each slice of a drawing, not only what is ready every half second. */
+  'eager-pdfjs': (response, path) => {
+    const file = readFileSync(new URL(path.replace('.min.', '.'), PDFJS), 'utf8');
+    const eager = file.replace(/PARTIAL_FRAME_TIME = \d+/, 'PARTIAL_FRAME_TIME = 0');
+    if (path.includes('renderer') && eager === file) {
+      throw new Error('pdf.js no longer has PARTIAL_FRAME_TIME.');
+    }
+    send(response, Buffer.from(eager), { 'Content-Type': 'text/javascript' });
   },
   'no-renderer': (response, path) =>
     path.includes('renderer') ? response.writeHead(404).end() : sendPdfjs(response, path),

@@ -96,11 +96,11 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   truth. Scrolling by the user writes it. Zoom, resize, rotation, late page sizes and `goTo` set the scroll position from
   it, and the scroll events they cause do not write it. The current page is the one at the top edge of the window; when the
   user reaches the end of the scroll, it is the last page.
-- **D5. One render queue per viewer.** One drawing at a time. Jobs have a key and a priority: pages before thumbnails, then
+- **D5. One render queue per viewer.** One drawing at a time. Jobs have a priority: pages before thumbnails, then
   the nearest to the current page, the next before the previous. A job is cancelled when its page is unmounted. When
-  the render worker really draws, the canvas is shown while it is drawn; on the main thread, also after a fallback of pdf.js,
-  only when finished. A redraw replaces the old
-  canvas when finished.
+  the render worker really draws, which its first frame tells, the canvas is shown while it is drawn; on the main thread, also
+  after a fallback of pdf.js, only when finished. When the render worker breaks during a drawing, the page is drawn once
+  more. A redraw replaces the old canvas when finished.
 - **D6. Zoom is CSS first.** The old drawing is stretched at once, and pages are redrawn 150 ms after the scale stops
   changing. The scale of a drawing includes the pixel ratio of the screen, so a move to another screen redraws.
 - **D7. The app serves pdf.js's files.** `provideWjPdf()` says where, and the docs give the `angular.json` entry that
@@ -288,7 +288,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 5: Render queue
 
 - **Depends on:** 3.
-- **Files:** `core/render-queue.ts`, `core/page-canvas.ts`.
+- **Files:** `core/render-queue.ts`, `core/page-canvas.ts`, `core/draw-scale.ts`, `core/page-viewport.ts`.
 - **Do:** D5, D6 and D9.
 - **Test:** order by priority and distance; page and thumbnail with the same number do not replace each other; cancel while
   waiting and while drawing; a failed page does not stop the queue; every canvas is released, also of a cancelled redraw; on the
