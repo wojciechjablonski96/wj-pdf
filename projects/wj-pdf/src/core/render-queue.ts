@@ -39,10 +39,10 @@ export class RenderQueue {
   }
 
   private async next(): Promise<void> {
-    if (this.isBusy || this.waiting.size === 0) {
+    const job = this.first();
+    if (this.isBusy || !job) {
       return;
     }
-    const job = this.first();
     this.waiting.delete(job);
     this.isBusy = true;
     try {
@@ -54,9 +54,15 @@ export class RenderQueue {
     void this.next();
   }
 
-  private first(): RenderJob {
+  private first(): RenderJob | undefined {
     const current = this.current();
-    return [...this.waiting].reduce((best, job) => (compare(job, best, current) < 0 ? job : best));
+    let best: RenderJob | undefined;
+    for (const job of this.waiting) {
+      if (!best || compare(job, best, current) < 0) {
+        best = job;
+      }
+    }
+    return best;
   }
 }
 
