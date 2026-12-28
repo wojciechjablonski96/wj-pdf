@@ -1,0 +1,353 @@
+import { GlobalWorkerOptions, version } from 'pdfjs-dist';
+
+import type { LoaderConfig } from './config';
+import { Loader, type LoadState, type PasswordRequest, type WjPdfSource } from './loader';
+
+const ASSETS = '/wj-test/pdfjs/';
+const SMALL = '/wj-test/small.pdf';
+const ENCRYPTED = '/wj-test/encrypted.pdf';
+const A4 = { width: (595 * 96) / 72, height: (842 * 96) / 72 };
+
+/** The workers that are running, by address. */
+const workers = new Map<Worker, string>();
+const NativeWorker = globalThis.Worker;
+
+class CountedWorker extends NativeWorker {
+  constructor(url: string | URL, options?: WorkerOptions) {
+    super(url, options);
+    workers.set(this, String(url));
+  }
+
+  override terminate(): void {
+    workers.delete(this);
+    super.terminate();
+  }
+}
+
+const loaders: (() => void)[] = [];
+
+function loaderWith(config: Partial<LoaderConfig> = {}): Loader {
+  return new Loader({ assets: ASSETS, ...config });
+}
+
+/** Loads, and closes at the end of the test. */
+function load(loader: Loader, source: WjPdfSource, password?: string | null): () => void {
+  const close = loader.load(source, password);
+  loaders.push(close);
+  return close;
+}
+
+async function reach<S extends LoadState['status']>(loader: Loader, status: S) {
+  await vi.waitFor(() => expect(loader.state().status).toBe(status), 10_000);
+  return loader.state() as Extract<LoadState, { status: S }>;
+}
+
+async function failure(source: WjPdfSource, config?: Partial<LoaderConfig>) {
+  const loader = loaderWith(config);
+  load(loader, source);
+  return (await reach(loader, 'failed')).error;
+}
+
+async function noWorkers(): Promise<void> {
+  await vi.waitFor(() => expect([...workers.values()]).toEqual([]), 10_000);
+}
+
+async function bytesOf(url: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await fetch(url)).arrayBuffer());
+}
+
+/** Whether page 1 has ink once drawn. */
+async function draws({ document: pdf }: Extract<LoadState, { status: 'ready' }>): Promise<boolean> {
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 0.5 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  await page.render({ canvas, viewport }).promise;
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  return data.some((value, index) => index % 4 === 0 && value < 100);
+}
+
+beforeAll(() => {
+  globalThis.Worker = CountedWorker;
+});
+
+afterAll(() => {
+  globalThis.Worker = NativeWorker;
+});
+
+afterEach(async () => {
+  loaders.splice(0).forEach((close) => close());
+  await noWorkers();
+  GlobalWorkerOptions.workerSrc = '';
+  GlobalWorkerOptions.rendererSrc = '';
+  GlobalWorkerOptions.workerPort = null;
+});
+
+it('Loader opens a document, and says the size of page 1 at 96 pixels an inch', async () => {
+  const loader = loaderWith();
+  expect(loader.state()).toEqual({ status: 'idle' });
+  load(loader, SMALL);
+  expect(loader.state()).toEqual({ status: 'loading' });
+  const ready = await reach(loader, 'ready');
+  expect(ready.document.numPages).toBe(3);
+  expect(ready.firstPage.width).toBeCloseTo(A4.width, 3);
+  expect(ready.firstPage.height).toBeCloseTo(A4.height, 3);
+  expect(await draws(ready)).toBe(true);
+});
+
+describe('Loader, source', () => {
+  it.each<[string, () => WjPdfSource | Promise<WjPdfSource>]>([
+    ['an address', () => SMALL],
+    ['a URL', () => new URL(SMALL, location.href)],
+    [
+      'a request with headers',
+      () => ({ url: '/wj-test/private.pdf', headers: { 'x-key': 'open' } }),
+    ],
+    ['a blob', async () => URL.createObjectURL(new Blob([(await bytesOf(SMALL)).slice()]))],
+  ])('is %s', async (_, source) => {
+    const loader = loaderWith();
+    load(loader, await source());
+    expect((await reach(loader, 'ready')).document.numPages).toBe(3);
+  });
+
+  it('is bytes, which the caller can still use', async () => {
+    const bytes = await bytesOf(SMALL);
+    const { length } = bytes;
+    for (let time = 0; time < 2; time++) {
+      const loader = loaderWith();
+      load(loader, bytes);
+      await reach(loader, 'ready');
+      expect(bytes.length).toBe(length);
+    }
+  });
+
+  it('is relative to the base of the page', async () => {
+    const base = document.createElement('base');
+    base.href = '/wj-test/';
+    document.head.append(base);
+    try {
+      const loader = loaderWith({ assets: 'pdfjs' });
+      load(loader, 'small.pdf');
+      await reach(loader, 'ready');
+    } finally {
+      base.remove();
+    }
+  });
+});
+
+describe('Loader, progress', () => {
+  it('ends at 1', async () => {
+    const loader = loaderWith();
+    load(loader, SMALL);
+    expect(loader.progress()).toBeNull();
+    await vi.waitFor(() => expect(loader.progress()).toBe(1), 10_000);
+  });
+
+  it('is unknown when the server does not say the size', async () => {
+    const loader = loaderWith();
+    load(loader, '/wj-test/unsized.pdf');
+    const seen = new Set<number | null>();
+    while (loader.state().status === 'loading') {
+      seen.add(loader.progress());
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(loader.state().status).toBe('ready');
+    expect([...seen].filter((part) => part !== null && part < 1)).toEqual([]);
+    expect(seen).toContain(null);
+  });
+});
+
+describe('Loader, password', () => {
+  async function ask(loader: Loader, before?: PasswordRequest): Promise<PasswordRequest> {
+    await vi.waitFor(() => {
+      const state = loader.state();
+      expect(state.status === 'password' && state.request !== before).toBe(true);
+    }, 10_000);
+    return (loader.state() as Extract<LoadState, { status: 'password' }>).request;
+  }
+
+  it('is asked for, again and again until it is right', async () => {
+    const loader = loaderWith();
+    load(loader, ENCRYPTED);
+    const first = await ask(loader);
+    expect(first.reason).toBe('needed');
+    first.submit('wrong');
+    expect(loader.state().status).toBe('loading');
+    const second = await ask(loader, first);
+    expect(second.reason).toBe('wrong');
+    second.submit('wrong');
+    const third = await ask(loader, second);
+    expect(third.reason).toBe('wrong');
+    third.submit('sesame');
+    expect((await reach(loader, 'ready')).document.numPages).toBe(3);
+  });
+
+  it('is not asked for when it was given', async () => {
+    const loader = loaderWith();
+    load(loader, ENCRYPTED, 'sesame');
+    const states = new Set<string>();
+    while (loader.state().status !== 'ready') {
+      states.add(loader.state().status);
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect([...states]).toEqual(['loading']);
+  });
+
+  it('is wrong when the one given is wrong', async () => {
+    const loader = loaderWith();
+    load(loader, ENCRYPTED, 'wrong');
+    expect((await ask(loader)).reason).toBe('wrong');
+  });
+
+  it('takes the first answer only', async () => {
+    const loader = loaderWith();
+    load(loader, ENCRYPTED);
+    const first = await ask(loader);
+    first.submit('wrong');
+    const second = await ask(loader, first);
+    first.submit('sesame');
+    expect(loader.state()).toEqual({ status: 'password', request: second });
+  });
+
+  it('is not taken after closing', async () => {
+    const loader = loaderWith();
+    const close = load(loader, ENCRYPTED);
+    const request = await ask(loader);
+    close();
+    request.submit('sesame');
+    expect(loader.state()).toEqual({ status: 'idle' });
+    await noWorkers();
+  });
+});
+
+describe('Loader, failure', () => {
+  it.each<[string, WjPdfSource, object]>([
+    ['404', '/wj-test/none.pdf', { kind: 'network', httpStatus: 404 }],
+    ['401', '/wj-test/private.pdf', { kind: 'network', httpStatus: 401 }],
+    ['no network', 'http://127.0.0.1:1/x.pdf', { kind: 'network', httpStatus: undefined }],
+    ['a blob that is gone', 'blob:http://localhost/x', { kind: 'network', httpStatus: undefined }],
+    ['a connection that drops', '/wj-test/interrupted.pdf', { kind: 'network' }],
+    ['a damaged file', '/wj-test/damaged.pdf', { kind: 'invalid' }],
+    ['no bytes', new Uint8Array(), { kind: 'invalid' }],
+    ['an address that is not one', 'http://', { kind: 'unknown' }],
+  ])('is told: %s', async (_, source, expected) => {
+    expect(await failure(source)).toMatchObject(expected);
+    await noWorkers();
+  });
+
+  it('is told when the files of pdf.js are of another version', async () => {
+    const error = await failure(SMALL, { assets: '/wj-test/old-pdfjs/' });
+    expect(error.kind).toBe('version');
+    await noWorkers();
+  });
+
+  it('does not stop the next document', async () => {
+    const loader = loaderWith();
+    load(loader, '/wj-test/none.pdf');
+    await reach(loader, 'failed');
+    load(loader, SMALL);
+    expect(loader.state()).toEqual({ status: 'loading' });
+    await reach(loader, 'ready');
+  });
+});
+
+describe('Loader, change of document', () => {
+  it('tells nothing of the one that was replaced', async () => {
+    const loader = loaderWith();
+    const seen: LoadState[] = [];
+    const closeFirst = load(loader, '/wj-test/none.pdf');
+    load(loader, '/wj-test/stuck.pdf');
+    load(loader, ENCRYPTED);
+    load(loader, SMALL);
+    while (loader.state().status !== 'ready') {
+      seen.push(loader.state());
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(new Set(seen.map(({ status }) => status))).toEqual(new Set(['loading']));
+    closeFirst();
+    expect(loader.state().status).toBe('ready');
+  });
+
+  it('stops one that never arrives', async () => {
+    const loader = loaderWith();
+    const close = load(loader, '/wj-test/stuck.pdf');
+    await vi.waitFor(() => expect(workers.size).toBe(2), 10_000);
+    close();
+    expect(loader.state()).toEqual({ status: 'idle' });
+    await noWorkers();
+  });
+
+  it('leaves only the workers of the open one, after 20', async () => {
+    const loader = loaderWith();
+    for (let time = 1; time <= 20; time++) {
+      load(loader, time % 3 === 0 ? ENCRYPTED : SMALL, 'sesame');
+      if (time % 2 === 0) {
+        await reach(loader, 'ready');
+      }
+    }
+    await vi.waitFor(() => expect(workers.size).toBe(2), 10_000);
+    expect(await draws(await reach(loader, 'ready'))).toBe(true);
+  });
+});
+
+describe('Loader, workers', () => {
+  it('are the one that reads and the one that draws, with their version', async () => {
+    const loader = loaderWith();
+    load(loader, SMALL);
+    await reach(loader, 'ready');
+    expect([...workers.values()].map((url) => new URL(url).pathname + new URL(url).search)).toEqual(
+      [
+        `${ASSETS}build/pdf.worker.min.mjs?v=${version}`,
+        `${ASSETS}build/pdf.renderer.min.mjs?v=${version}`,
+      ],
+    );
+  });
+
+  it('do not draw when the app does not want it', async () => {
+    const loader = loaderWith({ renderWorker: false });
+    load(loader, SMALL);
+    expect(await draws(await reach(loader, 'ready'))).toBe(true);
+    expect(workers.size).toBe(1);
+  });
+
+  it('do not draw, also when something else in the page has set one', async () => {
+    GlobalWorkerOptions.rendererSrc = `${ASSETS}build/pdf.renderer.min.mjs`;
+    const loader = loaderWith({ renderWorker: false });
+    load(loader, SMALL);
+    await reach(loader, 'ready');
+    expect(workers.size).toBe(1);
+  });
+
+  it('may fail to draw: the main thread does it', async () => {
+    const loader = loaderWith({ assets: '/wj-test/no-renderer/' });
+    load(loader, SMALL);
+    expect(await draws(await reach(loader, 'ready'))).toBe(true);
+    expect(workers.size).toBe(1);
+  });
+
+  it('are those already set in the page, with a warning', async () => {
+    const set = new URL(`${ASSETS}build/pdf.worker.mjs`, location.href).href;
+    GlobalWorkerOptions.workerSrc = set;
+    const warn = vi.fn();
+    const loader = loaderWith({ warn });
+    load(loader, SMALL);
+    await reach(loader, 'ready');
+    expect([...workers.values()]).toContain(set);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(set));
+  });
+
+  it('are not the shared one of the page, which stays open', async () => {
+    const shared = new Worker(`${ASSETS}build/pdf.worker.mjs`, { type: 'module' });
+    GlobalWorkerOptions.workerPort = shared;
+    const loader = loaderWith();
+    load(loader, SMALL);
+    load(loader, SMALL);
+    await reach(loader, 'ready');
+    // Its own two, and the shared one.
+    await vi.waitFor(() => expect(workers.size).toBe(3), 10_000);
+    loaders.splice(0).forEach((close) => close());
+    await vi.waitFor(() => expect([...workers.keys()]).toEqual([shared]), 10_000);
+    shared.terminate();
+  });
+});

@@ -22,7 +22,9 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/wj-pdf/tsconfig.spec.json",
-            "browsers": ["ChromiumHeadless"]
+            "browsers": ["ChromiumHeadless"],
+            "isolate": true,
+            "runnerConfig": "projects/wj-pdf/vitest.config.mjs"
           }
         }
       }

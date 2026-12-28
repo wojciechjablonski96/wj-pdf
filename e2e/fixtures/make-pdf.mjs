@@ -1,5 +1,9 @@
 // Writes the documents of the contract tests in e2e/fixtures/generated/: `npm run fixtures`.
 // The content is the same at every run.
+//
+// encrypted.pdf is in the repository, because pdf-lib cannot encrypt. It is small.pdf with the password
+// "sesame" (AES 256), made with the library of qpdf 12. Its command should do the same:
+// `qpdf --encrypt sesame owner 256 -- generated/small.pdf encrypted.pdf`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib';
@@ -74,6 +78,16 @@ export async function mixedPages() {
   return document.save();
 }
 
+/** Three pages, A4 and one landscape in the middle. */
+export async function smallPages() {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.HelveticaBold);
+  [A4, [842, 595], A4].forEach((size, index) => {
+    document.addPage(size).drawText(`Page ${index + 1}`, { x: 40, y: 500, size: 48, font });
+  });
+  return document.save();
+}
+
 /** 40 landscape pages of 40,000 curves each: slow to draw on purpose. */
 export async function heavyPages() {
   const document = await PDFDocument.create();
@@ -94,6 +108,7 @@ export async function heavyPages() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
+  writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
   writeFileSync(new URL('mixed.pdf', FOLDER), await mixedPages());
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
 }

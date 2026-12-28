@@ -1,0 +1,198 @@
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+
+import { assetUrls, drawsInWorker, setWorkers, type LoaderConfig } from './config';
+import { isWorkerMissing, toError, type WjPdfError } from './errors';
+import type { Size } from './layout';
+import { batch, signal, type Signal } from './signals';
+
+/** A file to ask for with headers or cookies. */
+export interface WjPdfRequest {
+  readonly url: string | URL;
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Sends cookies also to another origin. */
+  readonly withCredentials?: boolean;
+}
+
+export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
+
+/** A new one for each question, also when the same wrong password is given twice. */
+export interface PasswordRequest {
+  readonly reason: 'needed' | 'wrong';
+  /** Answers. Only the first answer counts. */
+  submit(password: string): void;
+}
+
+export type LoadState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'password'; readonly request: PasswordRequest }
+  | { readonly status: 'ready'; readonly document: PDFDocumentProxy; readonly firstPage: Size }
+  | { readonly status: 'failed'; readonly error: WjPdfError };
+
+/** What happens to a document while it opens. Nothing is told after it is closed. */
+interface Listener {
+  state(state: LoadState): void;
+  /** From 0 to 1, or `null` when the size of the file is unknown. */
+  progress(part: number | null): void;
+}
+
+/** CSS pixels, 96 for an inch, for a point of the document, 72 for an inch. */
+const PIXELS_PER_POINT = 96 / 72;
+
+const IDLE: LoadState = { status: 'idle' };
+const LOADING: LoadState = { status: 'loading' };
+
+/** The size of a page at a zoom of 1. */
+export function pageSize(page: PDFPageProxy): Size {
+  const { width, height } = page.getViewport({ scale: PIXELS_PER_POINT });
+  return { width, height };
+}
+
+/** The document of one viewer: at most one is open, or opening. */
+export class Loader {
+  private readonly current = signal<LoadState>(IDLE);
+  private readonly part = signal<number | null>(null);
+  private closeCurrent: () => void = () => undefined;
+
+  readonly state: Signal<LoadState> = this.current;
+  /** How much of the file has arrived, from 0 to 1, or `null` when it is unknown. */
+  readonly progress: Signal<number | null> = this.part;
+
+  constructor(private readonly config: LoaderConfig) {}
+
+  /** Opens a document in the place of the one that is open. Returns what closes it. */
+  load(source: WjPdfSource, password: string | null = null): () => void {
+    this.closeCurrent();
+    this.reset(LOADING);
+    const close = open(this.config, source, password, {
+      state: (state) => this.current.set(state),
+      progress: (part) => this.part.set(part),
+    });
+    this.closeCurrent = close;
+    return () => {
+      close();
+      if (this.closeCurrent === close) {
+        this.reset(IDLE);
+      }
+    };
+  }
+
+  private reset(state: LoadState): void {
+    batch(() => {
+      this.current.set(state);
+      this.part.set(null);
+    });
+  }
+}
+
+/** Opens a document, and returns what closes it and stops its workers, at any moment (D8). */
+function open(
+  config: LoaderConfig,
+  source: WjPdfSource,
+  password: string | null,
+  listener: Listener,
+): () => void {
+  let isClosed = false;
+  /** The file was asked for, and none of it has arrived. */
+  let isWaiting = false;
+  let release: () => Promise<void> = async () => undefined;
+
+  const close = () => {
+    if (!isClosed) {
+      isClosed = true;
+      // pdf.js rejects when it is stopped in the middle of something: there is nobody to tell.
+      release().catch(() => undefined);
+    }
+  };
+
+  const watch = (task: PDFDocumentLoadingTask, needed: number) => {
+    task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
+      isWaiting &&= loaded === 0;
+      if (!isClosed) {
+        listener.progress(total > 0 ? Math.min(1, loaded / total) : null);
+      }
+    };
+    task.onPassword = (answer: (password: string) => void, reason: number) => {
+      let isAnswered = false;
+      const submit = (value: string) => {
+        if (!isAnswered && !isClosed) {
+          isAnswered = true;
+          listener.state(LOADING);
+          answer(value);
+        }
+      };
+      if (!isClosed) {
+        const request: PasswordRequest = { reason: reason === needed ? 'needed' : 'wrong', submit };
+        listener.state({ status: 'password', request });
+      }
+    };
+  };
+
+  const run = async () => {
+    const pdfjs = await import('pdfjs-dist');
+    if (isClosed) {
+      return;
+    }
+    const urls = assetUrls(config.assets, pdfjs.version, document.baseURI);
+    setWorkers(pdfjs.GlobalWorkerOptions, urls, config);
+    // A worker for each document, also when the page has a shared `workerPort`: pdf.js refuses to
+    // open a document on a port while the one before is being closed.
+    const worker = new pdfjs.PDFWorker();
+    release = async () => worker.destroy();
+    // Until `getDocument` listens to it, a worker stopped early would be an unhandled rejection.
+    worker.promise.catch(() => undefined);
+    const task = pdfjs.getDocument({
+      ...fileOf(source),
+      password: password ?? undefined,
+      worker,
+      disableWorkerRendering: !drawsInWorker(config),
+      cMapUrl: urls.cMaps,
+      standardFontDataUrl: urls.fonts,
+      wasmUrl: urls.wasm,
+      iccUrl: urls.colorProfiles,
+    });
+    release = () => task.destroy().finally(() => worker.destroy());
+    watch(task, pdfjs.PasswordResponses.NEED_PASSWORD);
+
+    isWaiting = !(source instanceof Uint8Array);
+    const pdf = await task.promise;
+    const firstPage = pageSize(await pdf.getPage(1));
+    if (!isClosed) {
+      listener.state({ status: 'ready', document: pdf, firstPage });
+    }
+  };
+
+  run().catch((cause: unknown) => {
+    if (isClosed) {
+      return;
+    }
+    close();
+    if (isWorkerMissing(cause)) {
+      config.warn?.(
+        `The files of pdf.js are not in "${config.assets}": check the "assets" of provideWjPdf(). ` +
+          'Reload the page after that, because pdf.js does not try again.',
+      );
+    }
+    listener.state({ status: 'failed', error: toError(cause, isWaiting) });
+  });
+
+  return close;
+}
+
+/** What to open, in the words of pdf.js. */
+function fileOf(source: WjPdfSource) {
+  if (source instanceof Uint8Array) {
+    // A copy: pdf.js gives the bytes to its worker, and the caller would be left with none.
+    return { data: new Uint8Array(source) };
+  }
+  if (typeof source === 'string' || source instanceof URL) {
+    return { url: absolute(source) };
+  }
+  const { url, headers, withCredentials } = source;
+  return { url: absolute(url), httpHeaders: { ...headers }, withCredentials };
+}
+
+/** Like every other address in the page, from `<base href>`; pdf.js would ignore it. */
+function absolute(url: string | URL): string {
+  return new URL(url, document.baseURI).href;
+}
