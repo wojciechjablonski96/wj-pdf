@@ -1,5 +1,8 @@
 # Compiled output
 dist/
+dist-*/
+/docs/analysis/spike/public/*.pdf
+/docs/analysis/spike/package-lock.json
 /tmp
 /out-tsc
 .angular/

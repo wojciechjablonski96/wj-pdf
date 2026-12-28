@@ -1,0 +1,128 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "window": [
+   1002,
+   906
+  ],
+  "dpr": 1.5,
+  "screen": [
+   1707,
+   1067
+  ],
+  "secure": true,
+  "offscreen": true,
+  "highlight": true,
+  "longtask": true,
+  "modern": {
+   "mapUpsert": true,
+   "float16": true,
+   "hexBytes": true,
+   "promiseTry": true,
+   "mathSum": true,
+   "urlParse": true
+  }
+ },
+ "results": [
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 1,
+   "first": 296.9000000022352,
+   "finished": 290.9000000022352,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 8.400000002235174,
+   "max": 63.5,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 1.4000000022351742,
+   "seconds": 25.996300000000744,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 1,
+   "first": 176.70000000298023,
+   "finished": 164.90000000223517,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 11,
+   "max": 37.399999998509884,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 0.5,
+   "seconds": 26.00220000000298,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 2,
+   "first": 168.10000000149012,
+   "finished": 167.30000000074506,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 8.5,
+   "max": 39.599999997764826,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 0.6000000014901161,
+   "seconds": 25.98360000000149,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 2,
+   "first": 271.8999999985099,
+   "finished": 263.29999999701977,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 17.399999998509884,
+   "max": 84,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 0.5,
+   "seconds": 26.013099999997763,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  }
+ ],
+ "started": null,
+ "partial": null
+}

@@ -1,0 +1,11 @@
+// Opens the bench in the browsers installed on this PC, in a window and with a new profile: `node bench-installed.mjs firefox chrome edge`
+import { spawn, execFileSync } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { start } from './serve.mjs';
+const server = await start(4710), found = () => (existsSync('results') ? readdirSync('results') : []);
+// Edge opens its own welcome tabs in front, and a hidden tab gets no frames: an app window has no tabs.
+const app = (name) => (name === 'edge' ? '--app=' : ''), chromium = (d) => [`--user-data-dir=${d}`, '--no-first-run', '--no-default-browser-check', '--disable-backgrounding-occluded-windows', '--window-size=1016,1000', '--window-position=40,20'];
+const B = { firefox: ['C:/Program Files/Mozilla Firefox/firefox.exe', (d) => { writeFileSync(join(d, 'user.js'), 'user_pref("widget.windows.window_occlusion_tracking.enabled", false);user_pref("browser.aboutwelcome.enabled", false);user_pref("browser.shell.checkDefaultBrowser", false);user_pref("datareporting.policy.dataSubmissionEnabled", false);user_pref("termsofuse.bypassNotification", true);'); return ['-no-remote', '-wait-for-browser', '-profile', d, '-width', '1016', '-height', '1000']; }],
+  chrome: ['C:/Program Files/Google/Chrome/Application/chrome.exe', chromium], edge: ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', chromium] };
+for (const name of process.argv.slice(2)) { const before = found().length, [exe, args] = B[name], p = spawn(exe, [...args(mkdtempSync(join(tmpdir(), 'wj-bench-'))), app(name) + 'http://localhost:4710/' + (process.env.ONLY ? `modern/?bench=start&only=${process.env.ONLY}` : '')], { stdio: 'ignore' }); console.log(name, 'pid', p.pid);
+  const end = Date.now() + 420000; while (Date.now() < end && found().length === before) await new Promise((r) => setTimeout(r, 1000)); if (found().length === before) console.log(name, 'NO RESULT');
+  await new Promise((r) => setTimeout(r, 1500)); try { execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} }
+server.close(); server.closeAllConnections();

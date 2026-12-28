@@ -1,0 +1,436 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "window": [
+   1002,
+   963
+  ],
+  "dpr": 1.5,
+  "screen": [
+   1707,
+   1067
+  ],
+  "secure": true,
+  "offscreen": true,
+  "highlight": true,
+  "longtask": true,
+  "modern": {
+   "mapUpsert": true,
+   "float16": true,
+   "hexBytes": true,
+   "promiseTry": true,
+   "mathSum": true,
+   "urlParse": true
+  }
+ },
+ "results": [
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 1,
+   "first": 362.0999999977648,
+   "finished": 361.0999999977648,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 7.699999999254942,
+   "max": 91.60000000149012,
+   "pages": 15,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "main",
+   "n": 1,
+   "first": 175.70000000298023,
+   "finished": 154.60000000149012,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 23.100000001490116,
+   "max": 145.19999999925494,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "worker",
+   "n": 1,
+   "first": 246.89999999850988,
+   "finished": 237.69999999925494,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 7.800000000745058,
+   "max": 84.19999999925494,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "main",
+   "n": 1,
+   "first": 336.5,
+   "finished": 315.19999999925494,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 10.100000001490116,
+   "max": 119.60000000149012,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 2,
+   "first": 245.60000000149012,
+   "finished": 243.89999999850988,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 5.900000002235174,
+   "max": 43.5,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "main",
+   "n": 2,
+   "first": 203.80000000074506,
+   "finished": 186,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 6.899999998509884,
+   "max": 29.200000002980232,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "worker",
+   "n": 2,
+   "first": 234.30000000074506,
+   "finished": 223.69999999925494,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 6.200000002980232,
+   "max": 85,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "main",
+   "n": 2,
+   "first": 206.30000000074506,
+   "finished": 185.30000000074506,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 7.5,
+   "max": 35.79999999701977,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 3,
+   "first": 231.89999999850988,
+   "finished": 230.09999999776483,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 6,
+   "max": 101.69999999925494,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "modern",
+   "renderer": "main",
+   "n": 3,
+   "first": 188.30000000074506,
+   "finished": 177.30000000074506,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 7.699999999254942,
+   "max": 29,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "worker",
+   "n": 3,
+   "first": 245.19999999925494,
+   "finished": 238,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 8.100000001490116,
+   "max": 72.5,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "text",
+   "build": "legacy",
+   "renderer": "main",
+   "n": 3,
+   "first": 276.80000000074506,
+   "finished": 255,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 9.100000001490116,
+   "max": 34.80000000074506,
+   "pages": 16,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "heavy",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 1,
+   "first": 1406.300000000745,
+   "finished": 1396.800000000745,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 4.899999998509884,
+   "max": 44.80000000074506,
+   "pages": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 1,
+   "first": 297,
+   "finished": 289.70000000298023,
+   "idle": 4.2000000000000455,
+   "p50": 4.199999999254942,
+   "p95": 9.300000000745058,
+   "max": 59.899999998509884,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 0.7999999970197678,
+   "seconds": 25.992599999997765,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "heavy",
+   "build": "modern",
+   "renderer": "main",
+   "n": 1,
+   "first": 1300.5,
+   "finished": 1251.300000000745,
+   "idle": 4.199999999999818,
+   "p50": 7.199999999254942,
+   "p95": 118.89999999850988,
+   "max": 131.89999999850988,
+   "pages": 8,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 1,
+   "first": 411.9000000022352,
+   "finished": 389.6000000014901,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 17.699999999254942,
+   "max": 88.39999999850988,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 0.5,
+   "seconds": 26.026699999999256,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "heavy",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 2,
+   "first": 1268.4000000022352,
+   "finished": 1265.800000000745,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 4.700000002980232,
+   "max": 33.600000001490116,
+   "pages": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 2,
+   "first": 294.30000000074506,
+   "finished": 288.80000000074506,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 9.5,
+   "max": 71.60000000149012,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 160.79999999701977,
+   "seconds": 26.61060000000149,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "heavy",
+   "build": "modern",
+   "renderer": "main",
+   "n": 2,
+   "first": 2655,
+   "finished": 2608,
+   "idle": 66.69999999999982,
+   "p50": 4.5,
+   "p95": 93.80000000074506,
+   "max": 139.5,
+   "pages": 5,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 2,
+   "first": 577.1000000014901,
+   "finished": 547.1000000014901,
+   "idle": 4.199999999999818,
+   "p50": 4.199999999254942,
+   "p95": 24.099999997764826,
+   "max": 83.90000000223517,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 139.5,
+   "seconds": 26.514099999997764,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "canvas-side",
+   "ok": 65453,
+   "bad": 65837,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "canvas-area",
+   "ok": 16318,
+   "bad": 16414,
+   "megapixels": 266.277124,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "canvas-many",
+   "ok": 100,
+   "megapixels": 400,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  }
+ ],
+ "started": null,
+ "partial": null
+}

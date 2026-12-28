@@ -92,7 +92,7 @@ export class PdfEngine {
     const isFirst = !!GlobalWorkerOptions.rendererSrc && !surface.firstChild; if (isFirst) surface.append(canvas);
     const task = page.render({ canvas, viewport, annotationMode: AnnotationMode.ENABLE, partialFrames: isFirst });
     // The old drawing stays, stretched by CSS, until the new one is ready.
-    task.promise.then(() => { for (const c of surface.querySelectorAll('canvas')) if (c !== canvas) { c.width = 0; c.remove(); } surface.append(canvas); }, (e: Error) => { if (e.name !== 'RenderingCancelledException') console.error('render', e); });
+    task.promise.then(() => { performance.mark(`wj-finished-${page.pageNumber - 1}`); for (const c of surface.querySelectorAll('canvas')) if (c !== canvas) { c.width = 0; c.remove(); } surface.append(canvas); }, (e: Error) => { if (e.name !== 'RenderingCancelledException') console.error('render', e); });
     return task;
   }
   private link(a: any, vp: any, host: HTMLElement) {

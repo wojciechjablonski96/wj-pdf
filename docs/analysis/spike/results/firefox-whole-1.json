@@ -1,0 +1,128 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0",
+  "window": [
+   1016,
+   915
+  ],
+  "dpr": 1.5,
+  "screen": [
+   1707,
+   1067
+  ],
+  "secure": true,
+  "offscreen": true,
+  "highlight": true,
+  "longtask": false,
+  "modern": {
+   "mapUpsert": true,
+   "float16": true,
+   "hexBytes": true,
+   "promiseTry": true,
+   "mathSum": true,
+   "urlParse": true
+  }
+ },
+ "results": [
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 1,
+   "first": 543,
+   "finished": 532,
+   "idle": 4.1599999999998545,
+   "p50": 4,
+   "p95": 16,
+   "max": 98,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 152,
+   "seconds": 27.409,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker",
+    "renderer"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 1,
+   "first": 421,
+   "finished": 386,
+   "idle": 4.160000000000082,
+   "p50": 8,
+   "p95": 21,
+   "max": 65,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 103,
+   "seconds": 26.211,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "worker",
+   "n": 2,
+   "first": 319,
+   "finished": 311,
+   "idle": 4.160000000000082,
+   "p50": 5,
+   "p95": 17,
+   "max": 81,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 117,
+   "seconds": 26.74,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "renderer",
+    "worker"
+   ]
+  },
+  {
+   "kind": "whole",
+   "build": "modern",
+   "renderer": "main",
+   "n": 2,
+   "first": 289,
+   "finished": 281,
+   "idle": 4.160000000000082,
+   "p50": 5,
+   "p95": 17,
+   "max": 59,
+   "stops": 21,
+   "blank": 0,
+   "long": [],
+   "slowestStop": 14,
+   "seconds": 26.024,
+   "page": 500,
+   "lastPage": true,
+   "canvases": 3,
+   "logs": [],
+   "workers": [
+    "worker"
+   ]
+  }
+ ],
+ "started": null,
+ "partial": null
+}
