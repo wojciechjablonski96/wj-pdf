@@ -1,1 +1,12 @@
-<wj-pdf-viewer />
+@if (isOpen()) {
+  <wj-pdf-viewer
+    [password]="password()"
+    [src]="src()"
+    [(page)]="page"
+    [(zoom)]="zoom"
+    (failed)="told('failed', plain($event))"
+    (loaded)="told('loaded', $event)"
+    (pageFailed)="told('pageFailed', $event.page)"
+    (passwordRequired)="asked($event)"
+  />
+}

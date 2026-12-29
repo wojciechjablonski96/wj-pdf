@@ -1,3 +1,13 @@
+/* The app decides the size and the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-viewer) {
+  position: relative;
+}
+
+/* Even the weakest rule wins over the one of the browser for `hidden`. */
+:where(.wj-pdf-viewer:not([hidden])) {
+  display: block;
+}
+
 /* The browser must not move the reader by itself: the engine keeps the place (D4). */
 .wj-pdf-scroller {
   overflow: auto;
@@ -5,6 +15,12 @@
 
   /* Without the space of the scrollbar, a page as wide as the window can show and hide it for ever. */
   scrollbar-gutter: stable;
+}
+
+/* Not `height: 100%`, which needs a height on each parent. */
+.wj-pdf-viewer > .wj-pdf-scroller {
+  position: absolute;
+  inset: 0;
 }
 
 /* As wide as the window, and not as the widest page: a wide page does not move the others. */
@@ -18,4 +34,9 @@
   right: 0;
   left: 0;
   margin-inline: auto;
+}
+
+/* Paper, before its drawing. */
+:where(.wj-pdf-page) {
+  background: #fff;
 }

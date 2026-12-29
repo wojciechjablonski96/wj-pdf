@@ -70,7 +70,7 @@ module.exports = defineConfig([
       'max-classes-per-file': 'off',
     },
   },
-  { files: ['e2e/hosts/**/*.ts'], rules: selectors('host') },
+  { files: ['e2e/{hosts,bench}/**/*.ts'], rules: selectors('host') },
   // Checked by scripts/core-imports.test.mjs.
   {
     files: ['projects/wj-pdf/src/core/**/*.ts'],

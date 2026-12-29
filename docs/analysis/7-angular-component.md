@@ -156,7 +156,7 @@ The app decides the size. The host of the component is `display: block` and `pos
 height on each parent. The content cannot stretch the host: a viewer without a height is 0 pixels high, and the README says it first.
 
 The rules for the host use the class `wj-pdf-viewer`, not the name of the element, which React and Vue do not have. They are inside
-`:where()`, without specificity: `position: absolute` written by the app wins.
+`:where()`, without specificity: `position: absolute` written by the app wins. `display: block` is not for a viewer with `hidden`, which it would show.
 
 A page has a white background, also in `:where()`: before its drawing it looks like paper and not like a hole.
 
@@ -232,10 +232,10 @@ where the three pages need the scrollbar only when there is none (Measures).
 - **Ours** is the host of the contract tests, already built from the packed library.
 - **ng2-pdf-viewer** 11.1.0 is a page of a few lines, the Angular project `bench-ng2` in `e2e/bench/`. The package becomes a dev dependency of the
   workspace. It is not a dependency of the library.
-- **Same work**: same files of pdf.js, whose two workers the page of ng2 sets by `window.pdfWorkerSrc` and `GlobalWorkerOptions.rendererSrc`, width of the window, and no text layer in ng2 (`[render-text]="false"`),
+- **Same work**: same files of pdf.js, whose two workers the page of ng2 sets by `window.pdfWorkerSrc` and `GlobalWorkerOptions.rendererSrc`, pages of the same width, and no text layer in ng2 (`[render-text]="false"`),
   because ours has none until step 8, which turns both on.
-- **`npm run bench`** builds both, does one run to warm up, then five runs of each case in alternated order, and prints the medians and
-  the ratios. First ink is the first dark pixel of the first canvas; frame p95 is over 150 steps of 60 px, one for each frame, made by a script. It
+- **`npm run bench`** builds both, does one run to warm up, then the runs of each case in alternated order, and prints the medians and
+  the ratios: 15 runs for the first ink, which changes by up to a third from run to run, and five for the scroll. First ink is the first dark pixel of the first canvas; frame p95 is over 150 steps of 60 px, one for each frame, made by a script. It
   prints also the longest frame, and the same p95 with 100 real wheel events, which see the cost of C4.
 - It does not run on CI, whose machine is shared: the numbers would not be comparable.
 
@@ -278,19 +278,19 @@ developer's machine, under the CSP. Firefox and WebKit were not tried: CI will b
 
 ## Files
 
-| File                                                                    | Content                                                                             |
-| :---------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
-| `core/engine.ts`, `core/wheel-zoom.ts`                                  | `zoomChanged`, `zoom` as a request; the new zoom of a wheel event, without DOM      |
-| `core/loader.ts`, `core/viewer.css`, `testing/engine-host.ts`           | the name of C6, also in the specs; the rules of C5; the new event                   |
-| `ng/viewer.ts`, `ng/viewer.html`                                        | the component                                                                       |
-| `ng/page-host.ts`, `ng/provide.ts`                                      | the directive; the provider, its token and the choice of `warn`; each with its spec |
-| `public-api.ts`, `etc/wj-pdf.api.md`                                    | C6                                                                                  |
-| `e2e/hosts/angular/**`, `angular.json`                                  | the host of C7, with the files of pdf.js in its `assets`                            |
-| `e2e/contract/host-api.ts`                                              | the type of C7                                                                      |
-| `e2e/contract/viewer.spec.ts`, `scrollbars.spec.ts`                     | the tests; `smoke.spec.ts` expects an empty component, and goes into the first      |
-| `e2e/serve.mjs`                                                         | C7                                                                                  |
-| `e2e/bench/**`, `package.json`, `package-lock.json`, `eslint.config.js` | C8, with its own `tsconfig.json` and the selectors of a host                        |
-| `README.md`, `projects/wj-pdf/README.md`, the plan                      | no longer "nothing works yet": `provideWjPdf`, `assets`, the height; the plan below |
+| File                                                                    | Content                                                                                                                   |
+| :---------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| `core/engine.ts`, `core/wheel-zoom.ts`                                  | `zoomChanged`, `zoom` as a request; the new zoom of a wheel event, without DOM                                            |
+| `core/loader.ts`, `core/viewer.css`, `testing/engine-host.ts`           | the name of C6, also in the specs; the rules of C5; the new event                                                         |
+| `ng/viewer.ts`, `ng/viewer.html`                                        | the component                                                                                                             |
+| `ng/page-host.ts`, `ng/provide.ts`, `ng/watch.ts`                       | the directive; the provider, its token and the choice of `warn`; the `Watch` of the engine                                |
+| `public-api.ts`, `etc/wj-pdf.api.md`                                    | C6                                                                                                                        |
+| `e2e/hosts/angular/**`, `angular.json`                                  | the host of C7, with the files of pdf.js in its `assets`                                                                  |
+| `e2e/contract/host-api.ts`                                              | the type of C7                                                                                                            |
+| `e2e/contract/viewer.spec.ts`, `scrollbars.spec.ts`                     | the tests, with `viewer-page.ts` for what they share; `smoke.spec.ts` expects an empty component, and goes into the first |
+| `e2e/serve.mjs`                                                         | C7                                                                                                                        |
+| `e2e/bench/**`, `package.json`, `package-lock.json`, `eslint.config.js` | C8, with its own `tsconfig.json` and the selectors of a host                                                              |
+| `README.md`, `projects/wj-pdf/README.md`, the plan                      | no longer "nothing works yet": `provideWjPdf`, `assets`, the height; the plan below                                       |
 
 ## Tests
 

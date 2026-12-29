@@ -4,15 +4,125 @@
 
 ```ts
 
+import { EnvironmentProviders } from '@angular/core';
 import * as i0 from '@angular/core';
+import { InputSignal } from '@angular/core';
+import { ModelSignal } from '@angular/core';
+import { OutputEmitterRef } from '@angular/core';
+import { Signal } from '@angular/core';
+
+// @public
+export function provideWjPdf(config: WjPdfConfig): EnvironmentProviders;
+
+// @public
+export interface WjPdfConfig {
+    readonly assets: string;
+    readonly renderWorker?: 'auto' | boolean;
+}
+
+// @public
+export class WjPdfError extends Error {
+    constructor(kind: WjPdfErrorKind, cause: unknown, httpStatus?: number | undefined);
+    // (undocumented)
+    readonly httpStatus?: number | undefined;
+    // (undocumented)
+    readonly kind: WjPdfErrorKind;
+    // (undocumented)
+    readonly name = "WjPdfError";
+}
+
+// @public
+export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
+
+// @public (undocumented)
+export interface WjPdfLoaded {
+    // (undocumented)
+    readonly pageCount: number;
+}
+
+// @public
+export interface WjPdfPageFailed {
+    // (undocumented)
+    readonly cause: unknown;
+    readonly page: number;
+}
+
+// @public
+export interface WjPdfPasswordRequest {
+    // (undocumented)
+    readonly reason: 'needed' | 'wrong';
+    submit(password: string): void;
+}
+
+// @public
+export interface WjPdfRequest {
+    // (undocumented)
+    readonly headers?: Readonly<Record<string, string>>;
+    // (undocumented)
+    readonly url: string | URL;
+    readonly withCredentials?: boolean;
+}
+
+// @public (undocumented)
+export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
+
+// @public (undocumented)
+export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 
 // @public
 export class WjPdfViewer {
+    constructor();
+    readonly effectiveZoom: Signal<number>;
+    readonly error: Signal<WjPdfError | null>;
+    readonly failed: OutputEmitterRef<WjPdfError>;
+    goTo(page: number, position?: number): void;
+    readonly loaded: OutputEmitterRef<WjPdfLoaded>;
+    readonly page: ModelSignal<number>;
+    readonly pageCount: Signal<number>;
+    readonly pageFailed: OutputEmitterRef<WjPdfPageFailed>;
+    readonly password: InputSignal<string | null>;
+    readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
+    readonly progress: Signal<number | null>;
+    readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
-    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfViewer, "wj-pdf-viewer", never, {}, {}, never, never, true, never>;
+    readonly status: Signal<WjPdfStatus>;
+    readonly zoom: ModelSignal<WjPdfZoom>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfViewer, "wj-pdf-viewer", never, {
+        "src": {
+            "alias": "src";
+            "required": false;
+            "isSignal": true;
+        };
+        "password": {
+            "alias": "password";
+            "required": false;
+            "isSignal": true;
+        };
+        "page": {
+            "alias": "page";
+            "required": false;
+            "isSignal": true;
+        };
+        "zoom": {
+            "alias": "zoom";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {
+        "page": "pageChange";
+        "zoom": "zoomChange";
+        "loaded": "loaded";
+        "failed": "failed";
+        "passwordRequired": "passwordRequired";
+        "pageFailed": "pageFailed";
+    }, never, never, true, never>;
     // (undocumented)
     static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfViewer, never>;
 }
+
+// @public
+export type WjPdfZoom = number | 'page-width';
 
 // (No @packageDocumentation comment for this package)
 

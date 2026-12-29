@@ -19,6 +19,7 @@ React and Vue come later, on the same engine.
 | `npm run build:host`                          | Builds and packs the library, then builds the host with it         |
 | `npm run fixtures`                            | Writes the test documents in `e2e/fixtures/generated/`             |
 | `npm run test:contract -- --project=chromium` | Contract tests; run `build:host` first                             |
+| `npm run bench`                               | Compares with ng2-pdf-viewer, by hand only; run `fixtures` first   |
 | `npm run api:pdf`                             | Updates the report of the public API, `projects/wj-pdf/etc/`       |
 
 Playwright's Firefox and WebKit are not signed, and Windows Smart App Control blocks them: do not work around it. CI runs

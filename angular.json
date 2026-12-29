@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
-  "cli": { "packageManager": "npm", "analytics": false },
+  "cli": {
+    "packageManager": "npm",
+    "analytics": false
+  },
   "newProjectRoot": "projects",
   "projects": {
     "wj-pdf": {
@@ -13,8 +16,12 @@
         "build": {
           "builder": "@angular/build:ng-packagr",
           "configurations": {
-            "production": { "tsConfig": "projects/wj-pdf/tsconfig.lib.prod.json" },
-            "development": { "tsConfig": "projects/wj-pdf/tsconfig.lib.json" }
+            "production": {
+              "tsConfig": "projects/wj-pdf/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/wj-pdf/tsconfig.lib.json"
+            }
           },
           "defaultConfiguration": "production"
         },
@@ -40,8 +47,45 @@
           "options": {
             "browser": "e2e/hosts/angular/src/main.ts",
             "index": "e2e/hosts/angular/src/index.html",
-            "outputPath": { "base": "dist/host-angular", "browser": "" },
-            "tsConfig": "e2e/hosts/angular/tsconfig.json"
+            "outputPath": {
+              "base": "dist/host-angular",
+              "browser": ""
+            },
+            "tsConfig": "e2e/hosts/angular/tsconfig.json",
+            "assets": [
+              {
+                "glob": "{build/pdf.worker.min.mjs,build/pdf.renderer.min.mjs,cmaps/*,standard_fonts/*,wasm/*,iccs/*}",
+                "input": "node_modules/pdfjs-dist",
+                "output": "pdfjs"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "bench-ng2": {
+      "projectType": "application",
+      "root": "e2e/bench/ng2",
+      "sourceRoot": "e2e/bench/ng2/src",
+      "prefix": "host",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "e2e/bench/ng2/src/main.ts",
+            "index": "e2e/hosts/angular/src/index.html",
+            "outputPath": {
+              "base": "dist/bench-ng2",
+              "browser": ""
+            },
+            "tsConfig": "e2e/bench/ng2/tsconfig.json",
+            "assets": [
+              {
+                "glob": "{build/pdf.worker.min.mjs,build/pdf.renderer.min.mjs,cmaps/*,standard_fonts/*,wasm/*,iccs/*}",
+                "input": "node_modules/pdfjs-dist",
+                "output": "pdfjs"
+              }
+            ]
           }
         }
       }

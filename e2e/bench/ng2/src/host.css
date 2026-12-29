@@ -1,0 +1,12 @@
+:host {
+  display: block;
+  height: 100vh;
+}
+
+/* The same width of page as ours, which leaves 12 px on each side, and 15 px for the scrollbar. */
+pdf-viewer {
+  position: relative;
+  display: block;
+  width: calc(100% - 39px);
+  height: 100%;
+}

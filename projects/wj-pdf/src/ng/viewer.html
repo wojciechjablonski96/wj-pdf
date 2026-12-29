@@ -1,0 +1,14 @@
+<div #scroller class="wj-pdf-scroller">
+  <div class="wj-pdf-content" [style.height.px]="engine.contentHeight()">
+    @for (page of engine.pages(); track page.index) {
+      <div
+        class="wj-pdf-page"
+        [engine]="engine"
+        [style.height.px]="page.height"
+        [style.top.px]="page.top"
+        [style.width.px]="page.width"
+        [wjPdfPage]="page.index"
+      ></div>
+    }
+  </div>
+</div>

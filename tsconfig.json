@@ -24,6 +24,7 @@
     { "path": "./projects/wj-pdf/tsconfig.lib.json" },
     { "path": "./projects/wj-pdf/tsconfig.spec.json" },
     { "path": "./e2e/hosts/angular/tsconfig.json" },
+    { "path": "./e2e/bench/ng2/tsconfig.json" },
     { "path": "./e2e/tsconfig.json" }
   ]
 }

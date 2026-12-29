@@ -1,12 +1,263 @@
-import { TestBed } from '@angular/core/testing';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
+import { frames } from '../../testing/engine-host';
+import type { WjPdfZoom } from '../core/engine';
+import { Loader, type WjPdfPasswordRequest, type WjPdfSource } from '../core/loader';
+import { provideWjPdf } from './provide';
 import { WjPdfViewer } from './viewer';
 
-describe('WjPdfViewer', () => {
-  it('renders an empty element', async () => {
-    const fixture = TestBed.createComponent(WjPdfViewer);
-    await fixture.whenStable();
+/** Pages of 800 by 600, with 10 pixels after each. */
+const THREE = '/wj-test/three.pdf';
+const FIFTY = '/wj-test/fifty.pdf';
+const ENCRYPTED = '/wj-test/encrypted.pdf';
 
-    expect((fixture.nativeElement as HTMLElement).childElementCount).toBe(0);
+const STYLES = 'wj-pdf-viewer { width: 1000px; height: 700px }';
+
+/** An app that keeps its state in signals, and writes down each output. */
+@Component({
+  imports: [WjPdfViewer],
+  template: `<wj-pdf-viewer
+    [password]="password()"
+    [src]="src()"
+    [(page)]="page"
+    [(zoom)]="zoom"
+    (failed)="told('failed', $event.kind)"
+    (loaded)="told('loaded', $event)"
+    (pageFailed)="told('pageFailed', $event.page)"
+    (passwordRequired)="asked($event)"
+  />`,
+  styles: STYLES,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class App {
+  readonly src = signal<WjPdfSource | null>(null);
+  readonly password = signal<string | null>(null);
+  readonly page = signal(1);
+  readonly zoom = signal<WjPdfZoom>(1);
+  readonly viewer = viewChild.required(WjPdfViewer);
+  readonly outputs: [name: string, value: unknown][] = [];
+  readonly requests: WjPdfPasswordRequest[] = [];
+
+  told(name: string, value: unknown): void {
+    this.outputs.push([name, value]);
+  }
+
+  asked(request: WjPdfPasswordRequest): void {
+    this.requests.push(request);
+    this.told('passwordRequired', request.reason);
+  }
+}
+
+/** An app without signals: only the outputs tell Angular that something has changed. */
+@Component({
+  imports: [WjPdfViewer],
+  template: `<p>{{ page }} at {{ zoom }}</p>
+    <wj-pdf-viewer [src]="src" [(page)]="page" [(zoom)]="zoom" />`,
+  styles: STYLES,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PlainApp {
+  readonly src = FIFTY;
+  page = 1;
+  zoom: WjPdfZoom = 1;
+}
+
+const elementOf = (fixture: ComponentFixture<unknown>) => fixture.nativeElement as HTMLElement;
+const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 10 });
+
+function scrollerOf(fixture: ComponentFixture<unknown>): HTMLElement {
+  const scroller = elementOf(fixture).querySelector<HTMLElement>('.wj-pdf-scroller');
+  if (!scroller) throw new Error('There is no scroller.');
+  return scroller;
+}
+
+function zoomIn(fixture: ComponentFixture<unknown>): void {
+  const init = { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -100 };
+  scrollerOf(fixture).dispatchEvent(new WheelEvent('wheel', init));
+}
+
+/** What all the documents of pdf.js have: it does not export the class. */
+async function anyDocument(): Promise<PDFDocumentProxy> {
+  const loader = new Loader({ assets: '/wj-test/pdfjs/' });
+  const close = loader.load(THREE);
+  await until(() => expect(loader.state().status).toBe('ready'));
+  const state = loader.state();
+  close();
+  return Object.getPrototypeOf(state.status === 'ready' && state.document);
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('WjPdfViewer', () => {
+  it('says what is missing without provideWjPdf()', () => {
+    expect(() => TestBed.createComponent(WjPdfViewer)).toThrow(
+      'wj-pdf-viewer needs provideWjPdf()',
+    );
+  });
+
+  describe('with provideWjPdf()', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({ providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' })] });
+    });
+
+    /** An app with these inputs from the start, when the document is open. */
+    async function opened(prepare: (app: App) => void = () => undefined) {
+      const fixture = TestBed.createComponent(App);
+      const app = fixture.componentInstance;
+      app.src.set(FIFTY);
+      prepare(app);
+      await until(() => expect(app.viewer().status()).toBe('ready'));
+      await frames(5);
+      return { app, fixture, viewer: app.viewer() };
+    }
+
+    it('shows the pages of a document', async () => {
+      const { app, fixture, viewer } = await opened((app) => app.src.set(THREE));
+      expect(viewer.pageCount()).toBe(3);
+      expect(viewer.progress()).toBe(1);
+      expect(viewer.error()).toBeNull();
+      expect(app.outputs).toEqual([['loaded', { pageCount: 3 }]]);
+      const pages = elementOf(fixture).querySelectorAll<HTMLElement>('.wj-pdf-page');
+      expect(Array.from(pages, ({ offsetTop }) => offsetTop)).toEqual([0, 610, 1220]);
+      await until(() => expect(pages[0].querySelector('canvas')).not.toBeNull());
+    });
+
+    it('starts from the page and the zoom of the app', async () => {
+      const { app, fixture, viewer } = await opened((app) => {
+        app.page.set(20);
+        app.zoom.set(0.5);
+      });
+      expect(viewer.effectiveZoom()).toBe(0.5);
+      expect(scrollerOf(fixture).scrollTop).toBe(19 * 310);
+      expect(app.page()).toBe(20);
+    });
+
+    it('follows the inputs that change', async () => {
+      const { app, fixture, viewer } = await opened();
+      app.page.set(9);
+      app.zoom.set(2);
+      await until(() => expect(scrollerOf(fixture).scrollTop).toBe(8 * 1210));
+      app.zoom.set('page-width');
+      await until(() => expect(viewer.effectiveZoom()).toBeGreaterThan(1.2));
+      app.src.set(THREE);
+      await until(() => expect(viewer.pageCount()).toBe(3));
+      expect(app.page()).toBe(1);
+      app.src.set(null);
+      await until(() => expect(viewer.status()).toBe('idle'));
+    });
+
+    it('tells the app the page and the zoom of the reader', async () => {
+      const { app, fixture } = await opened();
+      scrollerOf(fixture).scrollTop = 4 * 610;
+      await until(() => expect(app.page()).toBe(5));
+      zoomIn(fixture);
+      expect(app.zoom()).toBeCloseTo(Math.exp(0.1), 10);
+      await until(() =>
+        expect(scrollerOf(fixture).scrollTop).toBeCloseTo(4 * (600 * Math.exp(0.1) + 10), 0),
+      );
+      expect(app.page()).toBe(5);
+    });
+
+    it('goes to a part of a page', async () => {
+      const { app, fixture, viewer } = await opened();
+      viewer.goTo(3, 0.5);
+      expect(scrollerOf(fixture).scrollTop).toBe(2 * 610 + 300);
+      await until(() => expect(app.page()).toBe(3));
+    });
+
+    it('asks for the password, and takes it from the request or from the input', async () => {
+      const fixture = TestBed.createComponent(App);
+      const app = fixture.componentInstance;
+      app.src.set(ENCRYPTED);
+      await until(() => expect(app.requests).toHaveLength(1));
+      app.requests[0].submit('wrong');
+      await until(() => expect(app.requests).toHaveLength(2));
+      app.password.set('sesame');
+      await until(() => expect(app.viewer().status()).toBe('ready'));
+      expect(app.outputs).toEqual([
+        ['passwordRequired', 'needed'],
+        ['passwordRequired', 'wrong'],
+        ['loaded', { pageCount: 3 }],
+      ]);
+    });
+
+    it('tells of a document that cannot be opened', async () => {
+      const app = TestBed.createComponent(App).componentInstance;
+      app.src.set('/wj-test/damaged.pdf');
+      await until(() => expect(app.outputs).toEqual([['failed', 'invalid']]));
+      expect(app.viewer().status()).toBe('failed');
+      expect(app.viewer().error()?.kind).toBe('invalid');
+    });
+
+    it('tells of a page that cannot be drawn', async () => {
+      const documents = await anyDocument();
+      const getPage = documents.getPage;
+      vi.spyOn(documents, 'getPage').mockImplementation(function (this: PDFDocumentProxy, page) {
+        return page === 2 ? Promise.reject(new Error('no page')) : getPage.call(this, page);
+      });
+      const { app } = await opened();
+      await until(() => expect(app.outputs).toContainEqual(['pageFailed', 2]));
+    });
+
+    it('keeps an app without signals up to date', async () => {
+      const fixture = TestBed.createComponent(PlainApp);
+      const text = () => elementOf(fixture).querySelector('p')?.textContent;
+      await until(() =>
+        expect(elementOf(fixture).querySelectorAll('.wj-pdf-page').length).toBeGreaterThan(0),
+      );
+      await frames(5);
+      scrollerOf(fixture).scrollTop = 4 * 610;
+      await until(() => expect(text()).toBe('5 at 1'));
+      zoomIn(fixture);
+      await until(() => expect(text()).toBe(`5 at ${Math.exp(0.1)}`));
+    });
+
+    it('starts nothing when it is destroyed before its first render', async () => {
+      const worker = vi.spyOn(window, 'Worker');
+      const fixture = TestBed.createComponent(WjPdfViewer);
+      fixture.componentRef.setInput('src', FIFTY);
+      fixture.destroy();
+      await frames(5);
+      expect(fixture.componentInstance.status()).toBe('idle');
+      expect(worker).not.toHaveBeenCalled();
+    });
+
+    it('closes the document when it is destroyed', async () => {
+      const { fixture, viewer } = await opened();
+      fixture.destroy();
+      expect(viewer.status()).toBe('idle');
+      expect(viewer.pageCount()).toBe(0);
+    });
+
+    it('fills the size that the app gives, also in a flex box', async () => {
+      const { fixture } = await opened();
+      expect(scrollerOf(fixture).offsetHeight).toBe(700);
+      const app = elementOf(fixture);
+      app.style.cssText = 'display: flex; flex-direction: column; height: 500px';
+      const viewer = app.querySelector<HTMLElement>('wj-pdf-viewer');
+      viewer?.style.setProperty('flex', '1 1 0');
+      viewer?.style.setProperty('height', 'auto');
+      expect(scrollerOf(fixture).offsetHeight).toBe(500);
+    });
+
+    it('is not seen when the app hides it', async () => {
+      const { fixture } = await opened();
+      const viewer = elementOf(fixture).querySelector<HTMLElement>('wj-pdf-viewer');
+      if (viewer) viewer.hidden = true;
+      expect(scrollerOf(fixture).offsetHeight).toBe(0);
+    });
+
+    it('leaves to the app the last word on its box', async () => {
+      const { fixture } = await opened();
+      const style = document.createElement('style');
+      // Before the styles of the library, and as weak as a rule can be.
+      style.textContent = 'wj-pdf-viewer { position: fixed }';
+      document.head.prepend(style);
+      const viewer = elementOf(fixture).querySelector('wj-pdf-viewer');
+      expect(viewer && getComputedStyle(viewer).position).toBe('fixed');
+      style.remove();
+    });
   });
 });

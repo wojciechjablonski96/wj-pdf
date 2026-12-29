@@ -1,0 +1,9 @@
+@if (src(); as src) {
+  <pdf-viewer
+    c-maps-url="/pdfjs/cmaps/"
+    [original-size]="false"
+    [render-text]="false"
+    [src]="src"
+    [(page)]="page"
+  />
+}

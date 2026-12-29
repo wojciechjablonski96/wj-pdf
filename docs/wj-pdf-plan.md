@@ -275,7 +275,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Depends on:** 1, and the name and repository decisions.
 - **Files:** `package.json`, `angular.json`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`, `CLAUDE.md`,
   `.github/workflows/ci.yml`, `sonar-project.properties`, `release-please-config.json`, `.release-please-manifest.json`,
-  `projects/wj-pdf/**`, `playwright.config.ts`, `e2e/hosts/angular/**`, `e2e/contract/smoke.spec.ts`, `e2e/fixtures/make-pdf.mjs`.
+  `projects/wj-pdf/**`, `playwright.config.ts`, `e2e/hosts/angular/**`, `e2e/contract/smoke.spec.ts` (step 7 replaces it), `e2e/fixtures/make-pdf.mjs`.
 - **Do:** Angular library with ng-packagr. Copy from wj-grid the lint, format, API report, commit and release conventions, with
   both of its lint rules against framework imports: `core/` may import `@angular/*` only in `core/signals.ts`. CI installs Chromium,
   Firefox and WebKit, runs SonarQube (project key
@@ -335,7 +335,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 7: Angular component
 
 - **Depends on:** 6.
-- **Files:** `core/engine.ts`, `core/wheel-zoom.ts`, `ng/viewer.ts`, `ng/page-host.ts`, `ng/provide.ts`, `public-api.ts`, `e2e/hosts/**`,
+- **Files:** `core/engine.ts`, `core/wheel-zoom.ts`, `ng/viewer.ts`, `ng/page-host.ts`, `ng/provide.ts`, `ng/watch.ts`, `public-api.ts`, `e2e/hosts/**`,
   `e2e/contract/viewer.spec.ts`, `e2e/contract/scrollbars.spec.ts`, `e2e/bench/**`.
 - **Do:** the API of 0.1 without `rotation` and `'page-fit'`, zoneless, with `ViewEncapsulation.None` for the shared stylesheet. The bench
   opens this component and ng2-pdf-viewer with the same render setting, and without the text layer of ng2. The details are in
@@ -344,8 +344,9 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
   zoom keeps the place; Ctrl and wheel; `'page-width'` settles with visible scrollbars; password, 404 and progress; at most the visible pages plus two mounted; no iframe; no
   worker after closing.
 - **Done when:** the contract tests pass in the three engines, and the bench is within these limits on the heavy file, with the render
-  worker on and off: first ink within 1.3 times and frame p95 within 1.1 times those of ng2-pdf-viewer. Protocol: Chromium, five
-  alternated runs in one session, medians, on the developer's machine, with the output in the pull request. If a limit is missed,
+  worker on and off: first ink within 1.3 times and frame p95 within 1.1 times those of ng2-pdf-viewer. Protocol: Chromium,
+  alternated runs in one session, 15 for the first ink and five for the scroll, medians, on the developer's machine, with the output in the
+  pull request. If a limit is missed,
   the owner decides before the merge. Frame p95 is that of a scroll made by a script. With a real wheel and without the render worker
   the prototype was 1.25 times slower than ng2-pdf-viewer, because of the listener for Ctrl and the wheel: accepted by the owner.
 

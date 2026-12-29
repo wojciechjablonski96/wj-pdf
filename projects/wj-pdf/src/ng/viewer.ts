@@ -1,9 +1,124 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  afterNextRender,
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  isDevMode,
+  model,
+  output,
+  viewChild,
+  ViewEncapsulation,
+  type Signal,
+} from '@angular/core';
 
-/** Shows a PDF document. Empty until step 7 of the plan (#7). */
+import type { LoaderConfig } from '../core/config';
+import {
+  Engine,
+  type EngineEvents,
+  type WjPdfLoaded,
+  type WjPdfPageFailed,
+  type WjPdfZoom,
+} from '../core/engine';
+import type { WjPdfError } from '../core/errors';
+import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
+import { PageHost } from './page-host';
+import { warnWhen, WJ_PDF_CONFIG } from './provide';
+import { watchIn } from './watch';
+
+function injectConfig(): LoaderConfig {
+  const config = inject(WJ_PDF_CONFIG, { optional: true });
+  if (!config) {
+    // In production the error of Angular would not say what is missing.
+    throw new Error('wj-pdf-viewer needs provideWjPdf() in the providers of the app.');
+  }
+  return { ...config, warn: warnWhen(isDevMode()) };
+}
+
+/**
+ * Shows a PDF document. It needs `provideWjPdf()`, and a height given by the app: it has none of
+ * its own.
+ */
 @Component({
   selector: 'wj-pdf-viewer',
+  imports: [PageHost],
   templateUrl: './viewer.html',
+  styleUrl: '../core/viewer.css',
+  // The styles are shared with the viewers of the other frameworks, and use class names only.
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'wj-pdf-viewer' },
 })
-export class WjPdfViewer {}
+export class WjPdfViewer {
+  /** The document: its address, its bytes, or a request with headers. `null` closes it. */
+  readonly src = input<WjPdfSource | null>(null);
+  /** The password of the document, when the app knows it. */
+  readonly password = input<string | null>(null);
+  /** The page at the top of the window, from 1. */
+  readonly page = model(1);
+  /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
+  readonly zoom = model<WjPdfZoom>('page-width');
+
+  /** The document is open. */
+  readonly loaded = output<WjPdfLoaded>();
+  /** The document could not be opened. */
+  readonly failed = output<WjPdfError>();
+  /** The document needs a password, or the one it got was wrong. */
+  readonly passwordRequired = output<WjPdfPasswordRequest>();
+  /** A page could not be drawn. The others go on. */
+  readonly pageFailed = output<WjPdfPageFailed>();
+
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+
+  private readonly events: EngineEvents = {
+    pageChanged: (page) => this.page.set(page),
+    zoomChanged: (zoom) => this.zoom.set(zoom),
+    loaded: (event) => this.loaded.emit(event),
+    failed: (error) => this.failed.emit(error),
+    passwordRequired: (request) => this.passwordRequired.emit(request),
+    pageFailed: (event) => this.pageFailed.emit(event),
+  };
+
+  /** @internal */
+  protected readonly engine = new Engine(injectConfig(), watchIn(inject(Injector)), this.events);
+
+  readonly status: Signal<WjPdfStatus> = this.engine.status;
+  /** Why the document could not be opened. */
+  readonly error: Signal<WjPdfError | null> = this.engine.error;
+  /** 0 until the document is open. */
+  readonly pageCount: Signal<number> = this.engine.pageCount;
+  /** How much of the file has arrived, from 0 to 1, or `null` when it is unknown. */
+  readonly progress: Signal<number | null> = this.engine.progress;
+  /** The zoom in use, where 1 is 100 %, also when `zoom` is a word. */
+  readonly effectiveZoom: Signal<number> = this.engine.effectiveZoom;
+
+  constructor() {
+    const { engine } = this;
+    const destroyRef = inject(DestroyRef);
+    effect(() =>
+      engine.update({
+        src: this.src(),
+        password: this.password(),
+        page: this.page(),
+        zoom: this.zoom(),
+      }),
+    );
+    // Neither of these runs on the server.
+    afterNextRender(() => destroyRef.onDestroy(engine.attach(this.scroller().nativeElement)));
+    afterRenderEffect(() => {
+      engine.contentHeight();
+      engine.pages();
+      engine.keepPlace();
+    });
+  }
+
+  /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
+  goTo(page: number, position?: number): void {
+    this.engine.goTo(page, position);
+  }
+}
