@@ -31,14 +31,25 @@ function clamp(value: number, min: number, max: number): number {
  * The place of the reader in the document (D4). The anchor is the only state: the page and the
  * scroll position are computed from it, so no zoom, resize or late page size can change the page.
  *
- * The owner calls `restore` after each render and each resize, before the browser can send a scroll
- * event, and `scrolled` at each scroll event, with the height of the window already up to date.
+ * What the owner does:
+ * - It calls `restore` after each render and each resize, before the browser can send a scroll event,
+ *   and `scrolled` at each scroll event. The height of the window is up to date at both.
+ * - It calls `restore` after each `goTo` too, also when no signal has changed: until then scroll
+ *   events are ignored.
+ * - It sets `overflow-anchor: none` on the scroller: a scroll position moved by the browser would be
+ *   taken for a scroll of the reader.
  */
 export class Place {
   private readonly anchor = signal(START, { equal: isSameAnchor });
 
   /** The layout that is in the DOM. After a zoom, `offsets` is ahead of it until the render. */
   private rendered: Float64Array = new Float64Array(1);
+
+  /** Where the anchor was in the DOM when it was last read or restored. */
+  private seenTop = 0;
+
+  /** After `goTo`, or while the window is hidden: the scroll position says nothing of the reader. */
+  private awaitingRestore = false;
 
   /** The current page, from 1. Before a document is there, the page that was asked for. */
   readonly page: Signal<number> = computed(() => {
@@ -58,12 +69,7 @@ export class Place {
   /** The window was scrolled, by the reader or by `restore`: only the reader moves the anchor. */
   scrolled(scrollTop: number): void {
     untracked(() => {
-      const end = this.endOf(this.rendered);
-      // Safari goes past both ends, and comes back.
-      const top = clamp(scrollTop, 0, end);
-      if (Math.abs(top - this.topIn(this.rendered)) > ROUNDING) {
-        this.anchor.set(end - top <= ROUNDING ? this.lastAnchor() : this.anchorAt(top));
-      }
+      this.followScroll(scrollTop, this.endOf(this.rendered));
     });
   }
 
@@ -71,6 +77,7 @@ export class Place {
   goTo(page: number, position = 0): void {
     const count = untracked(() => pageCount(this.offsets()));
     const index = Math.trunc(page) - 1 || 0;
+    this.awaitingRestore = true;
     this.anchor.set({
       index: clamp(index, 0, count === 0 ? Infinity : count - 1),
       part: clamp(position || 0, 0, 1),
@@ -80,14 +87,38 @@ export class Place {
 
   /**
    * The newest layout is in the DOM. Returns the scroll position to set, which is the given one
-   * when the place is already right.
+   * when the place is already right. Moves the anchor when the reader has scrolled, with the event
+   * still on its way.
    */
   restore(scrollTop: number): number {
     return untracked(() => {
-      this.rendered = this.offsets();
+      const newest = this.offsets();
+      // The scroll was in the old layout. A position limited by a shorter content is not a scroll.
+      this.followScroll(scrollTop, Math.min(this.endOf(this.rendered), this.endOf(newest)));
+      this.rendered = newest;
+      this.awaitingRestore = this.isHidden();
       const top = this.top();
+      this.seenTop = top;
       return Math.abs(top - scrollTop) > ROUNDING ? top : scrollTop;
     });
+  }
+
+  /** Moves the anchor when the reader has scrolled. `end` is the largest position possible. */
+  private followScroll(scrollTop: number, end: number): void {
+    // Safari goes past both ends, and comes back.
+    const top = clamp(scrollTop, 0, end);
+    const isSeen = Math.abs(top - Math.min(this.seenTop, end)) <= ROUNDING;
+    if (isSeen || this.awaitingRestore || this.isHidden()) {
+      return;
+    }
+    const isLast = this.endOf(this.rendered) - top <= ROUNDING;
+    this.anchor.set(isLast ? this.lastAnchor() : this.anchorAt(top));
+    this.seenTop = top;
+  }
+
+  /** An element that is not displayed has no height, and its scroll position is 0. */
+  private isHidden(): boolean {
+    return this.windowHeight() <= 0;
   }
 
   private topIn(offsets: Float64Array): number {

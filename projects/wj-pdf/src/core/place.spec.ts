@@ -43,6 +43,11 @@ class Reader {
     this.sendScroll(before);
   }
 
+  /** The reader scrolls, and the event is still on its way. */
+  scrollUnseen(top: number): void {
+    this.moveTo(top);
+  }
+
   goTo(page: number, position?: number): void {
     this.place.goTo(page, position);
     this.render();
@@ -56,6 +61,14 @@ class Reader {
   resize(height: number): void {
     this.height.set(height);
     this.render();
+  }
+
+  /** An element that is not displayed has no height, and its scroll position is 0. */
+  hide(): void {
+    this.height.set(0);
+    this.scrollTop = 0;
+    this.place.scrolled(0);
+    this.place.restore(0);
   }
 
   /** The part of a page that is above the window. */
@@ -263,5 +276,83 @@ describe('Place', () => {
       reader.place.scrolled(-80);
       expect(reader.place.top()).toBe(0);
     });
+  });
+});
+
+describe('Place, when the scroll position and the events do not agree', () => {
+  it('keeps a scroll whose event is still on its way at a render', () => {
+    const reader = new Reader(pages(50));
+    for (const top of [300, 20 * 810 + 3, reader.end, 0]) {
+      reader.scrollUnseen(top);
+      reader.render();
+      expect(reader.scrollTop).toBe(top);
+    }
+    reader.scrollUnseen(20 * 810 + 3);
+    reader.zoom(2);
+    expect(reader.place.page()).toBe(21);
+  });
+
+  it('follows a slow scroll that it sees only at the renders', () => {
+    const reader = new Reader(pages(3));
+    for (let top = 1; top <= 900; top++) {
+      reader.scrollUnseen(top);
+      reader.render();
+      expect(reader.scrollTop).toBe(top);
+    }
+    expect(reader.place.page()).toBe(2);
+  });
+
+  it('does not take the end of a smaller content for the end of the document', () => {
+    const reader = new Reader(pages(50));
+    reader.scrollUnseen(4500);
+    // The new content ends at 3,800, which was in page 5.
+    reader.zoom(0.1);
+    expect(reader.place.page()).toBe(5);
+  });
+
+  it('is not moved when a smaller content limits the scroll at a render', () => {
+    const reader = new Reader(pages(50));
+    reader.goTo(40);
+    for (const scale of [0.1, 1]) {
+      reader.zoom(scale);
+      expect(reader.place.page()).toBe(40);
+    }
+    expect(reader.scrollTop).toBe(39 * 810);
+  });
+
+  it('keeps the place while the viewer is hidden', () => {
+    const reader = new Reader(pages(50));
+    reader.goTo(40);
+    reader.hide();
+    expect(reader.place.page()).toBe(40);
+    reader.height.set(700);
+    // An event may come before the resize is handled.
+    reader.place.scrolled(0);
+    reader.render();
+    expect(reader.place.page()).toBe(40);
+    expect(reader.scrollTop).toBe(39 * 810);
+
+    reader.hide();
+    reader.place.goTo(20);
+    reader.place.restore(0);
+    reader.resize(700);
+    expect(reader.scrollTop).toBe(19 * 810);
+    reader.scrollTo(300);
+    expect(reader.place.page()).toBe(1);
+  });
+
+  it('does not lose a goTo to a scroll that comes before the render', () => {
+    const reader = new Reader(pages(100));
+    // The second time the anchor is already there: only the scroll position is not.
+    for (let time = 0; time < 2; time++) {
+      reader.scrollUnseen(300);
+      reader.place.goTo(50);
+      reader.place.scrolled(300);
+      reader.render();
+      expect(reader.place.page()).toBe(50);
+      expect(reader.scrollTop).toBe(49 * 810);
+    }
+    reader.scrollTo(300);
+    expect(reader.place.page()).toBe(1);
   });
 });
