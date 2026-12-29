@@ -1,10 +1,11 @@
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
 import type { Size } from './layout';
 import { PageCanvas, TIME_LIMIT } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { Signal } from './signals';
+import { showText } from './text-layer';
 import { startTimeLimit } from './time-limit';
 import type { Watch } from './watch';
 
@@ -22,11 +23,14 @@ export interface MountOptions {
   readonly sized: (size: Size) => void;
   /** The page is not drawn until now. Told once; the page may still be drawn later. */
   readonly failed: (cause: unknown) => void;
-  /** In milliseconds: first for the page to arrive, then for each drawing. */
+  readonly TextLayer: typeof TextLayer;
+  /** The text of the page cannot be read. Its drawing stays. */
+  readonly textFailed: (cause: unknown) => void;
+  /** In milliseconds: for the page to arrive, for each drawing, and for the text. */
   readonly timeLimit?: number;
 }
 
-/** Draws a page of a document in its host. `index` is from 0. Returns what unmounts the page. */
+/** Draws a page of a document in its host, with its text over it. `index` is from 0. Returns what unmounts the page. */
 export function mountPage(
   document: PDFDocumentProxy,
   index: number,
@@ -55,7 +59,23 @@ export function mountPage(
     if (!isMounted) {
       return;
     }
-    const canvas = new PageCanvas(host, page, queue, { kind: 'page', failed, timeLimit });
+    let removeText: (() => void) | null = null;
+    // After the first drawing, which the reader waits for. A page that cannot be drawn has a text too.
+    const ended = () => {
+      if (!isMounted) {
+        return;
+      }
+      removeText ??= showText(page, host, {
+        TextLayer: options.TextLayer,
+        failed: (cause) => {
+          if (isOpen()) {
+            options.textFailed(cause);
+          }
+        },
+        timeLimit,
+      });
+    };
+    const canvas = new PageCanvas(host, page, queue, { kind: 'page', failed, ended, timeLimit });
     const stopWatch = watch(scale, (value) => {
       if (value > 0) {
         canvas.draw(value);
@@ -63,6 +83,7 @@ export function mountPage(
     });
     release = () => {
       stopWatch();
+      removeText?.();
       canvas.destroy();
     };
   };

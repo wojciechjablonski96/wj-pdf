@@ -1,5 +1,9 @@
 <div #scroller class="wj-pdf-scroller">
-  <div class="wj-pdf-content" [style.height.px]="engine.contentHeight()">
+  <div
+    class="wj-pdf-content"
+    [style.--global--wj-pdf-zoom]="engine.effectiveZoom()"
+    [style.height.px]="engine.contentHeight()"
+  >
     @for (page of engine.pages(); track page.index) {
       <div
         class="wj-pdf-page"

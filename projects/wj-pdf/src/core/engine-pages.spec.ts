@@ -156,6 +156,59 @@ describe('Engine, drawing', () => {
   });
 });
 
+describe('Engine, text', () => {
+  const textOf = (host: EngineHost, page: number) => host.host(page)?.querySelector('.wj-pdf-text');
+
+  it('has the size of the page, also right after a zoom, without a new reading', async () => {
+    const host = mounted({ src: SMALL });
+    await host.until(() => expect(textOf(host, 1)?.textContent).toBe('Page 1'));
+    const text = textOf(host, 1)!;
+    host.give({ zoom: 2 });
+    host.sync();
+    const page = host.host(1)!.getBoundingClientRect();
+    const { width, height } = text.getBoundingClientRect();
+    expect(width).toBeCloseTo(page.width, 0);
+    expect(height).toBeCloseTo(page.height, 0);
+    await drawn(host, 1, (595 * 2 * 96) / 72);
+    expect(textOf(host, 1)).toBe(text);
+  });
+
+  it('goes away with its document', async () => {
+    const host = mounted({ src: SMALL });
+    await host.until(() => expect(textOf(host, 1)?.textContent).toBe('Page 1'));
+    host.give({ src: null });
+    host.flush();
+    expect(textOf(host, 1)).toBeNull();
+  });
+
+  it('warns of one that cannot be read, and the page does not fail', async () => {
+    const warn = vi.fn();
+    const host = new EngineHost('/wj-test/pdfjs/', warn);
+    hosts.push(host);
+    const getPage = anyDocument.getPage;
+    vi.spyOn(anyDocument, 'getPage').mockImplementation(async function (
+      this: PDFDocumentProxy,
+      page,
+    ) {
+      const proxy = await getPage.call(this, page);
+      if (page === 2) {
+        vi.spyOn(proxy, 'streamTextContent').mockImplementation(() => {
+          throw new Error('no text');
+        });
+      }
+      return proxy;
+    });
+    host.give({ src: SMALL });
+    host.mount();
+    await host.until(() =>
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        'The text of page 2 cannot be selected: Error: no text',
+      ),
+    );
+    expect(host.told('pageFailed')).toEqual([]);
+  });
+});
+
 describe('Engine, pages that fail', () => {
   it('tells of a page that fails, from 1, and goes on', async () => {
     const getPage = anyDocument.getPage;

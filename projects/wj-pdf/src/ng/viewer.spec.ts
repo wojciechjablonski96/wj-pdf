@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideCssVarNamespacing } from '@angular/platform-browser';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { frames } from '../../testing/engine-host';
@@ -11,6 +12,8 @@ import { WjPdfViewer } from './viewer';
 /** Pages of 800 by 600, with 10 pixels after each. */
 const THREE = '/wj-test/three.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
+/** Its first page is "Page 1", in letters of 48 points. */
+const SMALL = '/wj-test/small.pdf';
 const ENCRYPTED = '/wj-test/encrypted.pdf';
 
 const STYLES = 'wj-pdf-viewer { width: 1000px; height: 700px }';
@@ -159,6 +162,32 @@ describe('WjPdfViewer', () => {
       );
       expect(app.page()).toBe(5);
     });
+
+    it('keeps the text over the page at each zoom', async () => {
+      const { app, fixture } = await opened();
+      const page = elementOf(fixture).querySelector<HTMLElement>('.wj-pdf-page')!;
+      await until(() => expect(page.querySelector('.wj-pdf-text')).not.toBeNull());
+      const text = page.querySelector<HTMLElement>('.wj-pdf-text')!;
+      const width = page.offsetWidth;
+      app.zoom.set(2);
+      await until(() => expect(page.offsetWidth).toBe(2 * width));
+      expect(text.getBoundingClientRect().width).toBeCloseTo(2 * width, 0);
+      expect(page.querySelector('.wj-pdf-text')).toBe(text);
+    });
+
+    it.each([[], [provideCssVarNamespacing('app')]])(
+      'gives the letters their size, whatever the app calls its CSS variables: %#',
+      async (...providers) => {
+        TestBed.configureTestingModule({ providers });
+        const { fixture } = await opened((app) => {
+          app.src.set(SMALL);
+          app.zoom.set(2);
+        });
+        const letters = () => elementOf(fixture).querySelector('.wj-pdf-text > span');
+        await until(() => expect(letters()?.textContent).toBe('Page 1'));
+        expect(letters()!.getBoundingClientRect().height).toBeCloseTo((2 * 48 * 96) / 72, 0);
+      },
+    );
 
     it('goes to a part of a page', async () => {
       const { app, fixture, viewer } = await opened();

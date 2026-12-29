@@ -1,6 +1,7 @@
-import { expect, test as base } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { ENCRYPTED, MIXED, SMALL, ViewerPage } from './viewer-page';
+import { test } from './viewer-test';
 
 /** The sizes of mixed.pdf in points, repeated for its 500 pages: see e2e/fixtures/make-pdf.mjs. */
 const SIZES = [
@@ -11,16 +12,6 @@ const SIZES = [
   [842, 1191],
 ];
 const CSS_PIXELS = 96 / 72;
-
-const test = base.extend<{ renderWorker: boolean; viewer: ViewerPage }>({
-  renderWorker: [true, { option: true }],
-  viewer: async ({ page, renderWorker }, use) => {
-    const viewer = new ViewerPage(page);
-    await viewer.start(renderWorker);
-    await use(viewer);
-    expect(viewer.problems).toEqual([]);
-  },
-});
 
 /** The page of mixed.pdf at the top of the window, for the app and for the reader. */
 async function expectAt(viewer: ViewerPage, page: number, position = 0): Promise<void> {

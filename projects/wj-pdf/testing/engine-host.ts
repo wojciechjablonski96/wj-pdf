@@ -1,3 +1,4 @@
+import type { LoaderConfig } from '../src/core/config';
 import { Engine, type EngineEvents, type EngineInputs } from '../src/core/engine';
 import type { WjPdfPasswordRequest } from '../src/core/loader';
 import { computed } from '../src/core/signals';
@@ -39,8 +40,8 @@ export class EngineHost {
   private rendered: { readonly height: number; readonly pages: unknown } | null = null;
   private detach: () => void = () => undefined;
 
-  constructor(assets = '/wj-test/pdfjs/') {
-    this.engine = new Engine({ assets }, this.watch, {
+  constructor(assets = '/wj-test/pdfjs/', warn?: LoaderConfig['warn']) {
+    this.engine = new Engine({ assets, warn }, this.watch, {
       pageChanged: (page) => {
         this.events.push(['pageChanged', page]);
         this.onPage(page);
@@ -143,6 +144,7 @@ export class EngineHost {
     }
     this.rendered = { height, pages };
     this.content.style.height = `${height}px`;
+    this.content.style.setProperty('--wj-pdf-zoom', String(this.engine.effectiveZoom()));
     this.removeHosts(new Set(pages.map(({ index }) => index)));
     for (const page of pages) {
       const { style } = this.hosts.get(page.index)?.element ?? this.addHost(page.index);
@@ -202,7 +204,9 @@ export class EngineHost {
 /** The styles of the viewer. Returns what takes them away. */
 export async function addStyles(): Promise<() => void> {
   const style = document.createElement('style');
-  style.textContent = await (await fetch('/wj-test/viewer.css')).text();
+  const styles = await (await fetch('/wj-test/viewer.css')).text();
+  // As Angular does.
+  style.textContent = styles.replaceAll('--global--', '--');
   document.head.append(style);
   return () => style.remove();
 }

@@ -40,3 +40,89 @@
 :where(.wj-pdf-page) {
   background: #fff;
 }
+
+/* Only the text over it is selected. */
+.wj-pdf-page > canvas {
+  user-select: none;
+}
+
+/*
+ * The text over the drawing. pdf.js gives each piece its place, in parts of the page, and variables
+ * for its size: the rules that use them are here. All follow `--wj-pdf-zoom`, set on the content.
+ *
+ * Angular may put a namespace in the names of the variables, for the app that asks for it. `--global--`
+ * keeps it away from those that pdf.js and the engine set, and Angular removes it. Without Angular it
+ * must be removed by hand.
+ */
+.wj-pdf-text {
+  --global--scale-round-x: 0.01px;
+  --global--scale-round-y: 0.01px;
+
+  /* The browser may refuse letters that small: they are written larger, then made smaller. */
+  --global--min-font-size: 1;
+  --text-scale-factor: calc(var(--global--total-scale-factor) * var(--global--min-font-size));
+  --min-font-size-inv: calc(1 / var(--global--min-font-size));
+
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 0;
+  overflow: clip;
+
+  /* Nothing of the letters of the app: pdf.js measures its own. */
+  font: 16px / 1 sans-serif;
+  letter-spacing: normal;
+  text-align: initial;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+  text-size-adjust: none;
+  word-spacing: normal;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+
+.wj-pdf-text[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.wj-pdf-text[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.wj-pdf-text[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+.wj-pdf-text > span,
+.wj-pdf-text > br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  transform-origin: 0 0;
+}
+
+.wj-pdf-text > span {
+  --global--font-height: 0;
+  --global--scale-x: 1;
+  --global--rotate: 0deg;
+
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--global--font-height));
+  transform: rotate(var(--global--rotate)) scaleX(var(--global--scale-x))
+    scale(var(--min-font-size-inv));
+}
+
+/* The drawing is read through the colour. `Highlight` is for a browser without `AccentColor`. */
+.wj-pdf-text ::selection {
+  color: transparent;
+  background: color-mix(in srgb, Highlight 50%, transparent);
+  background: color-mix(in srgb, AccentColor 50%, transparent);
+}
+
+.wj-pdf-text > br::selection {
+  background: transparent;
+}

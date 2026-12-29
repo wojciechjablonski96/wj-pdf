@@ -1,4 +1,4 @@
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, TextLayer } from 'pdfjs-dist';
 
 import { assetUrls, drawsInWorker, setWorkers, type LoaderConfig } from './config';
 import { isWorkerMissing, toError, WjPdfError } from './errors';
@@ -26,11 +26,19 @@ export interface WjPdfPasswordRequest {
 
 export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 
+export interface ReadyState {
+  readonly status: 'ready';
+  readonly document: PDFDocumentProxy;
+  readonly firstPage: Size;
+  /** Only the loader imports pdf.js, when there is a document to open. */
+  readonly TextLayer: typeof TextLayer;
+}
+
 export type LoadState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
   | { readonly status: 'password'; readonly request: WjPdfPasswordRequest }
-  | { readonly status: 'ready'; readonly document: PDFDocumentProxy; readonly firstPage: Size }
+  | ReadyState
   | { readonly status: 'failed'; readonly error: WjPdfError };
 
 /** What happens to a document while it opens. Nothing is told after it is closed. */
@@ -169,7 +177,8 @@ function open(
     }
     const firstPage = pageSize(await pdf.getPage(1));
     if (!isClosed) {
-      listener.state({ status: 'ready', document: pdf, firstPage });
+      const { TextLayer } = pdfjs;
+      listener.state({ status: 'ready', document: pdf, firstPage, TextLayer });
     }
   };
 

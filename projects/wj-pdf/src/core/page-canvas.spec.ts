@@ -315,6 +315,34 @@ describe('PageCanvas', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it('goes under what else is in the host, also when it is drawn again', async () => {
+    const page = await (await open(SMALL)).getPage(1);
+    const other = host.appendChild(document.createElement('p'));
+    const canvas = canvasOf(page);
+    const widths = async (width: number) => {
+      await until(() => expect(host.querySelector('canvas')?.width).toBe(width));
+      expect([...host.children].map(({ tagName }) => tagName)).toEqual(['CANVAS', 'P']);
+    };
+    canvas.draw(0.5);
+    await widths(396);
+    canvas.draw(1);
+    await widths(793);
+    expect(host.lastElementChild).toBe(other);
+  });
+
+  it('tells when a drawing is in view, and not when it was cancelled', async () => {
+    const page = await (await open(HEAVY)).getPage(1);
+    const ended = vi.fn(() => expect(shown()?.width).toBe(561));
+    const canvas = canvasOf(page, { ended });
+    const appeared = change();
+    canvas.draw(1);
+    await appeared;
+    canvas.draw(0.5);
+    await until(() => expect(ended).toHaveBeenCalledOnce());
+    await frames(5);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
   it('keeps an unfinished first drawing in view when the zoom changes', async () => {
     const page = await (await open(HEAVY)).getPage(1);
     const canvas = canvasOf(page);
@@ -341,9 +369,11 @@ describe('PageCanvas, failure', () => {
     const render = vi
       .spyOn(page, 'render')
       .mockImplementation(() => taskThat(Promise.reject(cause), isWorkerRendering));
-    const canvas = canvasOf(page);
+    const ended = vi.fn(() => expect(failed).toHaveBeenCalledOnce());
+    const canvas = canvasOf(page, { ended });
     canvas.draw(1);
     await until(() => expect(failed).toHaveBeenCalledExactlyOnceWith(cause));
+    expect(ended).toHaveBeenCalledOnce();
     expect(render).toHaveBeenCalledTimes(attempts);
     expect(shown()).toBeNull();
     expect(made.map(({ width }) => width)).toEqual(Array.from({ length: attempts }, () => 0));
@@ -393,7 +423,8 @@ describe('PageCanvas, failure', () => {
       const page = await (await open(HEAVY, inWorker)).getPage(1);
       const closeDocument = cleanUps.at(-1)!;
       const tasks = spyOnRender(page);
-      const canvas = canvasOf(page, {}, queue);
+      const ended = vi.fn();
+      const canvas = canvasOf(page, { ended }, queue);
       const appeared = change();
       canvas.draw(1);
       await until(() => expect(tasks.length).toBe(1));
@@ -407,6 +438,7 @@ describe('PageCanvas, failure', () => {
       await until(() => expect(next).toHaveBeenCalled());
       expect(tasks.length).toBe(1);
       expect(failed).not.toHaveBeenCalled();
+      expect(ended).not.toHaveBeenCalled();
       expect(made.filter(({ width }) => width > 0)).toEqual([]);
     },
   );

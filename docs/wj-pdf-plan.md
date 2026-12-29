@@ -116,8 +116,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D9. Canvas area is limited.** Above 16 megapixels, a guess until step 1 has measured an
   iPhone, a page is drawn at a lower resolution and stretched.
 - **D10. A selection may keep pages mounted.** Visible pages and one on each side are mounted. Pages between the two ends of
-  a selection also stay, with the text layer and without canvas, up to 50. The text copied from a longer selection ends
-  at the 50th page, and the docs say so.
+  a selection also stay, with the text layer and without canvas, up to 50, counted from where the reader began. The page of a click
+  stays too, for a later `Shift` and click. The viewer writes the copied text itself, plain, with a new line between pages; from a longer selection it
+  ends at the 50th page, and the docs say so.
 - **D11. Search keeps the text by page in the engine.** Hits are page and character range, so they exist for pages that are
   not mounted. A mounted page paints its own hits with the CSS Custom Highlight API. The highlight is one for the whole
   browser page, and each viewer adds and removes its own ranges.
@@ -353,9 +354,12 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 8: Text layer and selection
 
 - **Depends on:** 7.
-- **Files:** `core/text-layer.ts`, `core/engine.ts`, `core/viewer.css`, `e2e/contract/text.spec.ts`.
-- **Do:** pdf.js `TextLayer` over the canvas, scaled by CSS, and D10. The bench of step 7 is run again, with the text layer in both.
-- **Fixtures:** a text document made by printing a page of ours to PDF with Chromium.
+- **Files:** `core/text-layer.ts`, `core/selected-pages.ts`, `core/selection.ts`, `core/engine.ts`, `core/viewer.css`,
+  `e2e/fixtures/print-pdf.mjs`, `e2e/fixtures/text-source.mjs`, `e2e/contract/text.spec.ts`, `e2e/contract/viewer-test.ts`, `e2e/bench/**`.
+- **Do:** pdf.js `TextLayer` over the canvas, scaled by CSS, and D10. The bench of step 7 is run again, with the text layer in both, on the
+  heavy file and on the text document. The details are in [the analysis](analysis/8-text-layer.md). Two pull requests: the text over the page
+  first, then the selection.
+- **Fixtures:** a text document made by printing a page of ours to PDF with Chromium, and four of its pages rotated in the file.
 - **Test:** the copied text equals the expected text; a selection from page 2 to page 6 survives scrolling to page 100, and its canvases are
   released; a selection over 50 pages ends at the 50th.
 - **Done when:** the contract tests pass, and at zoom 0.5, 1 and 3 at least 99 % of the dark pixels of the page are inside the text boxes.
@@ -377,7 +381,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Files:** `core/layout.ts`, `core/page-canvas.ts`, `core/text-layer.ts`, `core/links.ts`, `core/viewer.css`, `ng/viewer.ts`,
   `e2e/contract/rotation.spec.ts`.
 - **Do:** `rotation`, added to the rotation written in the page, and `zoom="page-fit"`, which shows the whole current page.
-- **Fixtures:** a document with pages rotated in the file.
+- **Fixtures:** the pages rotated in the file of step 8.
 - **Test:** the measure of step 8 at the four rotations; a link lands on its text; `page-fit` in a wide and in a tall window; a rotation
   keeps the current page.
 - **Done when:** the contract tests pass.
@@ -427,7 +431,8 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 12, 13, 14.
 - **Files:** `core/struct-tree.ts`, `core/i18n.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
-- **Do:** a label for the document and for each page; keyboard scrolling; the structure tree of tagged PDFs; `provideWjPdf({ texts })`.
+- **Do:** a label for the document and for each page; keyboard scrolling; `Ctrl+A` when the viewer has the focus; the structure tree of tagged
+  PDFs, with marked content in the text layer; `provideWjPdf({ texts })`.
 - **Fixtures:** a tagged document with headings, a list and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.
 - **Done when:** the contract tests pass, and NVDA and VoiceOver, tried by hand, read the page number, the headings, the text in order and

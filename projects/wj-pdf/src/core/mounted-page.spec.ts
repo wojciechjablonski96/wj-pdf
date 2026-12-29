@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { TextLayer, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
 import { Loader } from './loader';
@@ -13,6 +13,7 @@ let host: HTMLElement;
 let isOpen: boolean;
 const scale = signal(1);
 const failed = vi.fn<(cause: unknown) => void>();
+const textFailed = vi.fn<(cause: unknown) => void>();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
 
@@ -47,6 +48,7 @@ afterEach(() => {
   unmounts.splice(0).forEach((unmount) => unmount());
   host.remove();
   failed.mockReset();
+  textFailed.mockReset();
   sized.mockReset();
   vi.restoreAllMocks();
 });
@@ -59,6 +61,8 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
     isOpen: () => isOpen,
     sized,
     failed,
+    TextLayer,
+    textFailed,
     ...options,
   });
   unmounts.push(unmount);
@@ -66,6 +70,7 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
 }
 
 const canvas = () => host.querySelector('canvas');
+const text = () => host.querySelector('.wj-pdf-text')?.textContent;
 const drawn = (width: number) =>
   vi.waitFor(() => expect(canvas()?.width).toBe(width), { timeout: 20_000 });
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -102,6 +107,101 @@ it('mountPage draws when the scale is known, and again when it changes', async (
   scale.set(2);
   tellScale!();
   await drawn(1586);
+});
+
+describe('mountPage, text', () => {
+  /** Whether each reading of the text began with a drawing in view. */
+  function spyOnText(page: PDFPageProxy) {
+    const read = page.streamTextContent.bind(page);
+    const drawings: (number | undefined)[] = [];
+    vi.spyOn(page, 'streamTextContent').mockImplementation(() => {
+      drawings.push(canvas()?.width);
+      return read();
+    });
+    return drawings;
+  }
+
+  it('comes after the first drawing, once for all the zooms', async () => {
+    const drawings = spyOnText(await pdf.getPage(1));
+    const unmount = mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    const layer = host.querySelector('.wj-pdf-text');
+    scale.set(2);
+    tellScale!();
+    await drawn(1586);
+    await pause(50);
+    expect(drawings).toEqual([793]);
+    expect([...host.children]).toEqual([canvas(), layer]);
+    unmount();
+    expect(host.childElementCount).toBe(0);
+    expect(textFailed).not.toHaveBeenCalled();
+  });
+
+  it('comes with the next drawing when a zoom cancels the first', async () => {
+    const page = await pdf.getPage(1);
+    const drawings = spyOnText(page);
+    const render = vi.spyOn(page, 'render');
+    // The first drawing is cancelled as soon as it has started.
+    render.mockImplementationOnce((parameters) => {
+      render.mockRestore();
+      const task = page.render(parameters);
+      queueMicrotask(() => {
+        scale.set(2);
+        tellScale!();
+      });
+      return task;
+    });
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    expect(drawings).toEqual([1586]);
+  });
+
+  it('comes also when the page cannot be drawn', async () => {
+    const page = await pdf.getPage(1);
+    vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('does not come when the app removes the page that cannot be drawn', async () => {
+    const page = await pdf.getPage(1);
+    const drawings = spyOnText(page);
+    vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+    const unmount = mount();
+    failed.mockImplementation(() => unmount());
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce(), 20_000);
+    await pause(20);
+    expect(drawings).toEqual([]);
+  });
+
+  it('tells apart a text that cannot be read, and keeps the drawing', async () => {
+    const cause = new Error('no text');
+    const page = await pdf.getPage(1);
+    vi.spyOn(page, 'streamTextContent').mockImplementation(() => {
+      throw cause;
+    });
+    mount();
+    await vi.waitFor(() => expect(textFailed).toHaveBeenCalledExactlyOnceWith(cause), 20_000);
+    expect(canvas()?.width).toBe(793);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('is not a failure when the document is closed', async () => {
+    const page = await pdf.getPage(1);
+    const read = vi.spyOn(page, 'streamTextContent').mockImplementation(() => {
+      isOpen = false;
+      throw new Error('closed');
+    });
+    mount();
+    await vi.waitFor(() => expect(read).toHaveBeenCalled(), 20_000);
+    await pause(20);
+    expect(textFailed).not.toHaveBeenCalled();
+  });
 });
 
 describe('mountPage, failures', () => {

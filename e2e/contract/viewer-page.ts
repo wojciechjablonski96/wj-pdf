@@ -1,10 +1,18 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { HostInputs, HostState } from './host-api';
 
 export const MIXED = '/fixtures/mixed.pdf';
 export const SMALL = '/fixtures/small.pdf';
 export const ENCRYPTED = '/fixtures/encrypted.pdf';
+export const TEXT = '/fixtures/text.pdf';
+export const ROTATED = '/fixtures/text-rotated.pdf';
+
+/** Half a line of the plain text of text.pdf, in CSS pixels at a zoom of 1. */
+const HALF_LINE = 10;
+
+/** The most pixels of a drawing (D9). A larger one is made with fewer, and stretched. */
+const MAX_PIXELS = 16_000_000;
 
 /** The page of the document that is at the top edge of the window. */
 export interface TopPage {
@@ -14,6 +22,17 @@ export interface TopPage {
   readonly position: number;
   /** Whether its drawing has something dark. */
   readonly hasInk: boolean;
+}
+
+/** Parts from 0 to 1. A letter is a dark pixel of the drawing. */
+export interface InkUnderText {
+  readonly dark: number;
+  /** The letters inside the boxes of the text. */
+  readonly inside: number;
+  /** The same, with the boxes moved by half a line. */
+  readonly insideWhenMoved: number;
+  /** The page under the boxes. */
+  readonly covered: number;
 }
 
 /** The app of a framework, open in a browser. It knows the names of `viewer.css`, which all share. */
@@ -85,6 +104,80 @@ export class ViewerPage {
     });
   }
 
+  /** The text over a page of text.pdf, from 1, or nothing when it is not there. */
+  textOf(page: number): Promise<string> {
+    return this.page.evaluate((title) => {
+      const texts = [...document.querySelectorAll('.wj-pdf-text')].map((text) =>
+        [...text.children]
+          .map((part) => (part.tagName === 'BR' ? '\n' : part.textContent))
+          .join(''),
+      );
+      return texts.find((text) => text.startsWith(title)) ?? '';
+    }, `Page ${page}\n`);
+  }
+
+  /** Waits for a page of text.pdf, from 1: its text, and its drawing at the zoom in use. */
+  async drawnWithText(page: number): Promise<void> {
+    await expect.poll(() => this.textOf(page), { timeout: 10_000 }).not.toBe('');
+    const missing = () =>
+      this.text(page).evaluate((text, maxPixels) => {
+        const host = text.parentElement!;
+        const width = host.clientWidth * devicePixelRatio;
+        const height = host.clientHeight * devicePixelRatio;
+        const fit = Math.min(1, Math.sqrt(maxPixels / (width * height)));
+        return Math.abs((host.querySelector('canvas')?.width ?? 0) - width * fit);
+      }, MAX_PIXELS);
+    await expect.poll(missing, { timeout: 10_000 }).toBeLessThan(2);
+  }
+
+  /** Whether the text of a page of text.pdf, from 1, is where its letters are drawn. */
+  inkUnderText(page: number): Promise<InkUnderText> {
+    return this.text(page).evaluate((text, halfLine) => {
+      const host = text.parentElement!;
+      const canvas = host.querySelector('canvas')!;
+      const { width, height } = canvas;
+      const edges = host.getBoundingClientRect();
+      const ratio = width / edges.width;
+      const copy = new OffscreenCanvas(width, height).getContext('2d')!;
+      copy.drawImage(canvas, 0, 0);
+      const { data } = copy.getImageData(0, 0, width, height);
+      const isUpright = Number(text.getAttribute('data-main-rotation')) % 180 === 0;
+      const zoom = Number(getComputedStyle(text).getPropertyValue('--wj-pdf-zoom'));
+
+      /** 1 for each pixel under a box, with the boxes moved across the lines. */
+      const boxes = (moved: number) => {
+        const [x, y] = isUpright ? [0, moved] : [moved, 0];
+        const context = new OffscreenCanvas(width, height).getContext('2d')!;
+        for (const span of text.querySelectorAll('span')) {
+          const box = span.getBoundingClientRect();
+          const left = Math.floor((box.left - edges.left + x) * ratio);
+          const top = Math.floor((box.top - edges.top + y) * ratio);
+          const right = Math.ceil((box.right - edges.left + x) * ratio);
+          const bottom = Math.ceil((box.bottom - edges.top + y) * ratio);
+          context.fillRect(left, top, right - left, bottom - top);
+        }
+        return context.getImageData(0, 0, width, height).data;
+      };
+      const here = boxes(0);
+      const moved = boxes(halfLine * zoom);
+      const counts = { dark: 0, inside: 0, moved: 0, covered: 0 };
+      for (let i = 0; i < data.length; i += 4) {
+        counts.covered += here[i + 3] ? 1 : 0;
+        if (data[i] < 100 && data[i + 3] > 200) {
+          counts.dark++;
+          counts.inside += here[i + 3] ? 1 : 0;
+          counts.moved += moved[i + 3] ? 1 : 0;
+        }
+      }
+      return {
+        dark: counts.dark,
+        inside: counts.inside / counts.dark,
+        insideWhenMoved: counts.moved / counts.dark,
+        covered: counts.covered / (width * height),
+      };
+    }, HALF_LINE);
+  }
+
   top(): Promise<TopPage | null> {
     return this.page.evaluate(() => {
       const edge = document.querySelector('.wj-pdf-scroller')?.getBoundingClientRect().top ?? 0;
@@ -103,5 +196,11 @@ export class ViewerPage {
       }
       return null;
     });
+  }
+
+  /** The first piece of each page is its title. */
+  private text(page: number): Locator {
+    const title = this.page.getByText(`Page ${page}`, { exact: true });
+    return this.page.locator('.wj-pdf-text').filter({ has: title });
   }
 }

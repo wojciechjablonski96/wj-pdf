@@ -21,6 +21,8 @@ export interface PageCanvasOptions {
   readonly kind: RenderJob['kind'];
   /** The page cannot be drawn. */
   readonly failed: (cause: unknown) => void;
+  /** A drawing is in view, or failed: after `failed`. Not when another one took its place. */
+  readonly ended?: () => void;
   readonly maxPixels?: number;
   /** In milliseconds. After it the page counts as failed. */
   readonly timeLimit?: number;
@@ -123,6 +125,7 @@ export class PageCanvas {
           this.show(canvas);
           this.finished = size;
           this.pending = null;
+          this.options.ended?.();
         }
       } catch (cause) {
         if (!isCancelled) {
@@ -130,6 +133,7 @@ export class PageCanvas {
           this.pending = null;
           if (!isStopped()) {
             this.options.failed(late ?? cause);
+            this.options.ended?.();
           }
         }
       } finally {
@@ -164,7 +168,7 @@ export class PageCanvas {
     return task;
   }
 
-  /** Puts a canvas in the place of the one before. */
+  /** Puts a canvas in the place of the one before, under the text. */
   private show(canvas: HTMLCanvasElement | null): void {
     if (canvas === this.shown) {
       return;
@@ -173,7 +177,7 @@ export class PageCanvas {
     this.shown = canvas;
     this.finished = null;
     if (canvas) {
-      this.host.append(canvas);
+      this.host.prepend(canvas);
     }
   }
 

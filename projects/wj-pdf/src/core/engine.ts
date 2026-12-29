@@ -14,6 +14,7 @@ import {
 import {
   Loader,
   type LoadState,
+  type ReadyState,
   type WjPdfPasswordRequest,
   type WjPdfSource,
   type WjPdfStatus,
@@ -80,8 +81,8 @@ function isSameRange(a: PageRange, b: PageRange): boolean {
 
 /**
  * One viewer, without a framework (D2). What a component does with it:
- * - in the scroller it puts one element as high as `contentHeight`, and in that one host for each of
- *   `pages`, by `index`;
+ * - in the scroller it puts one element as high as `contentHeight`, with `effectiveZoom` in
+ *   `--wj-pdf-zoom`, and in that one host for each of `pages`, by `index`;
  * - it calls `attach` when the scroller is in the DOM, and what that returned when it goes away;
  * - it calls `update` with all the inputs when one of them changes;
  * - it calls `paint` when a host is created, and what that returned when the host goes away;
@@ -108,10 +109,13 @@ export class Engine {
   private scroller: HTMLElement | null = null;
   private closeDocument: () => void = () => undefined;
 
-  private readonly document: Signal<PDFDocumentProxy | null> = computed(() => {
+  private readonly ready: Signal<ReadyState | null> = computed(() => {
     const state = this.loader.state();
-    return state.status === 'ready' ? state.document : null;
+    return state.status === 'ready' ? state : null;
   });
+  private readonly document: Signal<PDFDocumentProxy | null> = computed(
+    () => this.ready()?.document ?? null,
+  );
 
   readonly status: Signal<WjPdfStatus> = computed(() => this.loader.state().status);
   readonly error: Signal<WjPdfError | null> = computed(() => {
@@ -177,7 +181,7 @@ export class Engine {
 
   /** Starts nothing: a component may be created and thrown away without a word. */
   constructor(
-    config: LoaderConfig,
+    private readonly config: LoaderConfig,
     private readonly watch: Watch,
     private readonly events: EngineEvents,
   ) {
@@ -223,10 +227,10 @@ export class Engine {
   /** Draws a page, from 0, in its host, for each document. Returns what stops it. */
   paint(index: number, host: HTMLElement): () => void {
     let unmount: () => void = () => undefined;
-    const stopWatch = this.watch(this.document, (document) => {
+    const stopWatch = this.watch(this.ready, (ready) => {
       unmount();
       unmount =
-        document && index < document.numPages ? this.mount(document, index, host) : () => undefined;
+        ready && index < ready.document.numPages ? this.mount(ready, index, host) : () => undefined;
     });
     return () => {
       stopWatch();
@@ -416,7 +420,8 @@ export class Engine {
     }
   }
 
-  private mount(document: PDFDocumentProxy, index: number, host: HTMLElement): () => void {
+  private mount(ready: ReadyState, index: number, host: HTMLElement): () => void {
+    const { document, TextLayer } = ready;
     return mountPage(document, index, host, {
       queue: this.queue,
       scale: this.scale,
@@ -424,6 +429,9 @@ export class Engine {
       isOpen: () => untracked(this.document) === document,
       sized: (size) => this.keepSize(index, size),
       failed: (cause) => this.events.pageFailed({ page: index + 1, cause }),
+      TextLayer,
+      textFailed: (cause) =>
+        this.config.warn?.(`The text of page ${index + 1} cannot be selected: ${String(cause)}`),
     });
   }
 
