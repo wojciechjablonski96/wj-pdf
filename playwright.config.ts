@@ -9,6 +9,8 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   // No retries: a test that passes only the second time is a defect to find.
   retries: 0,
+  // Firefox dies when the container of the runner has no more processes to give: 2048, for all the browsers.
+  workers: process.env['CI'] ? 4 : undefined,
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [

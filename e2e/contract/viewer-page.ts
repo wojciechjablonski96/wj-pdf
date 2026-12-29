@@ -90,8 +90,8 @@ export class ViewerPage {
       const edge = document.querySelector('.wj-pdf-scroller')?.getBoundingClientRect().top ?? 0;
       for (const page of document.querySelectorAll('.wj-pdf-page')) {
         const { top, bottom, width, height } = page.getBoundingClientRect();
-        // Half a pixel: the browser rounds the scroll.
-        if (top > edge + 0.5 || bottom <= edge + 0.5) continue;
+        // WebKit cuts the scroll to a whole pixel: a page can begin up to 1 px below the edge.
+        if (top > edge + 1.5 || bottom <= edge + 1.5) continue;
         const canvas = page.querySelector('canvas');
         const copy = new OffscreenCanvas(canvas?.width || 1, canvas?.height || 1);
         const context = copy.getContext('2d');

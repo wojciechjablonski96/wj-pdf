@@ -31,7 +31,12 @@ const median = (values) => sorted(values)[values.length >> 1];
 
 /** Runs in the page before the app: opens the document at once, and waits for the first dark pixel. */
 function openAndWatch(src) {
-  Object.defineProperty(window, 'host', { configurable: true, set: (host) => host.open({ src }) });
+  Object.defineProperty(window, 'host', {
+    configurable: true,
+    set(host) {
+      host.open({ src });
+    },
+  });
   const copy = new OffscreenCanvas(40, 40);
   const context = copy.getContext('2d', { willReadFrequently: true });
   const timer = setInterval(() => {
@@ -131,6 +136,8 @@ const measureScroll = (browser, viewer, renderWorker) =>
     await page.evaluate(collectFrames);
     for (let event = 0; event < 100; event++) await page.mouse.wheel(0, 90);
     const wheel = await page.evaluate(() => window.stopFrames());
+    // The browser can still have the last event to apply.
+    await page.waitForTimeout(200);
     const end = await page.locator(viewer.scroller).evaluate(({ scrollTop }) => scrollTop);
     if (end !== top + 100 * 90) throw new Error(`the wheel scrolled to ${end}`);
     return { script: frames, wheel };
