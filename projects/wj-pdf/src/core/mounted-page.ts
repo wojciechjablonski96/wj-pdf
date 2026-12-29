@@ -1,0 +1,82 @@
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+
+import type { Size } from './layout';
+import { PageCanvas, TIME_LIMIT } from './page-canvas';
+import { pageSize } from './page-viewport';
+import type { RenderQueue } from './render-queue';
+import type { Signal } from './signals';
+import { startTimeLimit } from './time-limit';
+import type { Watch } from './watch';
+
+export interface MountOptions {
+  readonly queue: RenderQueue;
+  /** The scale to draw for, or 0 while it is unknown. */
+  readonly scale: Signal<number>;
+  readonly watch: Watch;
+  /**
+   * Whether the document is still the open one. Closing it rejects the pages that wait, before
+   * anybody has the time to unmount them.
+   */
+  readonly isOpen: () => boolean;
+  /** The size of the page, also when it arrives after the page was unmounted. */
+  readonly sized: (size: Size) => void;
+  /** The page is not drawn until now. Told once; the page may still be drawn later. */
+  readonly failed: (cause: unknown) => void;
+  /** In milliseconds: first for the page to arrive, then for each drawing. */
+  readonly timeLimit?: number;
+}
+
+/** Draws a page of a document in its host. `index` is from 0. Returns what unmounts the page. */
+export function mountPage(
+  document: PDFDocumentProxy,
+  index: number,
+  host: HTMLElement,
+  options: MountOptions,
+): () => void {
+  const { queue, scale, watch, isOpen, timeLimit = TIME_LIMIT } = options;
+  let isMounted = true;
+  let isTold = false;
+  let release: () => void = () => undefined;
+
+  const failed = (cause: unknown) => {
+    if (isMounted && isOpen() && !isTold) {
+      isTold = true;
+      options.failed(cause);
+    }
+  };
+  const stopTimeLimit = startTimeLimit(timeLimit, () =>
+    failed(new Error(`The page did not arrive in ${timeLimit / 1000} seconds.`)),
+  );
+  const show = (page: PDFPageProxy) => {
+    if (!isOpen()) {
+      return;
+    }
+    options.sized(pageSize(page));
+    if (!isMounted) {
+      return;
+    }
+    const canvas = new PageCanvas(host, page, queue, { kind: 'page', failed, timeLimit });
+    const stopWatch = watch(scale, (value) => {
+      if (value > 0) {
+        canvas.draw(value);
+      }
+    });
+    release = () => {
+      stopWatch();
+      canvas.destroy();
+    };
+  };
+
+  document
+    .getPage(index + 1)
+    .finally(stopTimeLimit)
+    .then(show)
+    .catch(failed);
+
+  return () => {
+    isMounted = false;
+    stopTimeLimit();
+    release();
+    release = () => undefined;
+  };
+}

@@ -1,0 +1,205 @@
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+
+import { deferred } from '../../testing/deferred';
+import { Loader } from './loader';
+import { mountPage, type MountOptions } from './mounted-page';
+import { RenderQueue } from './render-queue';
+import { signal } from './signals';
+import type { Watch } from './watch';
+
+let pdf: PDFDocumentProxy;
+let close: () => void;
+let host: HTMLElement;
+let isOpen: boolean;
+const scale = signal(1);
+const failed = vi.fn<(cause: unknown) => void>();
+const sized = vi.fn();
+const unmounts: (() => void)[] = [];
+
+/** Tells of the scale by hand. */
+let tellScale: (() => void) | null;
+const watch: Watch = (read, act) => {
+  tellScale = () => act(read());
+  queueMicrotask(() => tellScale?.());
+  return () => (tellScale = null);
+};
+
+beforeAll(async () => {
+  const loader = new Loader({ assets: '/wj-test/pdfjs/' });
+  close = loader.load('/wj-test/small.pdf');
+  await vi.waitFor(() => expect(loader.state().status).toBe('ready'), 10_000);
+  const state = loader.state();
+  if (state.status === 'ready') {
+    pdf = state.document;
+  }
+});
+
+afterAll(() => close());
+
+beforeEach(() => {
+  host = document.body.appendChild(document.createElement('div'));
+  isOpen = true;
+  tellScale = null;
+  scale.set(1);
+});
+
+afterEach(() => {
+  unmounts.splice(0).forEach((unmount) => unmount());
+  host.remove();
+  failed.mockReset();
+  sized.mockReset();
+  vi.restoreAllMocks();
+});
+
+function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
+  const unmount = mountPage(pdf, index, host, {
+    queue: new RenderQueue(() => 0),
+    scale,
+    watch,
+    isOpen: () => isOpen,
+    sized,
+    failed,
+    ...options,
+  });
+  unmounts.push(unmount);
+  return unmount;
+}
+
+const canvas = () => host.querySelector('canvas');
+const drawn = (width: number) =>
+  vi.waitFor(() => expect(canvas()?.width).toBe(width), { timeout: 20_000 });
+const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/** `getPage` answers when the test wants. */
+function heldPage() {
+  const answer = deferred<PDFPageProxy>();
+  vi.spyOn(pdf, 'getPage').mockReturnValue(answer.promise);
+  return answer;
+}
+
+it('mountPage draws the page, and tells its size', async () => {
+  const unmount = mount({}, 1);
+  await drawn(1122);
+  expect(sized).toHaveBeenCalledExactlyOnceWith({
+    width: expect.closeTo((842 * 96) / 72, 2),
+    height: expect.closeTo((595 * 96) / 72, 2),
+  });
+  unmount();
+  expect(canvas()).toBeNull();
+  expect(tellScale).toBeNull();
+  expect(failed).not.toHaveBeenCalled();
+});
+
+it('mountPage draws when the scale is known, and again when it changes', async () => {
+  scale.set(0);
+  mount();
+  await vi.waitFor(() => expect(tellScale).not.toBeNull());
+  await pause(50);
+  expect(canvas()).toBeNull();
+  scale.set(1);
+  tellScale!();
+  await drawn(793);
+  scale.set(2);
+  tellScale!();
+  await drawn(1586);
+});
+
+describe('mountPage, failures', () => {
+  it('tells of a page that is rejected', async () => {
+    const cause = new Error('no page');
+    vi.spyOn(pdf, 'getPage').mockRejectedValue(cause);
+    mount({ timeLimit: 30 });
+    await pause(80);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(cause);
+  });
+
+  it('tells of a page that never arrives, and draws it when it does', async () => {
+    const page = await pdf.getPage(1);
+    const answer = heldPage();
+    mount({ timeLimit: 500 });
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce(), 5000);
+    expect(String(failed.mock.calls[0][0])).toContain('0.5 seconds');
+    expect(canvas()).toBeNull();
+    answer.resolve(page);
+    await drawn(793);
+    expect(sized).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('stops counting when the page arrives', async () => {
+    const page = await pdf.getPage(1);
+    heldPage().resolve(page);
+    scale.set(0);
+    mount({ timeLimit: 30 });
+    await pause(80);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('tells once of a page that is not drawn at two scales', async () => {
+    const page = await pdf.getPage(1);
+    const render = vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+    mount();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    scale.set(2);
+    tellScale!();
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+    await pause(20);
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('tells again when the page is mounted again', async () => {
+    vi.spyOn(pdf, 'getPage').mockRejectedValue(new Error('no page'));
+    mount()();
+    mount();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    mount();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('mountPage, after the end', () => {
+  it('says nothing when the page is unmounted, and counts no more', async () => {
+    const answer = heldPage();
+    const unmount = mount({ timeLimit: 30 });
+    const removed = vi.spyOn(document, 'removeEventListener');
+    unmount();
+    expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    await pause(80);
+    answer.reject(new Error('no page'));
+    await pause(20);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the document is closed, before it is unmounted', async () => {
+    const answer = heldPage();
+    mount();
+    isOpen = false;
+    answer.reject(new Error('closed'));
+    await pause(20);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('does not use a page of a closed document', async () => {
+    const page = await pdf.getPage(1);
+    const answer = heldPage();
+    mount();
+    isOpen = false;
+    answer.resolve(page);
+    await pause(50);
+    expect(sized).not.toHaveBeenCalled();
+    expect(tellScale).toBeNull();
+  });
+
+  it('tells the size also when the page is unmounted, and draws nothing', async () => {
+    const page = await pdf.getPage(1);
+    const answer = heldPage();
+    mount()();
+    answer.resolve(page);
+    await pause(50);
+    expect(sized).toHaveBeenCalledOnce();
+    expect(tellScale).toBeNull();
+    expect(canvas()).toBeNull();
+  });
+});

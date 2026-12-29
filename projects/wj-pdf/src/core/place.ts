@@ -103,6 +103,11 @@ export class Place {
     });
   }
 
+  /** Whether the newest layout is in the DOM. If not, a render is on its way. */
+  isRendered(): boolean {
+    return untracked(() => this.rendered === this.offsets());
+  }
+
   /** Moves the anchor when the reader has scrolled. `end` is the largest position possible. */
   private followScroll(scrollTop: number, end: number): void {
     // Safari goes past both ends, and comes back.

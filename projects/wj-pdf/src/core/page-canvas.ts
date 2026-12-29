@@ -15,7 +15,7 @@ const MAX_CANVAS_SIDE = 32_767;
  * How long a drawing may take, in milliseconds. pdf.js waits for ever for data that was lost, or
  * for a worker that died, and the pages after this one would wait too.
  */
-const TIME_LIMIT = 30_000;
+export const TIME_LIMIT = 30_000;
 
 export interface PageCanvasOptions {
   readonly kind: RenderJob['kind'];

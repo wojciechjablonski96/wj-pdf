@@ -1,10 +1,11 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 
 import { assetUrls, drawsInWorker, setWorkers, type LoaderConfig } from './config';
-import { isWorkerMissing, toError, type WjPdfError } from './errors';
+import { isWorkerMissing, toError, WjPdfError } from './errors';
 import type { Size } from './layout';
 import { pageSize } from './page-viewport';
 import { batch, signal, type Signal } from './signals';
+import { absoluteUrl } from './source';
 
 /** A file to ask for with headers or cookies. */
 export interface WjPdfRequest {
@@ -36,6 +37,12 @@ interface Listener {
   /** From 0 to 1, or `null` when the size of the file is unknown. */
   progress(part: number | null): void;
 }
+
+/**
+ * A file can declare any number of pages, and pdf.js believes it. The layout has an entry for each,
+ * and this many are already more than a browser can scroll.
+ */
+const MAX_PAGES = 100_000;
 
 const IDLE: LoadState = { status: 'idle' };
 const LOADING: LoadState = { status: 'loading' };
@@ -152,6 +159,9 @@ function open(
 
     isWaiting = !(source instanceof Uint8Array);
     const pdf = await task.promise;
+    if (pdf.numPages > MAX_PAGES) {
+      throw new WjPdfError('invalid', new Error(`The file declares ${pdf.numPages} pages.`));
+    }
     const firstPage = pageSize(await pdf.getPage(1));
     if (!isClosed) {
       listener.state({ status: 'ready', document: pdf, firstPage });
@@ -182,13 +192,8 @@ function fileOf(source: WjPdfSource) {
     return { data: new Uint8Array(source) };
   }
   if (typeof source === 'string' || source instanceof URL) {
-    return { url: absolute(source) };
+    return { url: absoluteUrl(source) };
   }
   const { url, headers, withCredentials } = source;
-  return { url: absolute(url), httpHeaders: { ...headers }, withCredentials };
-}
-
-/** Like every other address in the page, from `<base href>`; pdf.js would ignore it. */
-function absolute(url: string | URL): string {
-  return new URL(url, document.baseURI).href;
+  return { url: absoluteUrl(url), httpHeaders: { ...headers }, withCredentials };
 }

@@ -88,6 +88,15 @@ export async function smallPages() {
   return document.save();
 }
 
+/** Pages of 800 by 600 CSS pixels with a black square: quick to open, and easy to count with. */
+export async function plainPages(count) {
+  const document = await PDFDocument.create();
+  for (let i = 0; i < count; i++) {
+    document.addPage([600, 450]).drawRectangle({ x: 40, y: 40, width: 99, height: 99 });
+  }
+  return document.save();
+}
+
 /** Landscape pages of 40,000 curves each: slow to draw on purpose. */
 export async function heavyPages(count = 40) {
   const document = await PDFDocument.create();

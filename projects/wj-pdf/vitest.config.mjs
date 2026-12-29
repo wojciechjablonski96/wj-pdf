@@ -3,15 +3,20 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
-import { heavyPages, smallPages } from '../../e2e/fixtures/make-pdf.mjs';
+import { heavyPages, mixedPages, plainPages, smallPages } from '../../e2e/fixtures/make-pdf.mjs';
 
 const PDFJS = new URL('../../node_modules/pdfjs-dist/', import.meta.url);
+const STYLES = new URL('src/core/viewer.css', import.meta.url);
 const ENCRYPTED = new URL('../../e2e/fixtures/encrypted.pdf', import.meta.url);
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', PDFJS), 'utf8'));
 const small = Buffer.from(await smallPages());
 const heavy = Buffer.from(await heavyPages(1));
 const long = Buffer.from(await heavyPages(3));
+const three = Buffer.from(await plainPages(3));
+const fifty = Buffer.from(await plainPages(50));
+/** Slow to make: only when a test asks for it. */
+let mixed;
 
 function send(response, body, headers = {}) {
   response.writeHead(200, { 'Content-Length': body.length, ...headers });
@@ -48,6 +53,13 @@ function sendPdfjs(response, path) {
 const documents = {
   'small.pdf': (response) => send(response, small),
   'heavy.pdf': (response) => send(response, heavy),
+  'three.pdf': (response) => send(response, three),
+  'fifty.pdf': (response) => send(response, fifty),
+  'mixed.pdf': async (response) => {
+    mixed ??= mixedPages();
+    send(response, Buffer.from(await mixed));
+  },
+  'viewer.css': (response) => send(response, readFileSync(STYLES)),
   'encrypted.pdf': (response) => send(response, readFileSync(ENCRYPTED)),
   'damaged.pdf': (response) => send(response, Buffer.from('%PDF-1.7\nnothing of a document\n')),
   'unsized.pdf': (response) => {

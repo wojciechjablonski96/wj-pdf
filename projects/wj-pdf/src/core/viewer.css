@@ -1,0 +1,21 @@
+/* The browser must not move the reader by itself: the engine keeps the place (D4). */
+.wj-pdf-scroller {
+  overflow: auto;
+  overflow-anchor: none;
+
+  /* Without the space of the scrollbar, a page as wide as the window can show and hide it for ever. */
+  scrollbar-gutter: stable;
+}
+
+/* As wide as the window, and not as the widest page: a wide page does not move the others. */
+.wj-pdf-content {
+  position: relative;
+}
+
+/* In the middle of the window, or from its left edge when it is wider. */
+.wj-pdf-page {
+  position: absolute;
+  right: 0;
+  left: 0;
+  margin-inline: auto;
+}

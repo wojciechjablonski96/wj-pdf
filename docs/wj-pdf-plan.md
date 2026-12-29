@@ -86,9 +86,11 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   our own anchors. The viewer of pdf.js, its CSS and its event bus are not used.
 - **D2. One engine, thin components.** `core/` holds loading, layout, render queue, search and state, and imports no
   framework, except through `core/signals.ts` (D3). `core/engine.ts` joins the parts. It offers a component:
-  `attach(scroller)`, `load(src)`, `paint(index, host)`, `goTo(page, position?)`, `keepPlace()` and the state as signals.
-  The framework supplies one function, `watch(read, act)`, which runs `act` when what `read` returns changes, and calls
-  `keepPlace()` after each render. The component creates the scroller and the page hosts.
+  `attach(scroller)`, `update(inputs)` with all the inputs together, `paint(index, host)`, `goTo(page, position?)`, `keepPlace()`,
+  the state and the mounted pages as signals, and events for the outputs. The framework supplies one function, `watch(read, act)`,
+  which runs `act` when what `read` returns changes, and never before `watch` returns. It calls `keepPlace()` after each render
+  that changed the mounted pages or the height of the content. The component creates the scroller and the page hosts. The
+  contract is in [the analysis of step 6](analysis/6-engine.md).
 - **D3. Signals come from one file, `core/signals.ts`.** It re-exports Angular's. The React and Vue builds replace the
   file with our own implementation. As #796 D2 asks: the core changes related values inside `batch()` from the first step,
   the published types name no `@angular/` import, and an engine notifies only its own component.
@@ -145,8 +147,19 @@ Rules:
   of a trackpad. `effectiveZoom` gives the number in use, from which a "+" button starts.
 - **`page`**: starts from 1. A value is a request only when it changes, so a value the component itself announced is not a
   new request, and an app that does not update it does not pull the view back. A page asked for before loading is kept, then
-  brought within range. A new `src` starts from page 1, unless the app changes `page` with it or while it loads.
-- **`src`**: bytes are copied at once, because pdf.js takes ownership of them. An object with the same content is not a new source.
+  brought within range; a page out of range is corrected, and announced to the app. A new `src` starts from page 1, unless the app
+  changes `page` with it or while it loads. `goTo` called right after a change of `src` still acts on the old document: change
+  `page` with `src` instead. A value that the app gives back late, after a newer one was announced, moves the view for a moment
+  (step 20).
+- **`src`**: bytes are copied at once, because pdf.js takes ownership of them. They must not change while they are the `src`: a
+  document opened again reads them again. An object with the same content is not a new source.
+  So a load that failed is tried again by setting `src` to `null`, letting the component render, and setting it back, with the
+  `page` wanted.
+- **`password`**: changed while the document asks for it, it is the answer. Changed while the document loads, the document is
+  opened again with it. Otherwise it is used with the next `src`.
+- **`pageFailed`**: sent at most once each time a page is mounted. The page can still appear later: a drawing is tried again at
+  another zoom, and a page that arrives after the limit is drawn. The 30 seconds are counted once for opening the page and once
+  for drawing it.
 - **Sizes**: until a page is opened, it is taken to be as large as page 1. The place is kept when the real size arrives.
 - **Connection lost after opening**: a large file is read in parts, so that page 1 is fast. When a part is lost, pdf.js
   does not ask for it again: `status` stays `ready`, and the pages that need it end in `pageFailed` until the
@@ -158,7 +171,7 @@ Rules:
 | Password needed, and no `password` given                    | `password`    | `passwordRequired`, `needed` |
 | `password` or `submit()` was wrong, also the same one twice | `password`    | `passwordRequired`, `wrong`  |
 | 404, or no network                                          | `failed`      | `failed`, `network`          |
-| Damaged file                                                | `failed`      | `failed`, `invalid`          |
+| Damaged file, or more than 100 000 pages declared           | `failed`      | `failed`, `invalid`          |
 | Worker and API of different versions                        | `failed`      | `failed`, `version`          |
 | One page cannot be drawn, or not in 30 seconds              | stays `ready` | `pageFailed`                 |
 
@@ -303,13 +316,14 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 6: Engine
 
 - **Depends on:** 4, 5.
-- **Files:** `core/engine.ts`, `core/watch.ts`, `core/viewer.css`.
-- **Do:** join the parts as in D2: state, scroll and resize listeners, late page sizes, `load`, `paint`, `goTo`, `keepPlace`, and the
-  rules on `page`. Everything is tested here with a `watch` written for the tests, without a component.
+- **Files:** `core/engine.ts`, `core/mounted-page.ts`, `core/page-exchange.ts`, `core/source.ts`, `core/watch.ts`, `core/viewer.css`,
+  `core/place.ts`, `testing/engine-host.ts`.
+- **Do:** join the parts as in D2 and in [the analysis](analysis/6-engine.md): state, scroll and resize listeners, late page sizes,
+  `update`, `paint`, `goTo`, `keepPlace`, and the rules on `page`. Everything is tested here with a `watch` written for the tests, without a component.
 - **Test:** a page asked for before loading; a new `src` with and without a new `page`; two engines on one page do not notify each
   other; destroying while loading and while drawing.
 - **Done when:** the tests pass, and a scroll through the 500 pages and back leaves the canvas count and the number of open pages at
-  their starting level.
+  their starting level. An open page is one for which pdf.js holds operators.
 
 ### Step 7: Angular component
 
@@ -318,7 +332,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Do:** the API of 0.1 without `rotation` and `'page-fit'`, zoneless, with `ViewEncapsulation.None` for the shared stylesheet. The bench
   opens this component and ng2-pdf-viewer with the same render setting.
 - **Test (contract, under the CSP, render worker on and off):** two-way `page` and `zoom`; an initial page of 41; jump to 400; the last page;
-  zoom keeps the place; Ctrl and wheel; password, 404 and progress; at most the visible pages plus two mounted; no iframe; no
+  zoom keeps the place; Ctrl and wheel; `'page-width'` settles with visible scrollbars; password, 404 and progress; at most the visible pages plus two mounted; no iframe; no
   worker after closing.
 - **Done when:** the contract tests pass in the three engines, and the bench is within these limits on the heavy file, with the render
   worker on and off: first ink within 1.3 times and frame p95 within 1.1 times those of ng2-pdf-viewer. Protocol: Chromium, five
@@ -451,7 +465,8 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Files:** `packages/react/**`, `e2e/hosts/react/**`, documentation pages.
 - **Do:** `PdfViewer`, `PdfOutline`, `PdfThumbnails` and `configurePdf()` for React 19, with the whole API of 0.2. A model becomes `page` and
   `onPageChange`, an output `onLoaded`, and the readable signals and `search` come from the hook `usePdfViewer()`.
-- **Test:** all contract tests but the SSR one, also in StrictMode; a parent that updates `page` late or never does not move the view.
+- **Test:** all contract tests but the SSR one, also in StrictMode; a parent that never updates `page` does not move the view; one that
+  updates it late moves it at most for a moment, and this step decides whether that is acceptable.
 - **Done when:** the tests pass. The first publish is by hand and needs the owner's go.
 
 ### Step 21: Vue package

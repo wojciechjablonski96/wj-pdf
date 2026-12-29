@@ -1,5 +1,6 @@
 import { GlobalWorkerOptions, version } from 'pdfjs-dist';
 
+import { falseCount } from '../../testing/raw-pdf';
 import type { LoaderConfig } from './config';
 import { Loader, type LoadState, type PasswordRequest, type WjPdfSource } from './loader';
 
@@ -276,6 +277,7 @@ describe('Loader, failure', () => {
     ['a damaged file', '/wj-test/damaged.pdf', { kind: 'invalid' }],
     ['no bytes', new Uint8Array(), { kind: 'invalid' }],
     ['an address that is not one', 'http://', { kind: 'unknown' }],
+    ['a false number of pages', falseCount(1_000_000_000), { kind: 'invalid' }],
   ])('is told: %s', async (_, source, expected) => {
     expect(await failure(source)).toMatchObject(expected);
     await noWorkers();

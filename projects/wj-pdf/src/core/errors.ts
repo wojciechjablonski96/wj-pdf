@@ -29,6 +29,9 @@ const CONNECTION_LOST =
  * its text.
  */
 export function toError(cause: unknown, isWaiting = false): WjPdfError {
+  if (cause instanceof WjPdfError) {
+    return cause;
+  }
   const { name, status } = Object(cause) as { name?: string; status?: number };
   const message = messageOf(cause);
   if (name === 'ResponseException') {

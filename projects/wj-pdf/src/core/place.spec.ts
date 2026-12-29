@@ -356,3 +356,14 @@ describe('Place, when the scroll position and the events do not agree', () => {
     expect(reader.place.page()).toBe(1);
   });
 });
+
+it('Place knows if the newest layout is in the DOM', () => {
+  const reader = new Reader(pages(3));
+  expect(reader.place.isRendered()).toBe(true);
+  reader.goTo(2);
+  expect(reader.place.isRendered()).toBe(true);
+  reader.scale.set(2);
+  expect(reader.place.isRendered()).toBe(false);
+  reader.render();
+  expect(reader.place.isRendered()).toBe(true);
+});

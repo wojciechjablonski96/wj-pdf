@@ -1,0 +1,404 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+
+import type { LoaderConfig } from './config';
+import { DrawScale } from './draw-scale';
+import type { WjPdfError } from './errors';
+import {
+  clampScale,
+  mountedPages,
+  pageOffsets,
+  pageWidthScale,
+  type PageRange,
+  type Size,
+} from './layout';
+import { Loader, type LoadState, type PasswordRequest, type WjPdfSource } from './loader';
+import { mountPage } from './mounted-page';
+import { PageExchange } from './page-exchange';
+import { Place } from './place';
+import { RenderQueue } from './render-queue';
+import { batch, computed, signal, untracked, type Signal } from './signals';
+import { copyOf, isSameSource } from './source';
+import type { Watch } from './watch';
+
+/** What the app gives to the component. */
+export interface EngineInputs {
+  readonly src: WjPdfSource | null;
+  readonly password: string | null;
+  /** From 1. */
+  readonly page: number;
+  readonly zoom: number | 'page-width';
+}
+
+/** What the component gives back to the app. */
+export interface EngineEvents {
+  /** From 1. */
+  pageChanged(page: number): void;
+  loaded(event: { readonly pageCount: number }): void;
+  failed(error: WjPdfError): void;
+  passwordRequired(request: PasswordRequest): void;
+  /** The page, from 1, is not drawn until now. It may still be drawn later. */
+  pageFailed(event: { readonly page: number; readonly cause: unknown }): void;
+}
+
+/** A page to put in the DOM. Lengths are CSS pixels, from the top of the content. */
+export interface MountedPage {
+  /** From 0. */
+  readonly index: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const NO_SIZES: readonly Size[] = [];
+const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
+
+function isSameRange(a: PageRange, b: PageRange): boolean {
+  return a.first === b.first && a.end === b.end;
+}
+
+/**
+ * One viewer, without a framework (D2). What a component does with it:
+ * - in the scroller it puts one element as high as `contentHeight`, and in that one host for each of
+ *   `pages`, by `index`;
+ * - it calls `attach` when the scroller is in the DOM, and what that returned when it goes away;
+ * - it calls `update` with all the inputs when one of them changes;
+ * - it calls `paint` when a host is created, and what that returned when the host goes away;
+ * - it calls `keepPlace` after each render in which `contentHeight` or `pages` changed, before the
+ *   browser paints.
+ */
+export class Engine {
+  private readonly loader: Loader;
+  private readonly zoom = signal<EngineInputs['zoom']>(1);
+  /** The inside of the scroller. The width stays when the viewer is hidden, the height is then 0. */
+  private readonly windowWidth = signal(0);
+  private readonly windowHeight = signal(0);
+  /** The sizes that differ from that of page 1, known when each page arrives. */
+  private readonly lateSizes = signal(NO_LATE_SIZES);
+  private readonly drawScale = signal<DrawScale | null>(null);
+  private readonly exchange = new PageExchange();
+
+  /** The last ones received, also while not attached. */
+  private inputs: EngineInputs | null = null;
+  /** The ones in use, since `attach`. */
+  private applied: EngineInputs | null = null;
+  /** The last `goTo` received while not attached, or before the first inputs. */
+  private waitingGoTo: (() => void) | null = null;
+  private scroller: HTMLElement | null = null;
+  private closeDocument: () => void = () => undefined;
+
+  private readonly document: Signal<PDFDocumentProxy | null> = computed(() => {
+    const state = this.loader.state();
+    return state.status === 'ready' ? state.document : null;
+  });
+
+  readonly status: Signal<LoadState['status']> = computed(() => this.loader.state().status);
+  readonly error: Signal<WjPdfError | null> = computed(() => {
+    const state = this.loader.state();
+    return state.status === 'failed' ? state.error : null;
+  });
+  readonly pageCount: Signal<number> = computed(() => this.document()?.numPages ?? 0);
+  /** How much of the file has arrived, from 0 to 1, or `null` when it is unknown. */
+  readonly progress: Signal<number | null>;
+
+  /** The zoom in use, where 1 is 100 %. */
+  readonly effectiveZoom: Signal<number> = computed(() => {
+    const zoom = this.zoom();
+    if (zoom !== 'page-width') {
+      return Number.isNaN(zoom) ? 1 : clampScale(zoom);
+    }
+    const state = this.loader.state();
+    const width = this.windowWidth();
+    return state.status === 'ready' && width > 0 ? pageWidthScale(width, state.firstPage) : 1;
+  });
+
+  private readonly sizes: Signal<readonly Size[]> = computed(() => {
+    const state = this.loader.state();
+    if (state.status !== 'ready') {
+      return NO_SIZES;
+    }
+    const late = this.lateSizes();
+    return Array.from(
+      { length: state.document.numPages },
+      (_, index) => late.get(index) ?? state.firstPage,
+    );
+  });
+
+  private readonly offsets = computed(() => pageOffsets(this.sizes(), this.effectiveZoom()));
+  private readonly place = new Place(this.offsets, this.windowHeight);
+  private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
+
+  private readonly range = computed(
+    () => mountedPages(this.offsets(), this.place.top(), this.windowHeight()),
+    { equal: isSameRange },
+  );
+
+  readonly contentHeight: Signal<number> = computed(() => this.offsets()[this.pageCount()]);
+
+  /**
+   * A new array for each layout, also when its content is the same: `keepPlace` is called only after
+   * a render. So it reads `offsets` in any case, and must never get an `equal`.
+   */
+  readonly pages: Signal<readonly MountedPage[]> = computed(() => {
+    const offsets = this.offsets();
+    const sizes = this.sizes();
+    const zoom = this.effectiveZoom();
+    const { first, end } = this.range();
+    return sizes.slice(first, end).map(({ width, height }, position) => {
+      const index = first + position;
+      return { index, top: offsets[index], width: width * zoom, height: height * zoom };
+    });
+  });
+
+  private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
+  /** The zoom to draw for, or 0 for a viewer that was never seen. */
+  private readonly zoomToDraw = computed(() => (this.windowWidth() > 0 ? this.effectiveZoom() : 0));
+
+  /** Starts nothing: a component may be created and thrown away without a word. */
+  constructor(
+    config: LoaderConfig,
+    private readonly watch: Watch,
+    private readonly events: EngineEvents,
+  ) {
+    this.loader = new Loader(config);
+    this.progress = this.loader.progress;
+  }
+
+  /** Starts everything, in a scroller that is in the DOM. Returns what stops everything. */
+  attach(scroller: HTMLElement): () => void {
+    return untracked(() => {
+      const drawScale = new DrawScale();
+      this.scroller = scroller;
+      batch(() => {
+        this.measure();
+        this.drawScale.set(drawScale);
+        this.apply();
+      });
+      const stops = [this.followWindow(scroller), ...this.startWatches(drawScale)];
+      let isAttached = true;
+      return () => {
+        if (isAttached) {
+          isAttached = false;
+          stops.forEach((stop) => stop());
+          drawScale.destroy();
+          this.forget();
+        }
+      };
+    });
+  }
+
+  /** The inputs of the component: all of them, when one changes. */
+  update(inputs: EngineInputs): void {
+    this.inputs = { ...inputs, src: copyOf(inputs.src) };
+    if (this.scroller) {
+      untracked(() => batch(() => this.apply()));
+    }
+  }
+
+  /** Draws a page, from 0, in its host, for each document. Returns what stops it. */
+  paint(index: number, host: HTMLElement): () => void {
+    let unmount: () => void = () => undefined;
+    const stopWatch = this.watch(this.document, (document) => {
+      unmount();
+      unmount =
+        document && index < document.numPages ? this.mount(document, index, host) : () => undefined;
+    });
+    return () => {
+      stopWatch();
+      unmount();
+    };
+  }
+
+  /** The newest `contentHeight` and `pages` are in the DOM. */
+  keepPlace(): void {
+    untracked(() => {
+      if (this.scroller) {
+        // Only the height: a new width would make a layout that is not in the DOM.
+        this.windowHeight.set(this.scroller.clientHeight);
+        this.restore(this.scroller);
+      }
+    });
+  }
+
+  /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
+  goTo(page: number, position = 0): void {
+    if (this.scroller && this.inputs) {
+      untracked(() => this.go(page, position));
+    } else {
+      this.waitingGoTo = () => this.go(page, position);
+    }
+  }
+
+  /** Puts in use what has changed in the inputs, in this order: the page is of the new document. */
+  private apply(): void {
+    const { inputs, applied } = this;
+    if (!inputs) {
+      return;
+    }
+    this.applied = inputs;
+    this.zoom.set(inputs.zoom);
+    const oldSource = applied?.src ?? null;
+    if (!isSameSource(inputs.src, oldSource)) {
+      this.open(inputs);
+      if (oldSource) {
+        this.exchange.left();
+        this.go(1);
+      }
+    } else if (inputs.password !== null && inputs.password !== applied?.password) {
+      this.usePassword(inputs.password, inputs);
+    }
+    if (this.exchange.received(inputs.page)) {
+      this.go(inputs.page);
+    }
+    this.waitingGoTo?.();
+    this.waitingGoTo = null;
+  }
+
+  private open({ src, password }: EngineInputs): void {
+    this.close();
+    if (src) {
+      this.closeDocument = this.loader.load(src, password);
+    }
+  }
+
+  private close(): void {
+    this.closeDocument();
+    this.closeDocument = () => undefined;
+    this.lateSizes.set(NO_LATE_SIZES);
+  }
+
+  /** A password that came after its document. */
+  private usePassword(password: string, inputs: EngineInputs): void {
+    const state = this.loader.state();
+    if (state.status === 'password') {
+      state.request.submit(password);
+    } else if (state.status === 'loading') {
+      this.open(inputs);
+    }
+  }
+
+  private go(page: number, position = 0): void {
+    this.place.goTo(page, position);
+    this.settle();
+  }
+
+  /**
+   * Sets the scroll position, if the DOM has the newest layout: there may be no render to wait for.
+   * If not, a render is on its way, and until then the content may be too short.
+   */
+  private settle(): void {
+    if (this.scroller && this.place.isRendered()) {
+      this.restore(this.scroller);
+    }
+  }
+
+  private restore(scroller: HTMLElement): void {
+    const top = this.place.restore(scroller.scrollTop);
+    if (top !== scroller.scrollTop) {
+      // Not an animation, whatever the styles of the app say: its steps would look like the reader.
+      scroller.scrollTo({ top, behavior: 'instant' });
+    }
+  }
+
+  private measure(): void {
+    if (this.scroller) {
+      const { clientWidth, clientHeight } = this.scroller;
+      this.windowHeight.set(clientHeight);
+      if (clientWidth > 0) {
+        this.windowWidth.set(clientWidth);
+      }
+    }
+  }
+
+  private followWindow(scroller: HTMLElement): () => void {
+    const scrolled = () =>
+      batch(() => {
+        // In a frame, the scroll events come before the observer is called.
+        this.measure();
+        this.place.scrolled(scroller.scrollTop);
+      });
+    const observer = new ResizeObserver(() =>
+      batch(() => {
+        this.measure();
+        this.settle();
+      }),
+    );
+    scroller.addEventListener('scroll', scrolled, { passive: true });
+    observer.observe(scroller);
+    return () => {
+      scroller.removeEventListener('scroll', scrolled);
+      observer.disconnect();
+    };
+  }
+
+  private startWatches(drawScale: DrawScale): (() => void)[] {
+    let drawn: PDFDocumentProxy | null = null;
+    return [
+      this.watch(this.loader.state, (state) => this.tell(state)),
+      // A new object each time: the app may give twice the same wrong page.
+      this.watch(
+        () => ({ known: this.exchange.known(), page: this.place.page() }),
+        ({ known, page }) => {
+          if (known !== null && !Object.is(known, page)) {
+            // First, because the app may answer to the event with another page.
+            this.exchange.announced(page);
+            this.events.pageChanged(page);
+          }
+        },
+      ),
+      // With the document: the next one may have the same zoom, and its first drawing is at once.
+      this.watch(
+        () => ({ document: this.document(), zoom: this.zoomToDraw() }),
+        ({ document, zoom }) => {
+          if (document !== drawn) {
+            drawn = document;
+            drawScale.reset();
+          }
+          drawScale.follow(zoom);
+        },
+      ),
+    ];
+  }
+
+  private tell(state: LoadState): void {
+    if (state.status === 'ready') {
+      this.events.loaded({ pageCount: state.document.numPages });
+    } else if (state.status === 'failed') {
+      this.events.failed(state.error);
+    } else if (state.status === 'password') {
+      this.events.passwordRequired(state.request);
+    }
+  }
+
+  private mount(document: PDFDocumentProxy, index: number, host: HTMLElement): () => void {
+    return mountPage(document, index, host, {
+      queue: this.queue,
+      scale: this.scale,
+      watch: this.watch,
+      isOpen: () => untracked(this.document) === document,
+      sized: (size) => this.keepSize(index, size),
+      failed: (cause) => this.events.pageFailed({ page: index + 1, cause }),
+    });
+  }
+
+  /** A new layout only when the size is not the one in use. */
+  private keepSize(index: number, size: Size): void {
+    untracked(() => {
+      const { width, height } = this.sizes()[index];
+      if (width !== size.width || height !== size.height) {
+        this.lateSizes.set(new Map(this.lateSizes()).set(index, size));
+      }
+    });
+  }
+
+  /** Only the last inputs remain. The next `attach` takes their page for a request. */
+  private forget(): void {
+    untracked(() =>
+      batch(() => {
+        this.close();
+        this.exchange.forget();
+        this.applied = null;
+        this.scroller = null;
+      }),
+    );
+  }
+}
