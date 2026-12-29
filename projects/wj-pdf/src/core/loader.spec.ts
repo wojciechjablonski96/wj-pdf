@@ -11,11 +11,14 @@ const A4 = { width: (595 * 96) / 72, height: (842 * 96) / 72 };
 /** The workers that are running, by address. */
 const workers = new Map<Worker, string>();
 const NativeWorker = globalThis.Worker;
+/** Told of each message of a worker, before pdf.js. */
+let heard: (action: unknown) => void = () => undefined;
 
 class CountedWorker extends NativeWorker {
   constructor(url: string | URL, options?: WorkerOptions) {
     super(url, options);
     workers.set(this, String(url));
+    this.addEventListener('message', ({ data }) => heard(data.action));
   }
 
   override terminate(): void {
@@ -77,6 +80,7 @@ afterAll(() => {
 });
 
 afterEach(async () => {
+  heard = () => undefined;
   loaders.splice(0).forEach((close) => close());
   await noWorkers();
   GlobalWorkerOptions.workerSrc = '';
@@ -122,6 +126,39 @@ describe('Loader, source', () => {
     }
   });
 
+  it('is bytes, which the caller can change at once', async () => {
+    const bytes = await bytesOf(SMALL);
+    const loader = loaderWith();
+    load(loader, bytes);
+    bytes.fill(0);
+    await vi.waitFor(() => expect(loader.state().status).not.toBe('loading'), 10_000);
+    expect(loader.state().status).toBe('ready');
+  });
+
+  it('is bytes that were given away: it fails, and does not throw', async () => {
+    const bytes = await bytesOf(SMALL);
+    structuredClone(bytes, { transfer: [bytes.buffer] });
+    expect((await failure(bytes)).cause).toBeInstanceOf(TypeError);
+  });
+
+  it.each([
+    [true, 'include'],
+    [undefined, 'same-origin'],
+  ])('is a request with credentials: %s', async (withCredentials, credentials) => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    try {
+      const loader = loaderWith();
+      load(loader, { url: SMALL, withCredentials });
+      await reach(loader, 'ready');
+      expect(fetched).toHaveBeenCalledWith(
+        new URL(SMALL, location.href),
+        expect.objectContaining({ credentials }),
+      );
+    } finally {
+      fetched.mockRestore();
+    }
+  });
+
   it('is relative to the base of the page', async () => {
     const base = document.createElement('base');
     base.href = '/wj-test/';
@@ -142,6 +179,14 @@ describe('Loader, progress', () => {
     load(loader, SMALL);
     expect(loader.progress()).toBeNull();
     await vi.waitFor(() => expect(loader.progress()).toBe(1), 10_000);
+  });
+
+  it('is the part that has arrived', async () => {
+    const { length } = await bytesOf(SMALL);
+    const loader = loaderWith();
+    load(loader, '/wj-test/interrupted.pdf');
+    await reach(loader, 'failed');
+    expect(loader.progress()).toBeCloseTo(500 / length, 5);
   });
 
   it('is unknown when the server does not say the size', async () => {
@@ -276,6 +321,27 @@ describe('Loader, change of document', () => {
     close();
     expect(loader.state()).toEqual({ status: 'idle' });
     await noWorkers();
+  });
+
+  it.each([
+    ['is open', 'GetDoc', SMALL],
+    ['needs a password', 'PasswordRequest', ENCRYPTED],
+    ['is damaged', 'DocException', '/wj-test/damaged.pdf'],
+  ])('tells nothing, and stops, when closed just before it %s', async (_, action, source) => {
+    const loader = loaderWith();
+    const close = load(loader, source);
+    const told = vi.fn(close);
+    heard = (message) => message === action && told();
+    await vi.waitFor(() => expect(told).toHaveBeenCalled(), 10_000);
+    const seen: unknown[] = [];
+    await vi.waitFor(
+      () => {
+        seen.push(loader.state().status, loader.progress());
+        expect(workers.size).toBe(0);
+      },
+      { timeout: 10_000, interval: 1 },
+    );
+    expect(new Set(seen)).toEqual(new Set(['idle', null]));
   });
 
   it('leaves only the workers of the open one, after 20', async () => {

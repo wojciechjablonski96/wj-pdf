@@ -3,6 +3,7 @@ import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import type { Size } from './layout';
 import { pageViewport } from './page-viewport';
 import type { Drawing, RenderJob, RenderQueue } from './render-queue';
+import { startTimeLimit } from './time-limit';
 
 /** Pixels in a canvas (D9). A cautious guess, until an iPhone is measured (#1). */
 export const MAX_CANVAS_PIXELS = 16_000_000;
@@ -10,11 +11,19 @@ export const MAX_CANVAS_PIXELS = 16_000_000;
 /** The longest side of a canvas in Firefox; the other browsers allow more. */
 const MAX_CANVAS_SIDE = 32_767;
 
+/**
+ * How long a drawing may take, in milliseconds. pdf.js waits for ever for data that was lost, or
+ * for a worker that died, and the pages after this one would wait too.
+ */
+const TIME_LIMIT = 30_000;
+
 export interface PageCanvasOptions {
   readonly kind: RenderJob['kind'];
   /** The page cannot be drawn. */
   readonly failed: (cause: unknown) => void;
   readonly maxPixels?: number;
+  /** In milliseconds. After it the page counts as failed. */
+  readonly timeLimit?: number;
 }
 
 /**
@@ -86,6 +95,7 @@ export class PageCanvas {
     let isCancelled = false;
     let task: RenderTask | null = null;
     let canvas: HTMLCanvasElement | null = null;
+    let late: Error | null = null;
     // pdf.js also stops the drawing by itself, when the document is closed. There is nobody to tell.
     const isStopped = () => isCancelled || this.page.destroyed;
 
@@ -95,9 +105,14 @@ export class PageCanvas {
       await task.promise;
     };
     const run = async () => {
+      const { timeLimit = TIME_LIMIT } = this.options;
+      const stopTimeLimit = startTimeLimit(timeLimit, () => {
+        late = new Error(`The page was not drawn in ${timeLimit / 1000} seconds.`);
+        task?.cancel();
+      });
       try {
         await attempt().catch((cause: unknown) => {
-          if (isStopped() || !task?.isWorkerRendering) {
+          if (late || isStopped() || !task?.isWorkerRendering) {
             throw cause;
           }
           // The render worker may have died. If so, pdf.js now draws on the main thread.
@@ -114,9 +129,11 @@ export class PageCanvas {
           this.discard(canvas);
           this.pending = null;
           if (!isStopped()) {
-            this.options.failed(cause);
+            this.options.failed(late ?? cause);
           }
         }
+      } finally {
+        stopTimeLimit();
       }
     };
 

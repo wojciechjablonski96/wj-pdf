@@ -105,6 +105,10 @@ function open(
       }
     };
     task.onPassword = (answer: (password: string) => void, reason: number) => {
+      if (isClosed) {
+        // Without an answer pdf.js would wait for it, and never stop its workers.
+        throw new Error('The document was closed.');
+      }
       let isAnswered = false;
       const submit = (value: string) => {
         if (!isAnswered && !isClosed) {
@@ -113,14 +117,14 @@ function open(
           answer(value);
         }
       };
-      if (!isClosed) {
-        const request: PasswordRequest = { reason: reason === needed ? 'needed' : 'wrong', submit };
-        listener.state({ status: 'password', request });
-      }
+      const request: PasswordRequest = { reason: reason === needed ? 'needed' : 'wrong', submit };
+      listener.state({ status: 'password', request });
     };
   };
 
   const run = async () => {
+    // Before anything is awaited: from then on the caller may change the bytes.
+    const file = fileOf(source);
     const pdfjs = await import('pdfjs-dist');
     if (isClosed) {
       return;
@@ -134,7 +138,7 @@ function open(
     // Until `getDocument` listens to it, a worker stopped early would be an unhandled rejection.
     worker.promise.catch(() => undefined);
     const task = pdfjs.getDocument({
-      ...fileOf(source),
+      ...file,
       password: password ?? undefined,
       worker,
       disableWorkerRendering: !drawsInWorker(config),
