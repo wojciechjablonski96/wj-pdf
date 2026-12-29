@@ -12,17 +12,18 @@ let close: () => void;
 let host: HTMLElement;
 let isOpen: boolean;
 const scale = signal(1);
+const isNear = signal(true);
 const failed = vi.fn<(cause: unknown) => void>();
 const textFailed = vi.fn<(cause: unknown) => void>();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
 
-/** Tells of the scale by hand. */
-let tellScale: (() => void) | null;
+/** Tells of the scale, and of a page that is near or not, by hand. */
+let tellChange: (() => void) | null;
 const watch: Watch = (read, act) => {
-  tellScale = () => act(read());
-  queueMicrotask(() => tellScale?.());
-  return () => (tellScale = null);
+  tellChange = () => act(read());
+  queueMicrotask(() => tellChange?.());
+  return () => (tellChange = null);
 };
 
 beforeAll(async () => {
@@ -40,8 +41,9 @@ afterAll(() => close());
 beforeEach(() => {
   host = document.body.appendChild(document.createElement('div'));
   isOpen = true;
-  tellScale = null;
+  tellChange = null;
   scale.set(1);
+  isNear.set(true);
 });
 
 afterEach(() => {
@@ -57,6 +59,7 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
   const unmount = mountPage(pdf, index, host, {
     queue: new RenderQueue(() => 0),
     scale,
+    isNear,
     watch,
     isOpen: () => isOpen,
     sized,
@@ -91,21 +94,21 @@ it('mountPage draws the page, and tells its size', async () => {
   });
   unmount();
   expect(canvas()).toBeNull();
-  expect(tellScale).toBeNull();
+  expect(tellChange).toBeNull();
   expect(failed).not.toHaveBeenCalled();
 });
 
 it('mountPage draws when the scale is known, and again when it changes', async () => {
   scale.set(0);
   mount();
-  await vi.waitFor(() => expect(tellScale).not.toBeNull());
+  await vi.waitFor(() => expect(tellChange).not.toBeNull());
   await pause(50);
   expect(canvas()).toBeNull();
   scale.set(1);
-  tellScale!();
+  tellChange!();
   await drawn(793);
   scale.set(2);
-  tellScale!();
+  tellChange!();
   await drawn(1586);
 });
 
@@ -127,7 +130,7 @@ describe('mountPage, text', () => {
     await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
     const layer = host.querySelector('.wj-pdf-text');
     scale.set(2);
-    tellScale!();
+    tellChange!();
     await drawn(1586);
     await pause(50);
     expect(drawings).toEqual([793]);
@@ -147,7 +150,7 @@ describe('mountPage, text', () => {
       const task = page.render(parameters);
       queueMicrotask(() => {
         scale.set(2);
-        tellScale!();
+        tellChange!();
       });
       return task;
     });
@@ -204,6 +207,119 @@ describe('mountPage, text', () => {
   });
 });
 
+describe('mountPage, a page that is only kept', () => {
+  const move = (near: boolean) => {
+    isNear.set(near);
+    tellChange!();
+  };
+
+  it('has its text, and no drawing until it is near', async () => {
+    isNear.set(false);
+    const render = vi.spyOn(await pdf.getPage(1), 'render');
+    const unmount = mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    expect(render).not.toHaveBeenCalled();
+    expect(canvas()).toBeNull();
+    const layer = host.querySelector('.wj-pdf-text');
+    move(true);
+    await drawn(793);
+    expect([...host.children]).toEqual([canvas(), layer]);
+    unmount();
+    expect(host.childElementCount).toBe(0);
+  });
+
+  it('frees its drawing and keeps its text, then is drawn again', async () => {
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    const layer = host.querySelector('.wj-pdf-text');
+    const first = canvas()!;
+    move(false);
+    expect(first.width).toBe(0);
+    expect([...host.children]).toEqual([layer]);
+    move(true);
+    await drawn(793);
+    expect([...host.children]).toEqual([canvas(), layer]);
+  });
+
+  it('has its text also when it goes away before its first drawing', async () => {
+    const page = await pdf.getPage(1);
+    const render = vi.spyOn(page, 'render');
+    render.mockImplementationOnce((parameters) => {
+      render.mockRestore();
+      const task = page.render(parameters);
+      queueMicrotask(() => move(false));
+      return task;
+    });
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    expect(canvas()).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('reads its text in the queue, once', async () => {
+    isNear.set(false);
+    const queue = new RenderQueue(() => 0);
+    const add = vi.spyOn(queue, 'add');
+    mount({ queue });
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    move(true);
+    await drawn(793);
+    move(false);
+    await pause(50);
+    expect(add.mock.calls.map(([{ kind }]) => kind)).toEqual(['text', 'page']);
+  });
+
+  it('has its text with its drawing when it is near again before its turn', async () => {
+    isNear.set(false);
+    const read = vi.spyOn(await pdf.getPage(1), 'streamTextContent');
+    const queue = new RenderQueue(() => 0);
+    const held = deferred<void>();
+    const hold = (index: number, promise: Promise<unknown>) =>
+      queue.add({ kind: 'page', index, start: () => ({ promise, cancel: () => undefined }) });
+    hold(0, held.promise);
+    mount({ queue });
+    await vi.waitFor(() => expect(tellChange).not.toBeNull());
+    await pause(20);
+    move(true);
+    // Another page, whose drawing never ends: a text in the queue would wait for it.
+    hold(9, new Promise(() => undefined));
+    held.resolve();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 5000);
+    await pause(50);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('reads nothing when it is unmounted while its text waits', async () => {
+    isNear.set(false);
+    const page = await pdf.getPage(1);
+    const read = vi.spyOn(page, 'streamTextContent');
+    const queue = new RenderQueue(() => 0);
+    const held = deferred<void>();
+    queue.add({
+      kind: 'page',
+      index: 0,
+      start: () => ({ promise: held.promise, cancel: () => undefined }),
+    });
+    const unmount = mount({ queue });
+    await vi.waitFor(() => expect(tellChange).not.toBeNull());
+    await pause(20);
+    unmount();
+    held.resolve();
+    await pause(50);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('tells of a text that cannot be read', async () => {
+    isNear.set(false);
+    const cause = new Error('no text');
+    vi.spyOn(await pdf.getPage(1), 'streamTextContent').mockImplementation(() => {
+      throw cause;
+    });
+    mount();
+    await vi.waitFor(() => expect(textFailed).toHaveBeenCalledExactlyOnceWith(cause), 20_000);
+  });
+});
+
 describe('mountPage, failures', () => {
   it('tells of a page that is rejected', async () => {
     const cause = new Error('no page');
@@ -243,7 +359,7 @@ describe('mountPage, failures', () => {
     mount();
     await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     scale.set(2);
-    tellScale!();
+    tellChange!();
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
     await pause(20);
     expect(failed).toHaveBeenCalledOnce();
@@ -289,7 +405,7 @@ describe('mountPage, after the end', () => {
     answer.resolve(page);
     await pause(50);
     expect(sized).not.toHaveBeenCalled();
-    expect(tellScale).toBeNull();
+    expect(tellChange).toBeNull();
   });
 
   it('tells the size also when the page is unmounted, and draws nothing', async () => {
@@ -299,7 +415,7 @@ describe('mountPage, after the end', () => {
     answer.resolve(page);
     await pause(50);
     expect(sized).toHaveBeenCalledOnce();
-    expect(tellScale).toBeNull();
+    expect(tellChange).toBeNull();
     expect(canvas()).toBeNull();
   });
 });

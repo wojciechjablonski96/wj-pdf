@@ -68,6 +68,15 @@ describe('RenderQueue', () => {
     expect(started).toEqual(['page 40', 'thumbnail 0', 'thumbnail 1']);
   });
 
+  it('reads the texts of the selected pages after all the pages, and before the thumbnails', async () => {
+    current = 5;
+    add(5, 'thumbnail');
+    [2, 3, 4].forEach((index) => add(index, 'text'));
+    add(40);
+    await finishAll();
+    expect(started).toEqual(['page 40', 'text 4', 'text 3', 'text 2', 'thumbnail 5']);
+  });
+
   it('draws one at a time, and looks at the current page at each turn', async () => {
     [0, 1, 8, 9].forEach((index) => add(index));
     await settle();

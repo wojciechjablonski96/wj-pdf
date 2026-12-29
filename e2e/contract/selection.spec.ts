@@ -1,0 +1,143 @@
+import { expect, type Page } from '@playwright/test';
+
+import { textOfPage } from '../fixtures/text-source.mjs';
+import { SMALL, TEXT } from './viewer-page';
+import { test } from './viewer-test';
+
+const same = (text: string) => text.normalize('NFKC').replaceAll('\r\n', '\n').trim();
+
+const pages = (first: number, last: number) =>
+  Array.from({ length: last - first + 1 }, (_, position) => textOfPage(first + position));
+
+/** Three lines of the left column of page 1, one after the other. */
+const LINES = [
+  'The quick brown fox jumps over the lazy',
+  'dog, and the officer files an affidavit',
+  'about it before the end of the day.',
+];
+
+const selected = (page: Page) => page.evaluate(() => String(getSelection()));
+
+async function boxOf(page: Page, line: string) {
+  return (await page.getByText(line, { exact: true }).first().boundingBox())!;
+}
+
+test.describe('copy', () => {
+  test('a page, with a line for each line', async ({ page, viewer }) => {
+    await page.setViewportSize({ width: 1000, height: 1300 });
+    await viewer.read({ src: TEXT });
+    await viewer.drawnWithText(1);
+    const spans = page.locator('.wj-pdf-text').first().locator('span');
+    const last = (await spans.last().boundingBox())!;
+    await viewer.clickTitle(1, 'start');
+    await page.keyboard.down('Shift');
+    await page.mouse.click(last.x + last.width - 1, last.y + last.height / 2);
+    await page.keyboard.up('Shift');
+    expect(same(await viewer.copied())).toBe(same(textOfPage(1)));
+  });
+
+  test('pages 2 to 6, wherever the reader goes', async ({ viewer }) => {
+    await viewer.read({ src: TEXT, page: 2, zoom: 1 });
+    await viewer.clickTitle(2, 'start');
+    await viewer.goTo(6);
+    await viewer.clickTitle(6, 'end', true);
+    const text = same([...pages(2, 5), 'Page 6'].join('\n'));
+    await expect.poll(async () => same(await viewer.copied())).toBe(text);
+    for (const place of [100, 4]) {
+      await viewer.goTo(place);
+      await viewer.drawnWithText(place);
+      expect(same(await viewer.copied())).toBe(text);
+    }
+  });
+
+  test('50 pages from 2, when the reader goes to 80', async ({ viewer }) => {
+    await viewer.read({ src: TEXT, page: 2, zoom: 1 });
+    await viewer.clickTitle(2, 'start');
+    await viewer.goTo(80);
+    await viewer.clickTitle(80, 'end', true);
+    const text = same(pages(2, 51).join('\n'));
+    await expect.poll(async () => same(await viewer.copied()), { timeout: 15_000 }).toBe(text);
+    // The far end leaves the page.
+    await viewer.goTo(110);
+    await viewer.drawnWithText(110);
+    expect(same(await viewer.copied())).toBe(text);
+  });
+
+  test('50 pages from 80 back, when the reader goes to 2', async ({ viewer }) => {
+    await viewer.read({ src: TEXT, page: 80, zoom: 1 });
+    await viewer.clickTitle(80, 'end');
+    await viewer.goTo(2);
+    await viewer.clickTitle(2, 'start', true);
+    const text = same([...pages(31, 79), 'Page 80'].join('\n'));
+    await expect.poll(async () => same(await viewer.copied()), { timeout: 15_000 }).toBe(text);
+    await viewer.goTo(110);
+    await viewer.drawnWithText(110);
+    expect(same(await viewer.copied())).toBe(text);
+  });
+
+  test('the pages of Ctrl+A stay after 100 pages of scroll', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, page: 5, zoom: 1 });
+    await viewer.drawnWithText(5);
+    await page.keyboard.press('ControlOrMeta+A');
+    await viewer.selectionTold();
+    expect(same(await viewer.copied())).toContain('Page 5');
+    await viewer.goTo(105);
+    await viewer.drawnWithText(105);
+    expect(same(await viewer.copied())).toContain('Page 5');
+  });
+
+  test('nothing of the last document falls on the next one', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, page: 2, zoom: 1 });
+    await viewer.clickTitle(2, 'start');
+    await viewer.goTo(4);
+    await viewer.clickTitle(4, 'end', true);
+    await viewer.set({ src: SMALL });
+    await expect.poll(async () => (await viewer.get()).pageCount).toBe(3);
+    await expect(page.getByText('Page 1', { exact: true })).toBeAttached();
+    expect(await viewer.copied()).toBe('');
+  });
+});
+
+test.describe('a drag', () => {
+  for (const [name, isPastTheEnd] of [
+    ['over the space between the lines', false],
+    ['past the end of the lines', true],
+  ] as const) {
+    test(`${name} selects no more than its lines`, async ({ page, viewer }) => {
+      await viewer.read({ src: TEXT, zoom: 1 });
+      await viewer.drawnWithText(1);
+      const first = await boxOf(page, LINES[0]);
+      const last = await boxOf(page, LINES[2]);
+      const x = isPastTheEnd ? first.x + first.width + 8 : first.x + 60;
+      const middle = first.y + first.height / 2;
+      await page.mouse.move(first.x + 1, middle);
+      await page.mouse.down();
+      await page.mouse.move(x, middle, { steps: 20 });
+      expect(await selected(page)).not.toBe('');
+      for (let y = middle; y < last.y + last.height; y += 3) {
+        await page.mouse.move(x, y);
+        expect(LINES.join('\n')).toContain(same(await selected(page)));
+      }
+      await page.mouse.move(last.x + last.width - 1, last.y + last.height / 2, { steps: 20 });
+      await page.mouse.up();
+      expect(same(await selected(page))).toBe(LINES.join('\n'));
+    });
+  }
+
+  test('from outside the page selects up to the pointer', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    const first = await boxOf(page, LINES[0]);
+    const last = await boxOf(page, LINES[2]);
+    await page.mouse.move(20, first.y);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 60, first.y + first.height / 2, { steps: 10 });
+    await page.mouse.move(last.x + 60, last.y + last.height / 2, { steps: 10 });
+    await page.mouse.up();
+    const text = same(await selected(page));
+    expect(text).toMatch(/^Page 1\n/);
+    const line = text.split('\n').at(-1)!;
+    expect(line.length).toBeGreaterThan(0);
+    expect(LINES[2].startsWith(line)).toBe(true);
+  });
+});

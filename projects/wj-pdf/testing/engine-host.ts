@@ -185,7 +185,9 @@ export class EngineHost {
   private addHost(index: number): HTMLElement {
     const element = document.createElement('div');
     element.className = 'wj-pdf-page';
-    this.content.append(element);
+    // In order, as a framework does: a selection goes from a page to the next.
+    const later = [...this.hosts.keys()].filter((other) => other > index);
+    this.content.insertBefore(element, this.hosts.get(Math.min(...later))?.element ?? null);
     this.hosts.set(index, { element, stop: this.engine.paint(index, element) });
     return element;
   }

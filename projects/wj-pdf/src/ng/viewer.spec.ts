@@ -175,6 +175,25 @@ describe('WjPdfViewer', () => {
       expect(page.querySelector('.wj-pdf-text')).toBe(text);
     });
 
+    it('does not touch the elements of the selected pages, also when others leave', async () => {
+      const { fixture, viewer } = await opened((app) => app.page.set(3));
+      const pages = () => [...elementOf(fixture).querySelectorAll<HTMLElement>('.wj-pdf-page')];
+      const before = pages();
+      expect(before.map(({ offsetTop }) => offsetTop / 610)).toEqual([1, 2, 3, 4]);
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(before[0], 0, before[2], 0);
+      const tops = [1, 2, 3, 38, 39, 40, 41];
+      await frames(5);
+      viewer.goTo(40);
+      await until(() => expect(pages().map(({ offsetTop }) => offsetTop / 610)).toEqual(tops));
+      expect(pages().slice(0, 3)).toEqual(before.slice(0, 3));
+      // An element that is moved loses the selection.
+      expect([selection.anchorNode, selection.focusNode]).toEqual([before[0], before[2]]);
+      selection.removeAllRanges();
+      await until(() => expect(pages()).toHaveLength(4));
+      expect(before[0].isConnected).toBe(false);
+    });
+
     it.each([[], [provideCssVarNamespacing('app')]])(
       'gives the letters their size, whatever the app calls its CSS variables: %#',
       async (...providers) => {

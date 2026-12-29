@@ -116,6 +116,12 @@
     scale(var(--min-font-size-inv));
 }
 
+/* During a drag: over a blank the selection stays as it is. */
+.wj-pdf-selecting,
+.wj-pdf-selecting .wj-pdf-text {
+  user-select: none;
+}
+
 /* The drawing is read through the colour. `Highlight` is for a browser without `AccentColor`. */
 .wj-pdf-text ::selection {
   color: transparent;

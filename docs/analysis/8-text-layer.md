@@ -224,6 +224,18 @@ the developer's machine. **Firefox and WebKit were not tried**: CI will be the f
   The wheel with the render worker off is as slow without text, so this step does not cause it. But step 7 measured 1.25 there, and the owner accepted that
   number: slice 2 measures it again with `npm run bench`. It has no limit in the plan.
 
+- **Bench of slice 2**, `npm run bench` with the text in both viewers, ours / ng2 in ms: 15 runs for the first ink, 5 for the scroll. The limits
+  are 1.3 for the first ink and 1.1 for the script.
+
+  | File, render worker | First ink            | Script, p95        | Wheel, p95              |
+  | :------------------ | :------------------- | :----------------- | :---------------------- |
+  | heavy, on           | 700.0 / 687.3 = 1.02 | 16.7 / 16.7 = 1.00 | 16.8 / 16.8 = 1.00      |
+  | heavy, off          | 739.8 / 736.8 = 1.00 | 83.3 / 83.4 = 1.00 | 100.0 / 66.7 = **1.50** |
+  | text, on            | 157.5 / 169.5 = 0.93 | 16.8 / 16.7 = 1.01 | 16.8 / 16.8 = 1.00      |
+  | text, off           | 168.8 / 172.4 = 0.98 | 16.8 / 16.8 = 1.00 | 16.8 / 16.8 = 1.00      |
+
+  The wheel on the heavy file with the render worker off, again with 15 runs: 99.9 / 66.8 = 1.50, accepted by the owner.
+
 - **Not measured**: 50 texts read one at a time in the queue, touch, Safari, a screen reader, a page with tens of thousands of elements.
 
 ## Files
@@ -236,6 +248,7 @@ the developer's machine. **Firefox and WebKit were not tried**: CI will be the f
 | `core/page-canvas.ts`, `core/render-queue.ts`                                                                                            | `prepend`; it tells when a drawing has ended; the kind `text`                                |
 | `core/viewer.css`, `ng/viewer.html`                                                                                                      | the rules of T2, T3 and T6; the binding of T2                                                |
 | `e2e/fixtures/print-pdf.mjs`, `e2e/fixtures/text-source.mjs`, `package.json`, `e2e/contract/text.spec.ts`, `e2e/contract/viewer-test.ts` | T7                                                                                           |
+| `e2e/contract/selection.spec.ts`, `e2e/contract/viewer-page.ts`                                                                          | the contract tests of T4 to T6                                                               |
 | `e2e/bench/**`                                                                                                                           | T8                                                                                           |
 | `README.md`, `projects/wj-pdf/README.md`, the plan                                                                                       | the 50 pages and their colour, `Ctrl+A`, plain text, pages without text yet; the plan below  |
 
@@ -243,14 +256,14 @@ The public API does not change.
 
 ## Tests
 
-| Where                         | Cases                                                                                                                                                                                                                                                                                                                                                     |
-| :---------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/text-layer.spec.ts`     | the text; stopped while it is being read, without leaving anything in `body`; an error and the 30 seconds remove what was made and call `warn`; no `warn` for a page that is gone                                                                                                                                                                         |
-| `core/mounted-page.spec.ts`   | text after the drawing, and after one that failed; the first drawing cancelled by a zoom, and by a page that is only kept                                                                                                                                                                                                                                 |
-| `core/selected-pages.spec.ts` | forward, backward, 50 and 51 pages, a caret in and out of the text, an end outside, the far end in the content element, several ranges; the text with `br`, two pages, cut at both ends, a page without text                                                                                                                                              |
-| `core/engine.spec.ts`         | `pages` with a hole; the same `pages` after a drag inside one page; a kept page without canvas, drawn again on return; a hidden viewer; a shorter document; another selection in the app; two viewers; the clean-up removes the listeners                                                                                                                 |
-| `ng/viewer.spec.ts`           | a page that stays is the same element, also when the list has a hole                                                                                                                                                                                                                                                                                      |
-| Contract, `text.spec.ts`      | the copied text of a page; 2 to 6, page 100, back; 2 to 80 and 80 to 2; `Ctrl+A` and 100 pages of scroll; a new document, then a copy; a drag over a gap and one past the end of a line never select more than their lines; a drag from outside the page selects up to the pointer; the measure of T7; selected text is readable; no error in the console |
+| Where                                            | Cases                                                                                                                                                                                                                                                                                                                                                     |
+| :----------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/text-layer.spec.ts`                        | the text; stopped while it is being read, without leaving anything in `body`; an error and the 30 seconds remove what was made and call `warn`; no `warn` for a page that is gone                                                                                                                                                                         |
+| `core/mounted-page.spec.ts`                      | text after the drawing, and after one that failed; the first drawing cancelled by a zoom, and by a page that is only kept                                                                                                                                                                                                                                 |
+| `core/selected-pages.spec.ts`                    | forward, backward, 50 and 51 pages, a caret in and out of the text, an end outside, the far end in the content element, several ranges; the text with `br`, two pages, cut at both ends, a page without text                                                                                                                                              |
+| `core/engine-selection.spec.ts`                  | `pages` with a hole; the same `pages` after a drag inside one page; a kept page without canvas, drawn again on return; a hidden viewer; a shorter document; another selection in the app; two viewers; the clean-up removes the listeners                                                                                                                 |
+| `ng/viewer.spec.ts`                              | a page that stays is the same element, also when the list has a hole                                                                                                                                                                                                                                                                                      |
+| Contract, `text.spec.ts` and `selection.spec.ts` | the copied text of a page; 2 to 6, page 100, back; 2 to 80 and 80 to 2; `Ctrl+A` and 100 pages of scroll; a new document, then a copy; a drag over a gap and one past the end of a line never select more than their lines; a drag from outside the page selects up to the pointer; the measure of T7; selected text is readable; no error in the console |
 
 The contract tests read the copied text from the `copy` event, because only Chromium lets a test read the clipboard.
 

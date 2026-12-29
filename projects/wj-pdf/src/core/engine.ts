@@ -23,6 +23,8 @@ import { mountPage } from './mounted-page';
 import { PageExchange } from './page-exchange';
 import { Place } from './place';
 import { RenderQueue } from './render-queue';
+import { NO_PAGES } from './selected-pages';
+import { dropSelection, followSelection } from './selection';
 import { batch, computed, signal, untracked, type Signal } from './signals';
 import { copyOf, isSameSource } from './source';
 import type { Watch } from './watch';
@@ -79,6 +81,10 @@ function isSameRange(a: PageRange, b: PageRange): boolean {
   return a.first === b.first && a.end === b.end;
 }
 
+function isIn({ first, end }: PageRange, index: number): boolean {
+  return index >= first && index < end;
+}
+
 /**
  * One viewer, without a framework (D2). What a component does with it:
  * - in the scroller it puts one element as high as `contentHeight`, with `effectiveZoom` in
@@ -99,6 +105,10 @@ export class Engine {
   private readonly lateSizes = signal(NO_LATE_SIZES);
   private readonly drawScale = signal<DrawScale | null>(null);
   private readonly exchange = new PageExchange();
+  /** The pages that the selection of the reader keeps in the DOM, wherever the window is. */
+  private readonly selected = signal(NO_PAGES);
+  /** The hosts of the component, and their pages. */
+  private readonly hosts = new Map<HTMLElement, number>();
 
   /** The last ones received, also while not attached. */
   private inputs: EngineInputs | null = null;
@@ -161,6 +171,8 @@ export class Engine {
   readonly contentHeight: Signal<number> = computed(() => this.offsets()[this.pageCount()]);
 
   /**
+   * Those near the window and the selected ones, so there may be a hole.
+   *
    * A new array for each layout, also when its content is the same: `keepPlace` is called only after
    * a render. So it reads `offsets` in any case, and must never get an `equal`.
    */
@@ -168,11 +180,22 @@ export class Engine {
     const offsets = this.offsets();
     const sizes = this.sizes();
     const zoom = this.effectiveZoom();
-    const { first, end } = this.range();
-    return sizes.slice(first, end).map(({ width, height }, position) => {
-      const index = first + position;
-      return { index, top: offsets[index], width: width * zoom, height: height * zoom };
-    });
+    const near = this.range();
+    const kept = this.selected();
+    const pages: MountedPage[] = [];
+    const last = Math.min(Math.max(near.end, kept.end), sizes.length);
+    for (let index = Math.min(near.first, kept.first); index < last; index++) {
+      if (isIn(near, index) || isIn(kept, index)) {
+        const { width, height } = sizes[index];
+        pages.push({
+          index,
+          top: offsets[index],
+          width: width * zoom,
+          height: height * zoom,
+        });
+      }
+    }
+    return pages;
   });
 
   private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
@@ -202,6 +225,7 @@ export class Engine {
       const stops = [
         this.followWindow(scroller),
         this.followWheel(scroller),
+        this.followSelection(scroller),
         ...this.startWatches(drawScale),
       ];
       let isAttached = true;
@@ -227,6 +251,7 @@ export class Engine {
   /** Draws a page, from 0, in its host, for each document. Returns what stops it. */
   paint(index: number, host: HTMLElement): () => void {
     let unmount: () => void = () => undefined;
+    this.hosts.set(host, index);
     const stopWatch = this.watch(this.ready, (ready) => {
       unmount();
       unmount =
@@ -235,6 +260,7 @@ export class Engine {
     return () => {
       stopWatch();
       unmount();
+      this.hosts.delete(host);
     };
   }
 
@@ -296,6 +322,11 @@ export class Engine {
     this.closeDocument();
     this.closeDocument = () => undefined;
     this.lateSizes.set(NO_LATE_SIZES);
+    // It would fall on the next document.
+    this.selected.set(NO_PAGES);
+    if (this.scroller) {
+      dropSelection(this.scroller);
+    }
   }
 
   /** A password that came after its document. */
@@ -381,6 +412,23 @@ export class Engine {
     return () => scroller.removeEventListener('wheel', turned);
   }
 
+  private followSelection(scroller: HTMLElement): () => void {
+    return followSelection(scroller, {
+      hosts: this.hosts,
+      changed: (pages) => {
+        // Compared here: a drag inside a page must not make a layout.
+        if (!isSameRange(pages, untracked(this.selected))) {
+          this.selected.set(pages);
+        }
+      },
+      missing: (count) =>
+        this.config.warn?.(
+          `The copied text is without ${count} of the selected pages: ` +
+            'their text is not ready, or cannot be read.',
+        ),
+    });
+  }
+
   private startWatches(drawScale: DrawScale): (() => void)[] {
     let drawn: PDFDocumentProxy | null = null;
     return [
@@ -425,6 +473,7 @@ export class Engine {
     return mountPage(document, index, host, {
       queue: this.queue,
       scale: this.scale,
+      isNear: computed(() => isIn(this.range(), index)),
       watch: this.watch,
       isOpen: () => untracked(this.document) === document,
       sized: (size) => this.keepSize(index, size),

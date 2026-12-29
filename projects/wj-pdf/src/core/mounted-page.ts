@@ -13,6 +13,8 @@ export interface MountOptions {
   readonly queue: RenderQueue;
   /** The scale to draw for, or 0 while it is unknown. */
   readonly scale: Signal<number>;
+  /** Whether the page is near the window. If not, a selection keeps it, and only its text is needed. */
+  readonly isNear: Signal<boolean>;
   readonly watch: Watch;
   /**
    * Whether the document is still the open one. Closing it rejects the pages that wait, before
@@ -37,7 +39,7 @@ export function mountPage(
   host: HTMLElement,
   options: MountOptions,
 ): () => void {
-  const { queue, scale, watch, isOpen, timeLimit = TIME_LIMIT } = options;
+  const { queue, scale, isNear, watch, isOpen, timeLimit = TIME_LIMIT } = options;
   let isMounted = true;
   let isTold = false;
   let release: () => void = () => undefined;
@@ -59,13 +61,10 @@ export function mountPage(
     if (!isMounted) {
       return;
     }
-    let removeText: (() => void) | null = null;
-    // After the first drawing, which the reader waits for. A page that cannot be drawn has a text too.
-    const ended = () => {
-      if (!isMounted) {
-        return;
-      }
-      removeText ??= showText(page, host, {
+    let isTextStarted = false;
+    const startText = () => {
+      isTextStarted = true;
+      return showText(page, host, {
         TextLayer: options.TextLayer,
         failed: (cause) => {
           if (isOpen()) {
@@ -75,10 +74,23 @@ export function mountPage(
         timeLimit,
       });
     };
+    let removeText: (() => void) | null = null;
+    // After the first drawing, which the reader waits for. A page that cannot be drawn has a text too.
+    const ended = () => {
+      if (isMounted && !isTextStarted) {
+        // It may still wait in the queue, since the page was far.
+        removeText?.();
+        removeText = startText().cancel;
+      }
+    };
     const canvas = new PageCanvas(host, page, queue, { kind: 'page', failed, ended, timeLimit });
-    const stopWatch = watch(scale, (value) => {
-      if (value > 0) {
-        canvas.draw(value);
+    const change = () => ({ isNear: isNear(), scale: scale() });
+    const stopWatch = watch(change, (now) => {
+      if (!now.isNear) {
+        canvas.destroy();
+        removeText ??= queue.add({ kind: 'text', index, start: startText });
+      } else if (now.scale > 0) {
+        canvas.draw(now.scale);
       }
     });
     release = () => {

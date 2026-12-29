@@ -1,20 +1,22 @@
-/** Something being drawn. After `cancel`, `promise` settles soon. */
+/** Something being drawn, or a text being read. After `cancel`, `promise` settles soon. */
 export interface Drawing {
   readonly promise: Promise<unknown>;
   cancel(): void;
 }
 
 export interface RenderJob {
-  /** Pages are drawn before thumbnails. */
-  readonly kind: 'page' | 'thumbnail';
+  /** What the reader sees comes first: `text` is that of a page far from the window. */
+  readonly kind: 'page' | 'text' | 'thumbnail';
   /** The page, from 0. */
   readonly index: number;
   /** Begins to draw, when the turn comes. */
   start(): Drawing;
 }
 
+const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail'];
+
 /**
- * The drawings of one viewer, one at a time (D5): pages before thumbnails, then the nearest to the
+ * The drawings of one viewer, one at a time (D5): by kind, then the nearest to the
  * current page, and the next one before the previous one. The order is decided at each turn,
  * because the reader moves while the jobs wait. A job tells of its own errors: here they only end it.
  */
@@ -68,7 +70,7 @@ export class RenderQueue {
 
 function compare(a: RenderJob, b: RenderJob, current: number): number {
   if (a.kind !== b.kind) {
-    return a.kind === 'page' ? -1 : 1;
+    return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind);
   }
   return Math.abs(a.index - current) - Math.abs(b.index - current) || b.index - a.index;
 }

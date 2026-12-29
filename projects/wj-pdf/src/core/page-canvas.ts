@@ -18,7 +18,7 @@ const MAX_CANVAS_SIDE = 32_767;
 export const TIME_LIMIT = 30_000;
 
 export interface PageCanvasOptions {
-  readonly kind: RenderJob['kind'];
+  readonly kind: Exclude<RenderJob['kind'], 'text'>;
   /** The page cannot be drawn. */
   readonly failed: (cause: unknown) => void;
   /** A drawing is in view, or failed: after `failed`. Not when another one took its place. */

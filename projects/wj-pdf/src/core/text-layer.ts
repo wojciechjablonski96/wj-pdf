@@ -2,6 +2,7 @@ import type { PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
 import { TIME_LIMIT } from './page-canvas';
 import { pageViewport } from './page-viewport';
+import type { Drawing } from './render-queue';
 import { startTimeLimit } from './time-limit';
 
 export interface TextOptions {
@@ -16,9 +17,10 @@ export interface TextOptions {
 /**
  * Puts the text of a page over its drawing, transparent, to be selected. It comes when it is
  * complete, and follows `--wj-pdf-zoom` by itself: a zoom does not make it again.
- * Returns what removes it, at any moment. After that nothing is told.
+ * `promise` ends when the text is there or will not come. `cancel` removes it, at any moment, and
+ * after that nothing is told.
  */
-export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOptions): () => void {
+export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOptions): Drawing {
   const { timeLimit = TIME_LIMIT } = options;
   const container = document.createElement('div');
   const stop = new AbortController();
@@ -50,7 +52,7 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
   const stopTimeLimit = startTimeLimit(timeLimit, () =>
     stop.abort(new Error(`The text was not read in ${timeLimit / 1000} seconds.`)),
   );
-  run()
+  const promise = run()
     .catch((cause: unknown) => {
       if (!isRemoved) {
         options.failed(cause);
@@ -58,11 +60,12 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
     })
     .finally(stopTimeLimit);
 
-  return () => {
+  const cancel = () => {
     isRemoved = true;
     stopTimeLimit();
     // While a text is unfinished, pdf.js keeps a canvas in the `body`.
     stop.abort();
     container.remove();
   };
+  return { promise, cancel };
 }

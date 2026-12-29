@@ -56,6 +56,9 @@ afterEach(() => {
 });
 
 const show = (options: Partial<TextOptions> = {}) =>
+  showText(page, host, { TextLayer, failed, ...options }).cancel;
+/** Its promise tells that the text is there, or that it will not come. */
+const reading = (options: Partial<TextOptions> = {}) =>
   showText(page, host, { TextLayer, failed, ...options });
 const layer = () => host.querySelector<HTMLElement>('.wj-pdf-text');
 const until = (check: () => void) => vi.waitFor(check, 20_000);
@@ -134,6 +137,19 @@ describe('showText', () => {
     await until(() => expect(measuring()).toBe(before));
     expect(host.childElementCount).toBe(0);
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('ends when the text is there, when it fails and when it is removed', async () => {
+    await reading().promise;
+    expect(layer()?.textContent).toBe('Page 2');
+    heldText().stream.error(new Error('broken'));
+    await reading().promise;
+    expect(failed).toHaveBeenCalledOnce();
+    heldText();
+    const { promise, cancel } = reading();
+    cancel();
+    await promise;
+    expect(failed).toHaveBeenCalledOnce();
   });
 
   it('shows no part of a text that breaks', async () => {

@@ -3,7 +3,7 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls and zooms. Text selection, search, rotation, the outline and the thumbnails are not there yet: see the
+It shows a document, scrolls, zooms, and lets the reader select and copy the text. Links, search, rotation, the outline and the thumbnails are not there yet: see the
 [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
 
 ## Install
@@ -72,6 +72,20 @@ export class App {
 - Pages are drawn in a worker of their own. `provideWjPdf({ assets, renderWorker: false })` draws them on the main thread.
 - The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
   you log the error.
+
+## Selecting and copying
+
+- A selection can go over many pages. The first 50 are copied, counted from where the reader began; the browser may colour the text of
+  others too.
+- `Ctrl+A` does not reach the whole document yet: only the pages around the window, and those that the last selection kept. The first
+  50 are counted from the first of them.
+- The copy is plain text, without fonts and sizes. A page whose text is not ready yet, or cannot be read, is missing from it, with a
+  warning in the console in development mode.
+- When the selection begins or ends outside the viewer, the browser copies it by itself: only the pages in the DOM, with no new line
+  between two of them.
+- Inside a shadow root, such as that of a component with `ViewEncapsulation.ShadowDom`, all copies are the browser's, and the selected
+  pages are not kept.
+- A scanned page is a picture: it has no text to select.
 
 ## Content Security Policy
 

@@ -130,6 +130,49 @@ export class ViewerPage {
     await expect.poll(missing, { timeout: 10_000 }).toBeLessThan(2);
   }
 
+  /** Clicks on the first or on the last letter of the title of a page of text.pdf, from 1. */
+  async clickTitle(page: number, edge: 'start' | 'end', isShift = false): Promise<void> {
+    await this.drawnWithText(page);
+    const title = (await this.text(page).locator('span').first().boundingBox())!;
+    const x = edge === 'start' ? title.x + 1 : title.x + title.width - 1;
+    if (isShift) await this.page.keyboard.down('Shift');
+    await this.page.mouse.click(x, title.y + title.height / 2);
+    if (isShift) await this.page.keyboard.up('Shift');
+    await this.selectionTold();
+  }
+
+  /** The browser tells of a selection at the next frame. No reader scrolls before, but a test does. */
+  selectionTold(): Promise<void> {
+    return this.page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  }
+
+  /**
+   * What `Ctrl+C` puts in the clipboard. It is read from the event, because only Chromium lets a test
+   * read the clipboard. When nobody answers to the event, the browser writes the selection.
+   */
+  async copied(): Promise<string> {
+    // Two steps: the key can arrive before the listener when the page is busy.
+    const copy = await this.page.evaluateHandle(() => {
+      const text = new Promise<string>((resolve) => {
+        const heard = (event: ClipboardEvent) =>
+          resolve(
+            event.defaultPrevented
+              ? (event.clipboardData?.getData('text/plain') ?? '')
+              : String(getSelection()),
+          );
+        window.addEventListener('copy', heard, { once: true });
+      });
+      return { text };
+    });
+    await this.page.keyboard.press('ControlOrMeta+C');
+    return copy.evaluate(({ text }) => text);
+  }
+
   /** Whether the text of a page of text.pdf, from 1, is where its letters are drawn. */
   inkUnderText(page: number): Promise<InkUnderText> {
     return this.text(page).evaluate((text, halfLine) => {

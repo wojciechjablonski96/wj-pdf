@@ -1,7 +1,8 @@
-// Compares our viewer with ng2-pdf-viewer on a heavy document: `npm run fixtures`, then
+// Compares our viewer with ng2-pdf-viewer on heavy pages and on pages of text: `npm run fixtures`, then
 // `npm run bench`. Not for CI, whose machine is shared: compare only numbers of one run.
 //
-// The limits are for the first ink and for the scroll made by a script (docs/wj-pdf-plan.md, step 7).
+// The limits are for the first ink and for the scroll made by a script (docs/wj-pdf-plan.md, step 7),
+// with the text over the page in both viewers (step 8).
 import { spawn } from 'node:child_process';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
@@ -9,7 +10,7 @@ import { chromium } from 'playwright';
 /** The first ink changes more from run to run, by up to a third, and is quick to measure. */
 const INK_RUNS = 15;
 const SCROLL_RUNS = 5;
-const DOCUMENT = '/fixtures/heavy.pdf';
+const DOCUMENTS = ['/fixtures/heavy.pdf', '/fixtures/text.pdf'];
 const WINDOW = { width: 1000, height: 900 };
 /** What is left by 12 px on each side, and by a scrollbar of 15 px. */
 const PAGE_WIDTH = WINDOW.width - 2 * 12 - 15;
@@ -81,10 +82,10 @@ function collectFrames() {
   };
 }
 
-/** Waits for a server, and for the document that it needs. */
-async function ready(port) {
+/** Waits for a server, and for a document that it needs. */
+async function ready(port, src) {
   for (let attempt = 0; attempt < 50; attempt++) {
-    const answer = await fetch(`http://localhost:${port}${DOCUMENT}`, { method: 'HEAD' }).catch(
+    const answer = await fetch(`http://localhost:${port}${src}`, { method: 'HEAD' }).catch(
       () => null,
     );
     if (answer?.ok) return;
@@ -95,12 +96,12 @@ async function ready(port) {
 }
 
 /** Opens the document in a new context, and gives the page to `measure` after the first ink. */
-async function withDocument(browser, { port }, renderWorker, measure) {
+async function withDocument({ browser, src, renderWorker }, { port }, measure) {
   const context = await browser.newContext({ viewport: WINDOW });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  await page.addInitScript(openAndWatch, DOCUMENT);
+  await page.addInitScript(openAndWatch, src);
   await page.goto(`http://localhost:${port}/?renderWorker=${renderWorker}`);
   let result;
   try {
@@ -108,6 +109,7 @@ async function withDocument(browser, { port }, renderWorker, measure) {
     const width = await page.evaluate(() => document.querySelector('canvas').clientWidth);
     // ng2 rounds it to an even number.
     if (Math.abs(width - PAGE_WIDTH) > 1) problems.push(`a page ${width} px wide`);
+    await page.waitForSelector('.wj-pdf-text, .textLayer', { state: 'attached' });
     result = await measure(page);
   } catch (error) {
     // The errors of the page say why.
@@ -121,11 +123,11 @@ async function withDocument(browser, { port }, renderWorker, measure) {
   return result;
 }
 
-const measureInk = (browser, viewer, renderWorker) =>
-  withDocument(browser, viewer, renderWorker, (page) => page.evaluate(() => window.firstInk));
+const measureInk = (setting, viewer) =>
+  withDocument(setting, viewer, (page) => page.evaluate(() => window.firstInk));
 
-const measureScroll = (browser, viewer, renderWorker) =>
-  withDocument(browser, viewer, renderWorker, async (page) => {
+const measureScroll = (setting, viewer) =>
+  withDocument(setting, viewer, async (page) => {
     // The pages around the first one are drawn too.
     await page.waitForTimeout(1500);
     const { frames, top } = await page.evaluate(scrollByScript, viewer.scroller);
@@ -175,15 +177,17 @@ const servers = VIEWERS.map(({ folder, port }) =>
 let browser;
 try {
   browser = await chromium.launch();
-  await Promise.all(VIEWERS.map(({ port }) => ready(port)));
+  await Promise.all(VIEWERS.flatMap(({ port }) => DOCUMENTS.map((src) => ready(port, src))));
+  const settings = DOCUMENTS.flatMap((src) =>
+    [true, false].map((renderWorker) => ({ browser, src, renderWorker })),
+  );
   // The first run of all is slower, for reasons that are not of a viewer.
-  for (const viewer of VIEWERS) await measureInk(browser, viewer, true);
-  for (const renderWorker of [true, false]) {
-    const ink = await runsOf(INK_RUNS, (viewer) => measureInk(browser, viewer, renderWorker));
-    const scroll = await runsOf(SCROLL_RUNS, (viewer) =>
-      measureScroll(browser, viewer, renderWorker),
-    );
-    console.log(`\nRender worker ${renderWorker ? 'on' : 'off'}, medians in ms`);
+  for (const viewer of VIEWERS) await measureInk(settings[0], viewer);
+  for (const setting of settings) {
+    const ink = await runsOf(INK_RUNS, (viewer) => measureInk(setting, viewer));
+    const scroll = await runsOf(SCROLL_RUNS, (viewer) => measureScroll(setting, viewer));
+    const { src, renderWorker } = setting;
+    console.log(`\n${src}, render worker ${renderWorker ? 'on' : 'off'}, medians in ms`);
     console.table(Object.fromEntries([...rows(INK, ink), ...rows(SCROLL, scroll)]));
   }
 } finally {

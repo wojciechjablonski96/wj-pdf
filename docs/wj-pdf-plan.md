@@ -350,12 +350,13 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
   pull request. If a limit is missed,
   the owner decides before the merge. Frame p95 is that of a scroll made by a script. With a real wheel and without the render worker
   the prototype was 1.25 times slower than ng2-pdf-viewer, because of the listener for Ctrl and the wheel: accepted by the owner.
+  Measured again in step 8, it is 1.50 times: accepted too.
 
 ### Step 8: Text layer and selection
 
 - **Depends on:** 7.
 - **Files:** `core/text-layer.ts`, `core/selected-pages.ts`, `core/selection.ts`, `core/engine.ts`, `core/viewer.css`,
-  `e2e/fixtures/print-pdf.mjs`, `e2e/fixtures/text-source.mjs`, `e2e/contract/text.spec.ts`, `e2e/contract/viewer-test.ts`, `e2e/bench/**`.
+  `e2e/fixtures/print-pdf.mjs`, `e2e/fixtures/text-source.mjs`, `e2e/contract/text.spec.ts`, `e2e/contract/selection.spec.ts`, `e2e/contract/viewer-test.ts`, `e2e/bench/**`.
 - **Do:** pdf.js `TextLayer` over the canvas, scaled by CSS, and D10. The bench of step 7 is run again, with the text layer in both, on the
   heavy file and on the text document. The details are in [the analysis](analysis/8-text-layer.md). Two pull requests: the text over the page
   first, then the selection.
@@ -363,6 +364,14 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Test:** the copied text equals the expected text; a selection from page 2 to page 6 survives scrolling to page 100, and its canvases are
   released; a selection over 50 pages ends at the 50th.
 - **Done when:** the contract tests pass, and at zoom 0.5, 1 and 3 at least 99 % of the dark pixels of the page are inside the text boxes.
+
+### After step 8: the look (issue #41)
+
+- **Depends on:** 8.
+- **Do:** first an analysis with two or three looks in pictures, light and dark, from which the owner chooses. Then the `--wj-pdf-*`
+  properties, with that look as their default, and an optional theme file for Material 3. It comes before step 9, so that links, search,
+  outline and thumbnails are born with it. The issue has the details.
+- **Done when:** as in the issue.
 
 ### Step 9: Links
 
