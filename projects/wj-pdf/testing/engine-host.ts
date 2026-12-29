@@ -1,5 +1,5 @@
 import { Engine, type EngineEvents, type EngineInputs } from '../src/core/engine';
-import type { PasswordRequest } from '../src/core/loader';
+import type { WjPdfPasswordRequest } from '../src/core/loader';
 import { computed } from '../src/core/signals';
 import type { Watch } from '../src/core/watch';
 
@@ -25,11 +25,13 @@ export class EngineHost {
   readonly engine: Engine;
   /** The events, in the order in which they came. */
   readonly events: [name: keyof EngineEvents, value: unknown][] = [];
-  readonly requests: PasswordRequest[] = [];
+  readonly requests: WjPdfPasswordRequest[] = [];
   /** How many times an `act` ran. */
   acts = 0;
   /** What the app does at each page announced. */
   onPage: (page: number) => void = () => undefined;
+  /** What the app does at each zoom announced. */
+  onZoom: (zoom: number) => void = () => undefined;
 
   private inputs: EngineInputs = { src: null, password: null, page: 1, zoom: 1 };
   private readonly checks = new Set<Check>();
@@ -42,6 +44,10 @@ export class EngineHost {
       pageChanged: (page) => {
         this.events.push(['pageChanged', page]);
         this.onPage(page);
+      },
+      zoomChanged: (zoom) => {
+        this.events.push(['zoomChanged', zoom]);
+        this.onZoom(zoom);
       },
       loaded: (event) => this.events.push(['loaded', event]),
       failed: (error) => this.events.push(['failed', error]),

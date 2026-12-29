@@ -18,16 +18,18 @@ export interface WjPdfRequest {
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 
 /** A new one for each question, also when the same wrong password is given twice. */
-export interface PasswordRequest {
+export interface WjPdfPasswordRequest {
   readonly reason: 'needed' | 'wrong';
   /** Answers. Only the first answer counts. */
   submit(password: string): void;
 }
 
+export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
+
 export type LoadState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
-  | { readonly status: 'password'; readonly request: PasswordRequest }
+  | { readonly status: 'password'; readonly request: WjPdfPasswordRequest }
   | { readonly status: 'ready'; readonly document: PDFDocumentProxy; readonly firstPage: Size }
   | { readonly status: 'failed'; readonly error: WjPdfError };
 
@@ -124,7 +126,10 @@ function open(
           answer(value);
         }
       };
-      const request: PasswordRequest = { reason: reason === needed ? 'needed' : 'wrong', submit };
+      const request: WjPdfPasswordRequest = {
+        reason: reason === needed ? 'needed' : 'wrong',
+        submit,
+      };
       listener.state({ status: 'password', request });
     };
   };

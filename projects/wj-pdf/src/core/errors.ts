@@ -7,6 +7,7 @@
  */
 export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
 
+/** Made by the viewer only: an app reads it, and may use `instanceof`. */
 export class WjPdfError extends Error {
   override readonly name = 'WjPdfError';
 

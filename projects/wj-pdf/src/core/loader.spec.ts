@@ -2,7 +2,7 @@ import { GlobalWorkerOptions, version } from 'pdfjs-dist';
 
 import { falseCount } from '../../testing/raw-pdf';
 import type { LoaderConfig } from './config';
-import { Loader, type LoadState, type PasswordRequest, type WjPdfSource } from './loader';
+import { Loader, type LoadState, type WjPdfPasswordRequest, type WjPdfSource } from './loader';
 
 const ASSETS = '/wj-test/pdfjs/';
 const SMALL = '/wj-test/small.pdf';
@@ -205,7 +205,7 @@ describe('Loader, progress', () => {
 });
 
 describe('Loader, password', () => {
-  async function ask(loader: Loader, before?: PasswordRequest): Promise<PasswordRequest> {
+  async function ask(loader: Loader, before?: WjPdfPasswordRequest): Promise<WjPdfPasswordRequest> {
     await vi.waitFor(() => {
       const state = loader.state();
       expect(state.status === 'password' && state.request !== before).toBe(true);

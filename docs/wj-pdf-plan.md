@@ -89,8 +89,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   `attach(scroller)`, `update(inputs)` with all the inputs together, `paint(index, host)`, `goTo(page, position?)`, `keepPlace()`,
   the state and the mounted pages as signals, and events for the outputs. The framework supplies one function, `watch(read, act)`,
   which runs `act` when what `read` returns changes, and never before `watch` returns. It calls `keepPlace()` after each render
-  that changed the mounted pages or the height of the content. The component creates the scroller and the page hosts. The
-  contract is in [the analysis of step 6](analysis/6-engine.md).
+  that changed the mounted pages or the height of the content. The component creates the scroller and the page hosts. Ctrl and
+  the wheel are handled by the engine, which sends the new zoom as an event. The contract is in
+  [the analysis of step 6](analysis/6-engine.md), and how Angular fulfils it in [that of step 7](analysis/7-angular-component.md).
 - **D3. Signals come from one file, `core/signals.ts`.** It re-exports Angular's. The React and Vue builds replace the
   file with our own implementation. As #796 D2 asks: the core changes related values inside `batch()` from the first step,
   the published types name no `@angular/` import, and an engine notifies only its own component.
@@ -138,13 +139,19 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 | Readable signals | `status: 'idle' \| 'loading' \| 'password' \| 'ready' \| 'failed'`, `error`, `pageCount`, `progress` (0 to 1, or `null` when the size is unknown), `effectiveZoom: number` |
 | Method           | `goTo(page, position?)`; the position is a part of the height, 0 to 1                                                                                                      |
 
+The public types start with `WjPdf`: `WjPdfConfig`, `WjPdfSource`, `WjPdfRequest`, `WjPdfZoom`, `WjPdfStatus`, `WjPdfLoaded`,
+`WjPdfPageFailed`, `WjPdfPasswordRequest`, `WjPdfError`, `WjPdfErrorKind`.
+
 `WjPdfError` has `kind: 'network' | 'invalid' | 'version' | 'unknown'`, `httpStatus?` and `cause`.
 
 Rules:
 
 - **`zoom`**: 1 is 100 %, that is 96 CSS pixels for an inch of paper. The default is `'page-width'`, which uses the width of
   page 1. Numbers are kept between 0.1 and 10. The component writes `zoom` only for Ctrl and wheel, which is also the pinch
-  of a trackpad. `effectiveZoom` gives the number in use, from which a "+" button starts.
+  of a trackpad: the top edge of the window stays where it is, not the point under the pointer. `effectiveZoom` gives the number
+  in use, from which a "+" button starts. As for `page`, a value is a request only when it changes, so an app that does not update
+  it does not undo the zoom of the reader. An app with zoom controls must bind it both ways.
+- **Size**: the app gives the height of the component, which fills it. Without a height nothing is seen.
 - **`page`**: starts from 1. A value is a request only when it changes, so a value the component itself announced is not a
   new request, and an app that does not update it does not pull the view back. A page asked for before loading is kept, then
   brought within range; a page out of range is corrected, and announced to the app. A new `src` starts from page 1, unless the app
@@ -215,8 +222,8 @@ Each step is one GitHub issue, one branch and one pull request. Step N is issue 
 - `core/`, `ng/` and `public-api.ts` are in `projects/wj-pdf/src/`. Every source file has its spec beside it.
 - Unit tests run in Vitest browser mode, because they need real workers and canvases. Core specs do not use `TestBed`.
 - **Contract tests** (`e2e/contract/`, Playwright) know only the DOM and the test page. The page is
-  `e2e/hosts/<framework>/` and sets `window.host = { set(values), get(), close() }`, with the names of the public API. The same
-  files run for each framework.
+  `e2e/hosts/<framework>/` and sets `window.host = { open(inputs), set(inputs), get(), goTo, submit(password), close() }`, with the names of the
+  public API. The same files run for each framework.
 - A step adds the fixtures it needs to `e2e/fixtures/`, made by a script or with a licence that allows it.
 - A step that changes the public API updates `public-api.ts`, the API report and, from step 11, the docs.
 
@@ -328,22 +335,25 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 7: Angular component
 
 - **Depends on:** 6.
-- **Files:** `ng/viewer.ts`, `ng/provide.ts`, `public-api.ts`, `e2e/hosts/**`, `e2e/contract/viewer.spec.ts`, `e2e/bench/**`.
+- **Files:** `core/engine.ts`, `core/wheel-zoom.ts`, `ng/viewer.ts`, `ng/page-host.ts`, `ng/provide.ts`, `public-api.ts`, `e2e/hosts/**`,
+  `e2e/contract/viewer.spec.ts`, `e2e/contract/scrollbars.spec.ts`, `e2e/bench/**`.
 - **Do:** the API of 0.1 without `rotation` and `'page-fit'`, zoneless, with `ViewEncapsulation.None` for the shared stylesheet. The bench
-  opens this component and ng2-pdf-viewer with the same render setting.
+  opens this component and ng2-pdf-viewer with the same render setting, and without the text layer of ng2. The details are in
+  [the analysis](analysis/7-angular-component.md). Two pull requests: the engine first, then the rest.
 - **Test (contract, under the CSP, render worker on and off):** two-way `page` and `zoom`; an initial page of 41; jump to 400; the last page;
   zoom keeps the place; Ctrl and wheel; `'page-width'` settles with visible scrollbars; password, 404 and progress; at most the visible pages plus two mounted; no iframe; no
   worker after closing.
 - **Done when:** the contract tests pass in the three engines, and the bench is within these limits on the heavy file, with the render
   worker on and off: first ink within 1.3 times and frame p95 within 1.1 times those of ng2-pdf-viewer. Protocol: Chromium, five
   alternated runs in one session, medians, on the developer's machine, with the output in the pull request. If a limit is missed,
-  the owner decides before the merge.
+  the owner decides before the merge. Frame p95 is that of a scroll made by a script. With a real wheel and without the render worker
+  the prototype was 1.25 times slower than ng2-pdf-viewer, because of the listener for Ctrl and the wheel: accepted by the owner.
 
 ### Step 8: Text layer and selection
 
 - **Depends on:** 7.
 - **Files:** `core/text-layer.ts`, `core/engine.ts`, `core/viewer.css`, `e2e/contract/text.spec.ts`.
-- **Do:** pdf.js `TextLayer` over the canvas, scaled by CSS, and D10.
+- **Do:** pdf.js `TextLayer` over the canvas, scaled by CSS, and D10. The bench of step 7 is run again, with the text layer in both.
 - **Fixtures:** a text document made by printing a page of ours to PDF with Chromium.
 - **Test:** the copied text equals the expected text; a selection from page 2 to page 6 survives scrolling to page 100, and its canvases are
   released; a selection over 50 pages ends at the 50th.
@@ -465,8 +475,8 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Files:** `packages/react/**`, `e2e/hosts/react/**`, documentation pages.
 - **Do:** `PdfViewer`, `PdfOutline`, `PdfThumbnails` and `configurePdf()` for React 19, with the whole API of 0.2. A model becomes `page` and
   `onPageChange`, an output `onLoaded`, and the readable signals and `search` come from the hook `usePdfViewer()`.
-- **Test:** all contract tests but the SSR one, also in StrictMode; a parent that never updates `page` does not move the view; one that
-  updates it late moves it at most for a moment, and this step decides whether that is acceptable.
+- **Test:** all contract tests but the SSR one, also in StrictMode; a parent that never updates `page` or `zoom` does not move the view; one that
+  updates them late moves it at most for a moment, and this step decides whether that is acceptable.
 - **Done when:** the tests pass. The first publish is by hand and needs the owner's go.
 
 ### Step 21: Vue package

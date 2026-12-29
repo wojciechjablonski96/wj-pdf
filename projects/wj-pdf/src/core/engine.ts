@@ -11,7 +11,13 @@ import {
   type PageRange,
   type Size,
 } from './layout';
-import { Loader, type LoadState, type PasswordRequest, type WjPdfSource } from './loader';
+import {
+  Loader,
+  type LoadState,
+  type WjPdfPasswordRequest,
+  type WjPdfSource,
+  type WjPdfStatus,
+} from './loader';
 import { mountPage } from './mounted-page';
 import { PageExchange } from './page-exchange';
 import { Place } from './place';
@@ -19,6 +25,21 @@ import { RenderQueue } from './render-queue';
 import { batch, computed, signal, untracked, type Signal } from './signals';
 import { copyOf, isSameSource } from './source';
 import type { Watch } from './watch';
+import { wheelZoom } from './wheel-zoom';
+
+/** 1 is 100 %. `'page-width'` fills the width of the window with page 1. */
+export type WjPdfZoom = number | 'page-width';
+
+export interface WjPdfLoaded {
+  readonly pageCount: number;
+}
+
+/** A page that is not drawn until now. It may still be drawn later. */
+export interface WjPdfPageFailed {
+  /** From 1. */
+  readonly page: number;
+  readonly cause: unknown;
+}
 
 /** What the app gives to the component. */
 export interface EngineInputs {
@@ -26,18 +47,19 @@ export interface EngineInputs {
   readonly password: string | null;
   /** From 1. */
   readonly page: number;
-  readonly zoom: number | 'page-width';
+  readonly zoom: WjPdfZoom;
 }
 
 /** What the component gives back to the app. */
 export interface EngineEvents {
   /** From 1. */
   pageChanged(page: number): void;
-  loaded(event: { readonly pageCount: number }): void;
+  /** The reader used Ctrl and the wheel, or the pinch of a touchpad. */
+  zoomChanged(zoom: number): void;
+  loaded(event: WjPdfLoaded): void;
   failed(error: WjPdfError): void;
-  passwordRequired(request: PasswordRequest): void;
-  /** The page, from 1, is not drawn until now. It may still be drawn later. */
-  pageFailed(event: { readonly page: number; readonly cause: unknown }): void;
+  passwordRequired(request: WjPdfPasswordRequest): void;
+  pageFailed(event: WjPdfPageFailed): void;
 }
 
 /** A page to put in the DOM. Lengths are CSS pixels, from the top of the content. */
@@ -68,7 +90,7 @@ function isSameRange(a: PageRange, b: PageRange): boolean {
  */
 export class Engine {
   private readonly loader: Loader;
-  private readonly zoom = signal<EngineInputs['zoom']>(1);
+  private readonly zoom = signal<WjPdfZoom>(1);
   /** The inside of the scroller. The width stays when the viewer is hidden, the height is then 0. */
   private readonly windowWidth = signal(0);
   private readonly windowHeight = signal(0);
@@ -91,7 +113,7 @@ export class Engine {
     return state.status === 'ready' ? state.document : null;
   });
 
-  readonly status: Signal<LoadState['status']> = computed(() => this.loader.state().status);
+  readonly status: Signal<WjPdfStatus> = computed(() => this.loader.state().status);
   readonly error: Signal<WjPdfError | null> = computed(() => {
     const state = this.loader.state();
     return state.status === 'failed' ? state.error : null;
@@ -173,7 +195,11 @@ export class Engine {
         this.drawScale.set(drawScale);
         this.apply();
       });
-      const stops = [this.followWindow(scroller), ...this.startWatches(drawScale)];
+      const stops = [
+        this.followWindow(scroller),
+        this.followWheel(scroller),
+        ...this.startWatches(drawScale),
+      ];
       let isAttached = true;
       return () => {
         if (isAttached) {
@@ -235,7 +261,9 @@ export class Engine {
       return;
     }
     this.applied = inputs;
-    this.zoom.set(inputs.zoom);
+    if (!applied || !Object.is(inputs.zoom, applied.zoom)) {
+      this.zoom.set(inputs.zoom);
+    }
     const oldSource = applied?.src ?? null;
     if (!isSameSource(inputs.src, oldSource)) {
       this.open(inputs);
@@ -328,6 +356,25 @@ export class Engine {
       scroller.removeEventListener('scroll', scrolled);
       observer.disconnect();
     };
+  }
+
+  /** Ctrl and the wheel, which is also the pinch of a touchpad, zoom the document and not the app. */
+  private followWheel(scroller: HTMLElement): () => void {
+    const turned = (event: WheelEvent) => {
+      if (!event.ctrlKey || !event.cancelable || this.status() !== 'ready') {
+        return;
+      }
+      // Also at the limit, where the browser would go on with the whole app.
+      event.preventDefault();
+      const before = this.effectiveZoom();
+      const zoom = wheelZoom(before, event);
+      if (zoom !== before) {
+        this.zoom.set(zoom);
+        this.events.zoomChanged(zoom);
+      }
+    };
+    scroller.addEventListener('wheel', turned, { passive: false });
+    return () => scroller.removeEventListener('wheel', turned);
   }
 
   private startWatches(drawScale: DrawScale): (() => void)[] {

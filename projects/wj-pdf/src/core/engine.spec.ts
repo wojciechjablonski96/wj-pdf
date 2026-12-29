@@ -250,7 +250,7 @@ describe('Engine, life', () => {
     expect(host.watchCount).toBe(0);
     expect(disconnected).toHaveBeenCalledOnce();
     expect(removed.mock.calls.map(([name]) => name)).toEqual(
-      expect.arrayContaining(['scroll', 'change']),
+      expect.arrayContaining(['scroll', 'wheel', 'change']),
     );
     expect([host.engine.status(), host.engine.pages().length]).toEqual(['idle', 0]);
     await noWorkers();
