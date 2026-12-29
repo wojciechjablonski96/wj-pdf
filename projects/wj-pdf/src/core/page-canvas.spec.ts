@@ -12,17 +12,22 @@ import { RenderQueue } from './render-queue';
 
 const HEAVY = '/wj-test/heavy.pdf';
 const SMALL = '/wj-test/small.pdf';
+const RANGES = '/wj-test/ranges.pdf';
 
 const NativeWorker = globalThis.Worker;
 let renderWorker: Worker | null = null;
+let parsingWorker: Worker | null = null;
 
-/** Keeps the render worker at hand, to break it. */
+/** Keeps the workers at hand, to break them. */
 class ObservedWorker extends NativeWorker {
   constructor(url: string | URL, options?: WorkerOptions) {
     super(url, options);
     if (String(url).includes('renderer')) {
       // eslint-disable-next-line @typescript-eslint/no-this-alias -- the test needs the instance
       renderWorker = this;
+    } else {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- the test needs the instance
+      parsingWorker = this;
     }
   }
 }
@@ -58,6 +63,7 @@ afterEach(() => {
   GlobalWorkerOptions.workerSrc = '';
   GlobalWorkerOptions.rendererSrc = '';
   renderWorker = null;
+  parsingWorker = null;
 });
 
 async function open(source: string, inWorker = true): Promise<PDFDocumentProxy> {
@@ -404,6 +410,85 @@ describe('PageCanvas, failure', () => {
       expect(made.filter(({ width }) => width > 0)).toEqual([]);
     },
   );
+});
+
+describe('PageCanvas, time limit', () => {
+  /** A drawing that never ends by itself. */
+  function endless(isWorkerRendering: boolean): RenderTask {
+    let cancel: () => void = () => undefined;
+    const promise = new Promise<void>((_, reject) => {
+      cancel = () => reject(new Error('cancelled'));
+    });
+    return { promise, isWorkerRendering, cancel } as RenderTask;
+  }
+
+  const LATE = expect.objectContaining({ message: expect.stringContaining('0.5 seconds') });
+
+  it.each([true, false])('gives up, and tries only once, render worker: %s', async (inWorker) => {
+    const page = await (await open(SMALL)).getPage(1);
+    const render = vi.spyOn(page, 'render').mockImplementation(() => endless(inWorker));
+    canvasOf(page, { timeLimit: 500 }).draw(1);
+    await until(() => expect(failed).toHaveBeenCalledExactlyOnceWith(LATE));
+    expect(render).toHaveBeenCalledOnce();
+    expect(made.map(({ width }) => width)).toEqual([0]);
+  });
+
+  it('does not prevent another drawing of the page', async () => {
+    const page = await (await open(SMALL)).getPage(1);
+    const canvas = canvasOf(page, { timeLimit: 5000 });
+    vi.spyOn(page, 'render').mockImplementationOnce(() => endless(true));
+    canvas.draw(1);
+    await until(() => expect(failed).toHaveBeenCalledOnce());
+    canvas.draw(1);
+    await drawn(793);
+  });
+
+  it('stops counting when the drawing is finished, or cancelled', async () => {
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    const counting = () => {
+      const [on, off] = [added, removed].map(({ mock }) =>
+        mock.calls.filter(([type]) => type === 'visibilitychange').map(([, listener]) => listener),
+      );
+      return {
+        started: on.length,
+        running: on.filter((listener) => !off.includes(listener)).length,
+      };
+    };
+    const canvas = canvasOf(await (await open(SMALL)).getPage(1));
+    canvas.draw(1);
+    await drawn(793);
+    await until(() => expect(counting()).toEqual({ started: 1, running: 0 }));
+    canvas.draw(2);
+    await until(() => expect(counting().started).toBe(2));
+    canvas.destroy();
+    await until(() => expect(counting()).toEqual({ started: 2, running: 0 }));
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('goes on to the next page after the connection was lost', async () => {
+    const pdf = await open(RANGES);
+    const queue = new RenderQueue(() => 0);
+    canvasOf(await pdf.getPage(1), {}, queue).draw(0.1);
+    await drawn(112);
+    canvasOf(await pdf.getPage(2), { timeLimit: 500 }, queue).draw(0.1);
+    await until(() => expect(failed).toHaveBeenCalledOnce());
+    failed.mockClear();
+    // The part it shares with page 2 was lost, and pdf.js does not ask for it again.
+    canvasOf(await pdf.getPage(3), { timeLimit: 500 }, queue).draw(0.1);
+    const next = vi.fn(() => ({ promise: Promise.resolve(), cancel: () => undefined }));
+    queue.add({ kind: 'thumbnail', index: 0, start: next });
+    await until(() => expect(next).toHaveBeenCalled());
+    expect(failed).toHaveBeenCalledExactlyOnceWith(LATE);
+  });
+
+  it('ends the drawing of a document whose parsing worker died', async () => {
+    const page = await (await open(HEAVY)).getPage(1);
+    parsingWorker!.terminate();
+    canvasOf(page, { timeLimit: 500 }).draw(1);
+    await until(() => expect(failed).toHaveBeenCalledExactlyOnceWith(LATE));
+    expect(shown()).toBeNull();
+  });
 });
 
 describe('PageCanvas releases every canvas', () => {

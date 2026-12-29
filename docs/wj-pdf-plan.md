@@ -100,7 +100,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   the nearest to the current page, the next before the previous. A job is cancelled when its page is unmounted. When
   the render worker really draws, which its first frame tells, the canvas is shown while it is drawn; on the main thread, also
   after a fallback of pdf.js, only when finished. When the render worker breaks during a drawing, the page is drawn once
-  more. A redraw replaces the old canvas when finished.
+  more. A redraw replaces the old canvas when finished. A drawing that takes more than 30 seconds fails and the queue goes
+  on, because pdf.js waits for ever for lost data or a dead worker. The time does not pass in a hidden tab.
 - **D6. Zoom is CSS first.** The old drawing is stretched at once, and pages are redrawn 150 ms after the scale stops
   changing. The scale of a drawing includes the pixel ratio of the screen, so a move to another screen redraws.
 - **D7. The app serves pdf.js's files.** `provideWjPdf()` says where, and the docs give the `angular.json` entry that
@@ -145,8 +146,12 @@ Rules:
 - **`page`**: starts from 1. A value is a request only when it changes, so a value the component itself announced is not a
   new request, and an app that does not update it does not pull the view back. A page asked for before loading is kept, then
   brought within range. A new `src` starts from page 1, unless the app changes `page` with it or while it loads.
-- **`src`**: bytes are copied, because pdf.js takes ownership of them. An object with the same content is not a new source.
+- **`src`**: bytes are copied at once, because pdf.js takes ownership of them. An object with the same content is not a new source.
 - **Sizes**: until a page is opened, it is taken to be as large as page 1. The place is kept when the real size arrives.
+- **Connection lost after opening**: a large file is read in parts, so that page 1 is fast. When a part is lost, pdf.js
+  does not ask for it again: `status` stays `ready`, and the pages that need it end in `pageFailed` until the
+  document is opened again. On a very slow network a heavy page can end in the same way.
+- **Page damaged in part**: what can be drawn is shown, without `pageFailed`. pdf.js only writes a warning in the console.
 
 | Event                                                       | `status`      | Output                       |
 | :---------------------------------------------------------- | :------------ | :--------------------------- |
@@ -155,7 +160,7 @@ Rules:
 | 404, or no network                                          | `failed`      | `failed`, `network`          |
 | Damaged file                                                | `failed`      | `failed`, `invalid`          |
 | Worker and API of different versions                        | `failed`      | `failed`, `version`          |
-| One page cannot be drawn                                    | stays `ready` | `pageFailed`                 |
+| One page cannot be drawn, or not in 30 seconds              | stays `ready` | `pageFailed`                 |
 
 ## Alternatives considered
 

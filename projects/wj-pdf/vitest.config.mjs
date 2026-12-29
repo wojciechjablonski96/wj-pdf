@@ -11,10 +11,29 @@ const ENCRYPTED = new URL('../../e2e/fixtures/encrypted.pdf', import.meta.url);
 const { version } = JSON.parse(readFileSync(new URL('package.json', PDFJS), 'utf8'));
 const small = Buffer.from(await smallPages());
 const heavy = Buffer.from(await heavyPages(1));
+const long = Buffer.from(await heavyPages(3));
 
 function send(response, body, headers = {}) {
   response.writeHead(200, { 'Content-Length': body.length, ...headers });
   response.end(body);
+}
+
+/** pdf.js asks for parts of this size, or for more of them together. */
+const PART = 65_536;
+
+/** Sends the part of the file that was asked for, unless the connection is lost there. */
+function sendRange(response, file, range, isLost) {
+  const [from, to] = range.replace('bytes=', '').split('-').map(Number);
+  if (isLost(from, to)) {
+    response.destroy();
+    return;
+  }
+  const part = file.subarray(from, to + 1);
+  response.writeHead(206, {
+    'Content-Length': part.length,
+    'Content-Range': `bytes ${from}-${to}/${file.length}`,
+  });
+  response.end(part);
 }
 
 /** Sends a file of the pdfjs-dist package. */
@@ -41,6 +60,20 @@ const documents = {
     setTimeout(() => response.destroy(), 50);
   },
   'stuck.pdf': () => undefined,
+  /**
+   * Three heavy pages, of about 16 parts each. The request for the whole file is interrupted, and
+   * so are those for page 2. Its last part is also the first of page 3.
+   */
+  'ranges.pdf': (response, request) => {
+    if (request.headers.range) {
+      const isLost = (from, to) => from < 32 * PART && to >= 16 * PART;
+      sendRange(response, long, request.headers.range, isLost);
+      return;
+    }
+    response.writeHead(200, { 'Content-Length': long.length, 'Accept-Ranges': 'bytes' });
+    response.write(long.subarray(0, 1000));
+    setTimeout(() => response.destroy(), 50);
+  },
   'private.pdf': (response, request) =>
     request.headers['x-key'] === 'open' ? send(response, small) : response.writeHead(401).end(),
 };
@@ -67,7 +100,13 @@ const folders = {
 
 export default defineConfig({
   // Above the longest wait of a test, so that a slow machine fails with the reason.
-  test: { testTimeout: 60_000 },
+  test: {
+    testTimeout: 60_000,
+    // When a 404 arrives before pdf.js listens to it, pdf.js leaves its rejection unhandled, and
+    // tells of the failure all the same. Without this, a run fails now and then.
+    onUnhandledError: ({ name, message }) =>
+      !(name === 'ResponseException' && message.includes('/wj-test/none.pdf')),
+  },
   plugins: [
     {
       name: 'wj-test-files',
