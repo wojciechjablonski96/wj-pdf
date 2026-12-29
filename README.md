@@ -12,6 +12,24 @@ Nothing is published yet, and the component is still empty:
 
 Node 24. `npm install`, then see the commands in [CLAUDE.md](CLAUDE.md#commands).
 
+## CI
+
+Jobs run on a self-hosted runner labelled `podman`, the `gh-runner-wj-pdf` container; while it is offline they wait in
+the queue. Only the pull requests of Dependabot and from forks run on GitHub-hosted runners. **Before the repository
+becomes public, every job must go back to them:** a fork can change the workflow too.
+
+To register the runner again, on a machine with Podman and the `gh-runner` image:
+
+```bash
+export RUNNER_TOKEN=$(gh api -X POST repos/wojciechjablonski96/wj-pdf/actions/runners/registration-token -q .token)
+podman run -d --name gh-runner-wj-pdf --restart=always --shm-size=1g \
+  -e RUNNER_TOKEN -e RUNNER_URL=https://github.com/wojciechjablonski96/wj-pdf \
+  -e RUNNER_NAME=wojciech-pc-wj-pdf \
+  -v gh-runner-wj-pdf-data:/actions-runner localhost/gh-runner:2.338.0
+```
+
+In Git Bash prefix the second command with `MSYS_NO_PATHCONV=1`. Podman's socket is not mounted: no job needs it, and it gives control of the other containers.
+
 ## License
 
 [MIT](LICENSE)

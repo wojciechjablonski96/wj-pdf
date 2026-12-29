@@ -14,11 +14,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Every job runs on a GitHub-hosted runner, never on a self-hosted one: a pull request from a fork
-# would run its code on that machine.
+# Jobs run on the self-hosted runner labelled podman (see README, CI) and wait in the queue while it is
+# offline. Pull requests of Dependabot and from forks run on GitHub-hosted runners: nobody has looked at
+# their code yet. This holds only while the repository is private: in a public one a fork can change
+# this file too. Before it becomes public, every job goes back to ubuntu-latest.
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && '"ubuntu-latest"' || '["self-hosted","podman"]') }}
     timeout-minutes: 20
     env:
       # An `if` cannot read a secret; the token itself goes to the analysis only.
@@ -50,7 +52,7 @@ jobs:
 
   # The packed library in its hosts, in Chromium, Firefox and WebKit.
   contract:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && '"ubuntu-latest"' || '["self-hosted","podman"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +76,7 @@ jobs:
   ci-ok:
     needs: [build, contract]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && '"ubuntu-latest"' || '["self-hosted","podman"]') }}
     steps:
       - name: Fail if a needed job did not succeed
         if: needs.build.result != 'success' || needs.contract.result != 'success'
