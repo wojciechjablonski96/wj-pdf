@@ -135,19 +135,20 @@ test('the light of a page that waits stays inside the page', async ({ page, view
   const host = page.locator('.wj-pdf-page').first();
   // The engine has no more to say about the class.
   await expect(host.locator('canvas')).toBeVisible();
-  const widths = await host.evaluate((element) => {
-    const scroller = element.closest('.wj-pdf-scroller')!;
-    const without = scroller.scrollWidth;
+  const width = () => page.locator('.wj-pdf-scroller').evaluate(({ scrollWidth }) => scrollWidth);
+  const without = await width();
+  await host.evaluate((element) => {
     element.classList.add('wj-pdf-waiting');
     const [light] = element.getAnimations({ subtree: true });
     light.pause();
     // Almost at the end, on the right of the page.
     light.currentTime = 1900;
-    const { transform } = getComputedStyle(element, '::before');
-    return { without, during: scroller.scrollWidth, moved: new DOMMatrix(transform).e };
   });
-  expect(widths.moved).toBeGreaterThan(500);
-  expect(widths.during).toBe(widths.without);
+  // WebKit gives 0 until the light has its size.
+  const moved = () =>
+    host.evaluate((element) => new DOMMatrix(getComputedStyle(element, '::before').transform).e);
+  await expect.poll(moved).toBeGreaterThan(500);
+  expect(await width()).toBe(without);
   const animation = (part: 'animationName' | 'animationDelay') =>
     host.evaluate((element, name) => getComputedStyle(element, '::before')[name], part);
   expect(await animation('animationName')).toBe('wj-pdf-waiting');

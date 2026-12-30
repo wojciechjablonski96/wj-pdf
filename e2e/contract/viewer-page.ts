@@ -313,13 +313,14 @@ export class ViewerPage {
       const { data } = context.getImageData(0, 0, image.width, image.height);
       const counts = new Map<string, number>();
       let darkest = [255, 255, 255];
-      const sum = (colour: readonly number[]) => colour.reduce((all, part) => all + part);
+      const sum = (colour: readonly number[]) => colour.reduce((all, part) => all + part, 0);
       for (let i = 0; i < data.length; i += 4) {
         const colour = [...data.slice(i, i + 3)];
         counts.set(colour.join(' '), (counts.get(colour.join(' ')) ?? 0) + 1);
         darkest = sum(colour) < sum(darkest) ? colour : darkest;
       }
-      const [paper] = [...counts].reduce((most, next) => (next[1] > most[1] ? next : most));
+      const none: [string, number] = ['', 0];
+      const [paper] = [...counts].reduce((most, next) => (next[1] > most[1] ? next : most), none);
       return { paper: paper.split(' ').map(Number), darkest };
     }, png);
   }
