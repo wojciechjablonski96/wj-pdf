@@ -124,6 +124,18 @@ describe('Engine, Ctrl and the wheel', () => {
     expect(host.told('zoomChanged')).toEqual([]);
   });
 
+  it('leaves it to the browser for as long as the app wants', async () => {
+    const host = await opened({ wheelZoom: false });
+    expect(wheel(host)).toBe(false);
+    expect(host.engine.effectiveZoom()).toBe(1);
+    expect(host.told('zoomChanged')).toEqual([]);
+    host.give({ wheelZoom: true });
+    expect(wheel(host)).toBe(true);
+    host.give({ wheelZoom: false });
+    expect(wheel(host)).toBe(false);
+    expect(host.told('zoomChanged')).toHaveLength(1);
+  });
+
   it('goes on following the width after an event that does not zoom', async () => {
     const host = await opened({ zoom: 'page-width' });
     const before = host.engine.effectiveZoom();

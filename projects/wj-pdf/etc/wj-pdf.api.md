@@ -15,9 +15,21 @@ import { Signal } from '@angular/core';
 export function provideWjPdf(config: WjPdfConfig): EnvironmentProviders;
 
 // @public
+export const WJ_PDF_IT: WjPdfTexts;
+
+// @public
+export interface WjPdfCommands {
+    readonly page?: boolean;
+    readonly rotation?: boolean;
+    readonly zoom?: boolean;
+}
+
+// @public
 export interface WjPdfConfig {
     readonly assets: string;
+    readonly commands?: WjPdfCommands | (() => WjPdfCommands);
     readonly renderWorker?: 'auto' | boolean;
+    readonly texts?: Partial<WjPdfTexts> | (() => Partial<WjPdfTexts>);
 }
 
 // @public
@@ -73,6 +85,58 @@ export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 
 // @public
+export interface WjPdfTexts {
+    // (undocumented)
+    readonly firstPage: string;
+    // (undocumented)
+    readonly lastPage: string;
+    readonly loading: string;
+    readonly menu: string;
+    // (undocumented)
+    readonly nextPage: string;
+    readonly page: string;
+    readonly pageCount: (count: string) => string;
+    // (undocumented)
+    readonly pageFit: string;
+    // (undocumented)
+    readonly pageWidth: string;
+    // (undocumented)
+    readonly previousPage: string;
+    // (undocumented)
+    readonly rotateClockwise: string;
+    // (undocumented)
+    readonly rotateCounterclockwise: string;
+    readonly toolbar: string;
+    readonly zoom: string;
+    // (undocumented)
+    readonly zoomIn: string;
+    // (undocumented)
+    readonly zoomOut: string;
+}
+
+// @public
+export class WjPdfToolbar {
+    constructor();
+    readonly commands: InputSignal<WjPdfCommands | null>;
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfToolbar, "wj-pdf-toolbar", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+        "commands": {
+            "alias": "commands";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {}, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfToolbar, never>;
+}
+
+// @public
 export class WjPdfViewer {
     constructor();
     readonly effectiveZoom: Signal<number>;
@@ -86,10 +150,11 @@ export class WjPdfViewer {
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly progress: Signal<number | null>;
-    readonly rotation: InputSignal<WjPdfRotation>;
+    readonly rotation: ModelSignal<WjPdfRotation>;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;
+    readonly wheelZoom: InputSignal<boolean>;
     readonly zoom: ModelSignal<WjPdfZoom>;
     // (undocumented)
     static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfViewer, "wj-pdf-viewer", never, {
@@ -118,9 +183,15 @@ export class WjPdfViewer {
             "required": false;
             "isSignal": true;
         };
+        "wheelZoom": {
+            "alias": "wheelZoom";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
         "page": "pageChange";
         "zoom": "zoomChange";
+        "rotation": "rotationChange";
         "loaded": "loaded";
         "failed": "failed";
         "passwordRequired": "passwordRequired";

@@ -1,9 +1,14 @@
 @if (isOpen()) {
+  @if (hasToolbar()) {
+    <wj-pdf-toolbar [commands]="commands()" [viewer]="viewer" />
+  }
   <wj-pdf-viewer
+    #viewer
     [password]="password()"
-    [rotation]="rotation()"
     [src]="src()"
+    [wheelZoom]="wheelZoom()"
     [(page)]="page"
+    [(rotation)]="rotation"
     [(zoom)]="zoom"
     (failed)="told('failed', plain($event))"
     (loaded)="told('loaded', $event)"

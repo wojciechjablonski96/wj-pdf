@@ -40,6 +40,7 @@ export class EngineHost {
     page: 1,
     zoom: 1,
     rotation: 0,
+    wheelZoom: true,
   };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();

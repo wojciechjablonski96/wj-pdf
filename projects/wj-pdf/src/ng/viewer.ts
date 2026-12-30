@@ -64,8 +64,10 @@ export class WjPdfViewer {
   readonly page = model(1);
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
   readonly zoom = model<WjPdfZoom>('page-width');
-  /** Turns every page, clockwise, on top of the rotation written in the file. */
-  readonly rotation = input<WjPdfRotation>(0);
+  /** Turns every page, clockwise, on top of the rotation written in the file. The toolbar changes it. */
+  readonly rotation = model<WjPdfRotation>(0);
+  /** Whether Ctrl and the wheel, or a pinch on a touchpad, zoom the document and not the whole app. */
+  readonly wheelZoom = input(true);
 
   /** The document is open. */
   readonly loaded = output<WjPdfLoaded>();
@@ -110,6 +112,7 @@ export class WjPdfViewer {
         page: this.page(),
         zoom: this.zoom(),
         rotation: this.rotation(),
+        wheelZoom: this.wheelZoom(),
       }),
     );
     // Neither of these runs on the server.

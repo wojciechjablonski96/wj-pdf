@@ -1,12 +1,17 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideWjPdf } from '@wojciechjablonski/pdf-viewer-angular';
+import { provideWjPdf, WJ_PDF_IT } from '@wojciechjablonski/pdf-viewer-angular';
 
 import { Host } from './host';
 
-const isOnMainThread = new URLSearchParams(location.search).get('renderWorker') === 'false';
+const address = new URLSearchParams(location.search);
 
 bootstrapApplication(Host, {
   providers: [
-    provideWjPdf({ assets: '/pdfjs/', renderWorker: isOnMainThread ? false : undefined }),
+    provideWjPdf({
+      assets: '/pdfjs/',
+      renderWorker: address.get('renderWorker') === 'false' ? false : undefined,
+      texts: address.get('texts') === 'it' ? WJ_PDF_IT : undefined,
+      commands: JSON.parse(address.get('commands') ?? '{}'),
+    }),
   ],
 }).catch((err) => console.error(err));

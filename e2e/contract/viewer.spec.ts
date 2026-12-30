@@ -35,7 +35,7 @@ for (const renderWorker of [true, false]) {
 
     test('works under the Content Security Policy, without an iframe', async ({ page }) => {
       const viewer = new ViewerPage(page);
-      const response = await viewer.start(renderWorker);
+      const response = await viewer.start({ renderWorker });
       expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
       await viewer.read({ src: MIXED });
       await expectAt(viewer, 1);

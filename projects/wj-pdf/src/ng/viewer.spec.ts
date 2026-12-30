@@ -26,6 +26,7 @@ const STYLES = 'wj-pdf-viewer { width: 1000px; height: 700px }';
     [password]="password()"
     [rotation]="rotation()"
     [src]="src()"
+    [wheelZoom]="wheelZoom()"
     [(page)]="page"
     [(zoom)]="zoom"
     (failed)="told('failed', $event.kind)"
@@ -42,6 +43,7 @@ class App {
   readonly page = signal(1);
   readonly zoom = signal<WjPdfZoom>(1);
   readonly rotation = signal<WjPdfRotation>(0);
+  readonly wheelZoom = signal(true);
   readonly viewer = viewChild.required(WjPdfViewer);
   readonly outputs: [name: string, value: unknown][] = [];
   readonly requests: WjPdfPasswordRequest[] = [];
@@ -68,6 +70,18 @@ class PlainApp {
   readonly src = FIFTY;
   page = 1;
   zoom: WjPdfZoom = 1;
+}
+
+/** An app that follows also a turn that is not its own. */
+@Component({
+  imports: [WjPdfViewer],
+  template: `<wj-pdf-viewer src="${SMALL}" [(rotation)]="rotation" />`,
+  styles: STYLES,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TurnedApp {
+  readonly rotation = signal<WjPdfRotation>(90);
+  readonly viewer = viewChild.required(WjPdfViewer);
 }
 
 /** An app with a look of its own. `--global--` is for an app with a namespace, and harmless without. */
@@ -189,6 +203,16 @@ describe('WjPdfViewer', () => {
       expect(app.page()).toBe(5);
     });
 
+    it('leaves Ctrl and the wheel to the browser when the app wants', async () => {
+      const { app, fixture } = await opened((app) => app.wheelZoom.set(false));
+      zoomIn(fixture);
+      expect(app.zoom()).toBe(1);
+      app.wheelZoom.set(true);
+      await fixture.whenStable();
+      zoomIn(fixture);
+      expect(app.zoom()).toBeCloseTo(Math.exp(0.1), 10);
+    });
+
     it('keeps the text over the page at each zoom', async () => {
       const { app, fixture } = await opened();
       const page = elementOf(fixture).querySelector<HTMLElement>('.wj-pdf-page')!;
@@ -251,12 +275,15 @@ describe('WjPdfViewer', () => {
       app.requests[0].submit('wrong');
       await until(() => expect(app.requests).toHaveLength(2));
       app.password.set('sesame');
-      await until(() => expect(app.viewer().status()).toBe('ready'));
-      expect(app.outputs).toEqual([
-        ['passwordRequired', 'needed'],
-        ['passwordRequired', 'wrong'],
-        ['loaded', { pageCount: 3 }],
-      ]);
+      // The outputs come a moment after the status.
+      await until(() =>
+        expect(app.outputs).toEqual([
+          ['passwordRequired', 'needed'],
+          ['passwordRequired', 'wrong'],
+          ['loaded', { pageCount: 3 }],
+        ]),
+      );
+      expect(app.viewer().status()).toBe('ready');
     });
 
     it('tells of a document that cannot be opened', async () => {
@@ -370,6 +397,32 @@ describe('WjPdfViewer, its rotation', () => {
     expect(elementOf(fixture).querySelector('.wj-pdf-content')!.className).toBe(
       'wj-pdf-content wj-pdf-turned-180',
     );
+  });
+
+  const turnOf = (fixture: ComponentFixture<unknown>) =>
+    elementOf(fixture).querySelector('.wj-pdf-content')!.className.replace(/\D/g, '');
+
+  it('keeps a turn that is not of the app, until the app gives another', async () => {
+    const { app, fixture, viewer } = await opened((app) => app.src.set(SMALL));
+    viewer.rotation.set(90);
+    await fixture.whenStable();
+    expect(turnOf(fixture)).toBe('90');
+    app.zoom.set(2);
+    await fixture.whenStable();
+    expect(turnOf(fixture)).toBe('90');
+    app.rotation.set(270);
+    await fixture.whenStable();
+    expect(turnOf(fixture)).toBe('270');
+  });
+
+  it('can be bound both ways', async () => {
+    const fixture = TestBed.createComponent(TurnedApp);
+    await fixture.whenStable();
+    expect(turnOf(fixture)).toBe('90');
+    fixture.componentInstance.viewer().rotation.set(180);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.rotation()).toBe(180);
+    expect(turnOf(fixture)).toBe('180');
   });
 });
 

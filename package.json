@@ -3,7 +3,7 @@
   "scripts": {
     "ng": "ng",
     "build:pdf": "ng build wj-pdf",
-    "build:host": "npm run build:pdf && node scripts/install-packed.mjs && ng build host-angular",
+    "build:host": "npm run build:pdf && node scripts/install-packed.mjs && ng build host-angular && ng build host-angular -c viewer",
     "api:pdf": "npm run build:pdf && api-extractor run --local -c projects/wj-pdf/api-extractor.json",
     "api:check": "api-extractor run -c projects/wj-pdf/api-extractor.json",
     "fixtures": "node e2e/fixtures/make-pdf.mjs && node e2e/fixtures/print-pdf.mjs",

@@ -1,3 +1,6 @@
+import type { WjPdfCommands } from './commands';
+import type { WjPdfTexts } from './texts';
+
 /** What the app decides once for all its viewers. */
 export interface WjPdfConfig {
   /** Where the app serves the files of the `pdfjs-dist` package, such as `/pdfjs/`. */
@@ -7,6 +10,16 @@ export interface WjPdfConfig {
    * browser: where it is not possible, pdf.js draws on the main thread by itself.
    */
   readonly renderWorker?: 'auto' | boolean;
+  /**
+   * The texts of the toolbar, in place of the English ones: all or some of them, or a function that
+   * gives them. The function can use `inject()` and signals, and the toolbar follows it.
+   */
+  readonly texts?: Partial<WjPdfTexts> | (() => Partial<WjPdfTexts>);
+  /**
+   * Which commands the toolbars show, unless a toolbar says otherwise. It can be a function, as
+   * `texts`.
+   */
+  readonly commands?: WjPdfCommands | (() => WjPdfCommands);
 }
 
 export interface LoaderConfig extends WjPdfConfig {

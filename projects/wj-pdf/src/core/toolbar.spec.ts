@@ -1,0 +1,223 @@
+import type { WjPdfZoom } from './engine';
+import type { WjPdfStatus } from './loader';
+import type { WjPdfRotation } from './rotation';
+import { computed, signal } from './signals';
+import { Toolbar } from './toolbar';
+
+/** What the toolbar sees of a viewer, without a document. */
+class FakeViewer {
+  readonly status = signal<WjPdfStatus>('ready');
+  readonly progress = signal<number | null>(1);
+  readonly page = signal(1);
+  readonly pageCount = signal(120);
+  readonly zoom = signal<WjPdfZoom>(1);
+  /** What a zoom that is a word gives. */
+  readonly fitting = signal(1.37);
+  readonly effectiveZoom = computed(() => {
+    const zoom = this.zoom();
+    return typeof zoom === 'number' ? zoom : this.fitting();
+  });
+  readonly rotation = signal<WjPdfRotation>(0);
+  readonly visited: number[] = [];
+
+  goTo(page: number): void {
+    this.visited.push(page);
+    this.page.set(page);
+  }
+}
+
+function toolbarOf(page = 1) {
+  const viewer = new FakeViewer();
+  viewer.page.set(page);
+  return { viewer, toolbar: new Toolbar(signal(viewer)) };
+}
+
+describe('Toolbar, the pages', () => {
+  it('goes to the pages around, and to the ends', () => {
+    const { viewer, toolbar } = toolbarOf(5);
+    expect(toolbar.goBack()).toBe(true);
+    expect(toolbar.goOn()).toBe(true);
+    expect(toolbar.goToLast()).toBe(true);
+    expect(toolbar.goToFirst()).toBe(true);
+    expect(viewer.visited).toEqual([4, 5, 120, 1]);
+  });
+
+  it('does nothing beyond the ends', () => {
+    const { viewer, toolbar } = toolbarOf(1);
+    expect(toolbar.canGoBack()).toBe(false);
+    expect(toolbar.canGoOn()).toBe(true);
+    expect([toolbar.goBack(), toolbar.goToFirst()]).toEqual([false, false]);
+    viewer.page.set(120);
+    expect(toolbar.canGoBack()).toBe(true);
+    expect(toolbar.canGoOn()).toBe(false);
+    expect([toolbar.goOn(), toolbar.goToLast()]).toEqual([false, false]);
+    expect(viewer.visited).toEqual([]);
+  });
+
+  it.each<WjPdfStatus>(['idle', 'loading', 'password', 'failed'])(
+    'does nothing while the status is %s',
+    (status) => {
+      const { viewer, toolbar } = toolbarOf(5);
+      viewer.status.set(status);
+      toolbar.typePage('7');
+      const done = [
+        toolbar.goBack(),
+        toolbar.goOn(),
+        toolbar.goToFirst(),
+        toolbar.goToLast(),
+        toolbar.enterPage(),
+        toolbar.zoomIn(),
+        toolbar.zoomOut(),
+        toolbar.turn(90),
+      ];
+      expect(done).toEqual(done.map(() => false));
+      expect(viewer.visited).toEqual([]);
+      expect(viewer.zoom()).toBe(1);
+      expect(viewer.rotation()).toBe(0);
+    },
+  );
+});
+
+describe('Toolbar, the page field', () => {
+  it('follows the page, except while a text of the reader is in it', () => {
+    const { viewer, toolbar } = toolbarOf(5);
+    expect(toolbar.pageText()).toBe('5');
+    viewer.page.set(6);
+    expect(toolbar.pageText()).toBe('6');
+    toolbar.typePage('1');
+    viewer.page.set(7);
+    expect(toolbar.pageText()).toBe('1');
+    expect(toolbar.cancelPage()).toBe(true);
+    expect(toolbar.pageText()).toBe('7');
+    expect(toolbar.cancelPage()).toBe(false);
+  });
+
+  it.each([
+    ['12', 12],
+    [' 12 ', 12],
+    ['012', 12],
+    ['120', 120],
+  ])('goes to the page written as "%s"', (text, page) => {
+    const { viewer, toolbar } = toolbarOf(5);
+    toolbar.typePage(text);
+    expect(toolbar.enterPage()).toBe(true);
+    expect(viewer.visited).toEqual([page]);
+    expect(toolbar.pageText()).toBe(String(page));
+  });
+
+  it.each(['0', '999', '121', '2.5', '', ' ', 'two', '-3', '1e1', '0x5', '٣'])(
+    'puts back the page after "%s"',
+    (text) => {
+      const { viewer, toolbar } = toolbarOf(5);
+      toolbar.typePage(text);
+      expect(toolbar.enterPage()).toBe(false);
+      expect(viewer.visited).toEqual([]);
+      expect(toolbar.pageText()).toBe('5');
+    },
+  );
+
+  it('stays where it is when the reader changed nothing', () => {
+    const { viewer, toolbar } = toolbarOf(5);
+    expect(toolbar.enterPage()).toBe(false);
+    toolbar.typePage('5');
+    expect(toolbar.enterPage()).toBe(false);
+    expect(viewer.visited).toEqual([]);
+  });
+});
+
+describe('Toolbar, the zoom', () => {
+  it.each([
+    [1, 1.2, 0.83],
+    [0.15, 0.18, 0.13],
+    [0.11, 0.13, 0.1],
+    [9, 10, 7.5],
+  ])('from %d goes up to %d and down to %d', (zoom, larger, smaller) => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.zoom.set(zoom);
+    toolbar.zoomIn();
+    expect(viewer.zoom()).toBe(larger);
+    viewer.zoom.set(zoom);
+    toolbar.zoomOut();
+    expect(viewer.zoom()).toBe(smaller);
+  });
+
+  it('starts from the zoom in use when it is a word', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.zoom.set('page-width');
+    toolbar.zoomIn();
+    expect(viewer.zoom()).toBe(1.64);
+  });
+
+  it('stops at the limits', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.zoom.set(0.1);
+    expect([toolbar.canZoomOut(), toolbar.canZoomIn()]).toEqual([false, true]);
+    expect(toolbar.zoomOut()).toBe(false);
+    viewer.zoom.set(10);
+    expect([toolbar.canZoomOut(), toolbar.canZoomIn()]).toEqual([true, false]);
+    expect(toolbar.zoomIn()).toBe(false);
+    expect(viewer.zoom()).toBe(10);
+  });
+
+  it('knows which entry of the list is in use', () => {
+    const { viewer, toolbar } = toolbarOf();
+    const used = () => [toolbar.zoomEntry(), toolbar.otherZoom()];
+    expect(used()).toEqual(['100', null]);
+    viewer.zoom.set(1.004);
+    expect(used()).toEqual(['100', null]);
+    viewer.zoom.set(1.006);
+    expect(used()).toEqual(['101', 101]);
+    viewer.zoom.set('page-fit');
+    expect(used()).toEqual(['page-fit', null]);
+    viewer.zoom.set('page-width');
+    expect(used()).toEqual(['page-width', null]);
+    // An app without strict types.
+    viewer.fitting.set(1.1);
+    viewer.zoom.set('1.1' as never);
+    expect(used()).toEqual(['110', 110]);
+  });
+
+  it('writes what the reader takes from the list', () => {
+    const { viewer, toolbar } = toolbarOf();
+    toolbar.takeZoom('page-fit');
+    expect(viewer.zoom()).toBe('page-fit');
+    toolbar.takeZoom('75');
+    expect(viewer.zoom()).toBe(0.75);
+    toolbar.takeZoom('page-width');
+    expect(viewer.zoom()).toBe('page-width');
+  });
+});
+
+describe('Toolbar, the turn', () => {
+  it('goes round in both directions', () => {
+    const { viewer, toolbar } = toolbarOf();
+    toolbar.turn(270);
+    expect(viewer.rotation()).toBe(270);
+    toolbar.turn(90);
+    expect(viewer.rotation()).toBe(0);
+    toolbar.turn(90);
+    expect(viewer.rotation()).toBe(90);
+  });
+
+  it('starts from what the reader sees, whatever the app gave', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.rotation.set(45 as WjPdfRotation);
+    toolbar.turn(90);
+    expect(viewer.rotation()).toBe(90);
+    viewer.rotation.set(-90 as WjPdfRotation);
+    toolbar.turn(90);
+    expect(viewer.rotation()).toBe(0);
+  });
+});
+
+describe('Toolbar, the loading line', () => {
+  it('is there while the document arrives, as long as the part that has', () => {
+    const { viewer, toolbar } = toolbarOf();
+    expect(toolbar.isLoading()).toBe(false);
+    viewer.status.set('loading');
+    viewer.progress.set(null);
+    expect([toolbar.isLoading(), toolbar.arrived()]).toEqual([true, null]);
+    viewer.progress.set(0.426);
+    expect(toolbar.arrived()).toBe(43);
+  });
+});

@@ -7,7 +7,7 @@ export const test = base.extend<{ renderWorker: boolean; viewer: ViewerPage }>({
   renderWorker: [true, { option: true }],
   viewer: async ({ page, renderWorker }, use) => {
     const viewer = new ViewerPage(page);
-    await viewer.start(renderWorker);
+    await viewer.start({ renderWorker });
     await use(viewer);
     expect(viewer.problems).toEqual([]);
   },

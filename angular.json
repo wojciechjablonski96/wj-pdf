@@ -66,6 +66,15 @@
                 "output": "pdfjs"
               }
             ]
+          },
+          "configurations": {
+            "viewer": {
+              "browser": "e2e/hosts/angular/src/main-viewer.ts",
+              "outputPath": {
+                "base": "dist/host-angular-viewer",
+                "browser": ""
+              }
+            }
           }
         }
       }

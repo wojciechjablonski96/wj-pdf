@@ -3,7 +3,8 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls, zooms, turns the pages, follows links, and lets the reader select and copy the text. Search, the outline and
+It shows a document, scrolls, zooms, turns the pages, follows links, and lets the reader select and copy the text. A toolbar is there for
+the apps that want one. Search, the outline and
 the thumbnails are not there yet: see the [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
 
 ## Install
@@ -61,7 +62,8 @@ export class App {
 | `password`                                                  | The password, when the app knows it                                                         |
 | `[(page)]`                                                  | The page at the top of the window, from 1                                                   |
 | `[(zoom)]`                                                  | `'page-width'`, the default, `'page-fit'`, or a number: 1 is 100 %                          |
-| `rotation`                                                  | 0, 90, 180 or 270 degrees clockwise, for every page, on top of the rotation in the file     |
+| `[(rotation)]`                                              | 0, 90, 180 or 270 degrees clockwise, for every page, on top of the rotation in the file     |
+| `wheelZoom`                                                 | `false` leaves Ctrl and the wheel, and the pinch on a trackpad, to the browser              |
 | `(loaded)`, `(failed)`                                      | `{ pageCount }`; a `WjPdfError`, with its `kind`                                            |
 | `(passwordRequired)`                                        | `{ reason, submit(password) }`, again after a wrong password                                |
 | `(pageFailed)`                                              | `{ page, cause }`: a page that could not be drawn. The others go on                         |
@@ -80,10 +82,74 @@ export class App {
 - The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
   you log the error.
 
+## The toolbar
+
+`<wj-pdf-toolbar>` has the commands for the page, the zoom and the turn. It is a component of its own: the app puts it where it wants, and
+an app that does not import it does not carry it.
+
+```ts
+import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
+
+@Component({
+  selector: 'app-root',
+  imports: [WjPdfToolbar, WjPdfViewer],
+  template: `
+    <wj-pdf-toolbar [viewer]="viewer" />
+    <wj-pdf-viewer #viewer src="/report.pdf" />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    wj-pdf-viewer {
+      flex: 1;
+    }
+  `,
+})
+export class App {}
+```
+
+Under 760 px of its own width it has fewer buttons: the page field, the zoom list and the menu stay.
+
+**Which commands.** `commands` hides those that the app does not want, by group: `page`, `zoom` and `rotation`. What it does not name is
+decided by `provideWjPdf()`, for the whole app, and is on when nobody says:
+
+```html
+<wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
+```
+
+```ts
+provideWjPdf({ assets: '/pdfjs/', commands: { rotation: false } });
+// or a function, when it depends on something that changes: open toolbars follow
+provideWjPdf({ assets: '/pdfjs/', commands: () => ({ rotation: !inject(Layout).isSmall() }) });
+```
+
+This is about the look, and protects nothing. Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with
+`[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
+
+**The texts** are in English. `WJ_PDF_IT` is the Italian set. `texts` changes some or all of them, and can be a function too, for an app
+that changes language while it is open:
+
+```ts
+import { provideWjPdf, WJ_PDF_IT, type WjPdfTexts } from '@wojciechjablonski/pdf-viewer-angular';
+
+const FRENCH: Partial<WjPdfTexts> = { nextPage: 'Page suivante', pageCount: (count) => `sur ${count}` };
+
+provideWjPdf({ assets: '/pdfjs/', texts: () => (inject(Language).isItalian() ? WJ_PDF_IT : FRENCH) });
+```
+
+- Give your own set the type `Partial<WjPdfTexts>`: a new version can add texts, and those that are missing are in English.
+- Numbers are written as in the `LOCALE_ID` of the app, which does not change while the app is open.
+- **A toolbar of your own** can do all that this one does: it uses only what is in the table above, such as `goTo()`, `[(zoom)]` and
+  `[(rotation)]`.
+- The password and the errors stay with the app, with `(passwordRequired)` and `(failed)`.
+
 ## The look
 
 It is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest
-with CSS properties, on the viewer or on any parent of it:
+with CSS properties, on the viewer, on the toolbar, or on any parent of the two:
 
 ```css
 wj-pdf-viewer {
@@ -102,19 +168,26 @@ wj-pdf-viewer {
 | `--wj-pdf-selection-background`  | The selected text. The letters stay dark under any colour                | `rgb(59 91 169 / 30%)`                               |
 | `--wj-pdf-scrollbar-color`       | The scrollbar, a `scrollbar-color`: thumb, then track                    | `#80808a`, `#70707a`, on a transparent track         |
 | `--wj-pdf-link-hover-background` | A link under the pointer                                                 | `rgb(59 91 169 / 12%)`                               |
-| `--wj-pdf-focus-ring-color`      | The ring around the viewer, or around a link, when the keyboard is there | `#3b5ba9`, `#a9c0f5`. Around a link always the first |
+| `--wj-pdf-focus-ring-color`      | The ring around the viewer, a link or a command, when the keyboard is there | `#3b5ba9`, `#a9c0f5`. Around a link always the first |
+| `--wj-pdf-toolbar-background` | The toolbar and its menu | `#f9f9fb`, `#2b2a33` |
+| `--wj-pdf-toolbar-color` | Its texts and its icons. What is off has 40 % of it | `#1b1b1f`, `#ececf1` |
+| `--wj-pdf-toolbar-border-color` | Its lower edge, and the edges of the field, the list and the menu | `#cfcfd8`, `#4a4a55` |
+| `--wj-pdf-toolbar-hover-background` | A command under the pointer | `#0000000f`, `#ffffff17` |
+| `--wj-pdf-toolbar-active-background` | A command that is pressed, or whose menu is open | `#dbe3f6`, `#3a4668` |
+| `--wj-pdf-toolbar-field-background` | The page field and the zoom list | `#fff`, `#1f1f26` |
+| `--wj-pdf-progress-color` | The line that shows how much of the document has arrived | `#3b5ba9`, `#a9c0f5` |
 
 When the system forces its colours, they win over these. Only the paper, its corners and the light of a page that waits stay.
 
-**Angular Material 3.** Load the theme file once, in the global styles, not in those of a component. The viewer then has the colours of
-the app, and follows them from light to dark:
+**Angular Material 3.** Load the theme file once, in the global styles, not in those of a component. The viewer and the toolbar then have the
+colours of the app, and follow them from light to dark:
 
 ```scss
 @use '@wojciechjablonski/pdf-viewer-angular/theme/material';
 ```
 
-- The theme sets the properties on the viewer. So with the theme, set yours on the viewer too: a value on a parent does not arrive,
-  for those that the theme sets.
+- The theme sets the properties on the viewer and on the toolbar. So with the theme, set yours there too: a value on a parent does not
+  arrive, for those that the theme sets.
 - The theme is in `@layer wj-pdf`, and what is outside a layer wins over it. If your styles are in a layer, put it after:
   `@layer wj-pdf, app;`.
 - With `provideCssVarNamespacing()`, write `--global--wj-pdf-background` in the styles and the templates of a component. In the global

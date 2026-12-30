@@ -66,6 +66,8 @@ export interface EngineInputs {
   readonly page: number;
   readonly zoom: WjPdfZoom;
   readonly rotation: WjPdfRotation;
+  /** Whether Ctrl and the wheel, or the pinch of a touchpad, zoom the document. */
+  readonly wheelZoom: boolean;
 }
 
 /** What the component gives back to the app. */
@@ -473,10 +475,14 @@ export class Engine {
     };
   }
 
-  /** Ctrl and the wheel, which is also the pinch of a touchpad, zoom the document and not the app. */
+  /**
+   * Ctrl and the wheel, which is also the pinch of a touchpad, zoom the document and not the app,
+   * unless the app has turned it off.
+   */
   private followWheel(scroller: HTMLElement): () => void {
     const turned = (event: WheelEvent) => {
-      if (!event.ctrlKey || !event.cancelable || this.status() !== 'ready') {
+      const isOurs = event.ctrlKey && event.cancelable && this.inputs?.wheelZoom;
+      if (!isOurs || this.status() !== 'ready') {
         return;
       }
       // Also at the limit, where the browser would go on with the whole app.

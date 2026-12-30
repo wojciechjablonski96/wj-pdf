@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import {
+  WjPdfToolbar,
   WjPdfViewer,
+  type WjPdfCommands,
   type WjPdfError,
   type WjPdfPasswordRequest,
   type WjPdfRotation,
@@ -9,10 +11,22 @@ import {
 
 import type { HostApi, HostInputs, HostState } from '../../../contract/host-api';
 
+/** The inputs as in a viewer without them, for those that a test does not name. */
+const DEFAULTS: Required<HostInputs> = {
+  src: null,
+  password: null,
+  page: 1,
+  zoom: 'page-width',
+  rotation: 0,
+  wheelZoom: true,
+  toolbar: false,
+  commands: null,
+};
+
 /** The app that the contract tests open. It uses the package as npm would install it. */
 @Component({
   selector: 'host-root',
-  imports: [WjPdfViewer],
+  imports: [WjPdfToolbar, WjPdfViewer],
   templateUrl: './host.html',
   styleUrl: './host.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,6 +38,9 @@ export class Host implements HostApi {
   protected readonly page = signal(1);
   protected readonly zoom = signal<WjPdfZoom>('page-width');
   protected readonly rotation = signal<WjPdfRotation>(0);
+  protected readonly wheelZoom = signal(true);
+  protected readonly hasToolbar = signal(false);
+  protected readonly commands = signal<WjPdfCommands | null>(null);
 
   private readonly viewer = viewChild(WjPdfViewer);
   private outputs: HostState['outputs'] = [];
@@ -35,16 +52,19 @@ export class Host implements HostApi {
 
   open(inputs: HostInputs): void {
     this.outputs = [];
-    this.set({ src: null, password: null, page: 1, zoom: 'page-width', rotation: 0, ...inputs });
+    this.set({ ...DEFAULTS, ...inputs });
     this.isOpen.set(true);
   }
 
-  set({ src, password, page, zoom, rotation }: HostInputs): void {
+  set({ src, password, page, zoom, rotation, wheelZoom, toolbar, commands }: HostInputs): void {
     if (src !== undefined) this.src.set(src);
     if (password !== undefined) this.password.set(password);
     if (page !== undefined) this.page.set(page);
     if (zoom !== undefined) this.zoom.set(zoom);
     if (rotation !== undefined) this.rotation.set(rotation);
+    if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
+    if (toolbar !== undefined) this.hasToolbar.set(toolbar);
+    if (commands !== undefined) this.commands.set(commands);
   }
 
   get(): HostState {
@@ -54,6 +74,7 @@ export class Host implements HostApi {
     return {
       page: this.page(),
       zoom: this.zoom(),
+      rotation: this.rotation(),
       status: viewer?.status() ?? 'idle',
       error: error ? this.plain(error) : null,
       pageCount: viewer?.pageCount() ?? 0,

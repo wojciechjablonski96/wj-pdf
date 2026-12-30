@@ -1,0 +1,250 @@
+/*
+ * The look of the toolbar. As in viewer.css, the `--wj-pdf-*` properties are of the app: they are
+ * only read, each in one place, and `--global--` keeps them out of a namespace.
+ */
+
+/* The app decides the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-toolbar) {
+  position: relative;
+  box-sizing: border-box;
+
+  /* In a row, it is the toolbar that leaves the space to what the app has beside it. */
+  flex: 0 999 auto;
+
+  /* A container does not take its width from what is in it. */
+  inline-size: 100%;
+}
+
+:where(.wj-pdf-toolbar:not([hidden])) {
+  display: block;
+}
+
+.wj-pdf-toolbar {
+  --background: var(--global--wj-pdf-toolbar-background, light-dark(#f9f9fb, #2b2a33));
+  --text: var(--global--wj-pdf-toolbar-color, light-dark(#1b1b1f, #ececf1));
+  --edge: 1px solid var(--global--wj-pdf-toolbar-border-color, light-dark(#cfcfd8, #4a4a55));
+  --hover: var(--global--wj-pdf-toolbar-hover-background, light-dark(#0000000f, #ffffff17));
+  --active: var(--global--wj-pdf-toolbar-active-background, light-dark(#dbe3f6, #3a4668));
+  --off: color-mix(in srgb, currentcolor 40%, transparent);
+  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+
+  container-type: inline-size;
+  background: var(--background);
+  color: var(--text);
+}
+
+/*
+ * The two sides take the same space, so the zoom is in the middle. Where there is not enough, it is
+ * the list of zooms that gets shorter.
+ */
+.wj-pdf-toolbar-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 44px;
+  padding-inline: 8px;
+  border-block-end: var(--edge);
+}
+
+.wj-pdf-toolbar-zone {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.wj-pdf-toolbar-end {
+  justify-content: flex-end;
+}
+
+.wj-pdf-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 32px;
+  block-size: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wj-pdf-toolbar-field,
+.wj-pdf-toolbar-list {
+  box-sizing: border-box;
+  block-size: 28px;
+  margin: 0;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border: var(--edge);
+  border-radius: 6px;
+  background: var(--global--wj-pdf-toolbar-field-background, light-dark(#fff, #1f1f26));
+  color: inherit;
+  font: inherit;
+}
+
+.wj-pdf-toolbar-field {
+  inline-size: 52px;
+  text-align: end;
+}
+
+.wj-pdf-toolbar-list {
+  min-inline-size: 0;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .wj-pdf-toolbar-button:hover:not([aria-disabled='true']),
+  .wj-pdf-toolbar-list:hover:enabled {
+    background: var(--hover);
+  }
+}
+
+.wj-pdf-toolbar-button:active:not([aria-disabled='true']),
+.wj-pdf-toolbar-button:has(+ .wj-pdf-toolbar-menu:popover-open) {
+  background: var(--active);
+}
+
+.wj-pdf-toolbar-button[aria-disabled='true'],
+.wj-pdf-toolbar-field:disabled,
+.wj-pdf-toolbar-list:disabled {
+  color: var(--off);
+  opacity: 1;
+  cursor: default;
+}
+
+.wj-pdf-toolbar :is(button, input, select):focus-visible {
+  outline: var(--focus-ring);
+}
+
+/* The open list is painted by the browser, which takes these two. */
+.wj-pdf-toolbar-list > option {
+  background: var(--background);
+  color: var(--text);
+}
+
+.wj-pdf-toolbar-count {
+  margin-inline-start: 5px;
+  white-space: nowrap;
+}
+
+.wj-pdf-toolbar-line {
+  inline-size: 0;
+  block-size: 18px;
+  margin-inline: 5px;
+  border-inline-start: var(--edge);
+}
+
+/* Over everything, under its button, or above it when there is no room. */
+.wj-pdf-toolbar-menu {
+  position: fixed;
+  box-sizing: border-box;
+  margin: auto;
+  min-inline-size: 240px;
+  max-block-size: calc(100% - 8px);
+  padding: 6px;
+  overflow: auto;
+  border: var(--edge);
+  border-radius: 10px;
+  background: var(--background);
+  color: inherit;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+}
+
+@supports (position-area: block-end) {
+  .wj-pdf-toolbar-menu {
+    inset: auto;
+    margin: 4px 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+.wj-pdf-toolbar-entry {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-start;
+  inline-size: 100%;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.wj-pdf-toolbar-rule {
+  margin: 6px 0;
+  border: 0;
+  border-block-start: var(--edge);
+}
+
+.wj-pdf-icon {
+  display: block;
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Over the lower edge, so that the pages do not move. */
+.wj-pdf-toolbar-progress {
+  position: absolute;
+  inset: auto 0 0;
+  block-size: 3px;
+  overflow: hidden;
+}
+
+.wj-pdf-toolbar-arrived {
+  block-size: 100%;
+  background: var(--global--wj-pdf-progress-color, light-dark(#3b5ba9, #a9c0f5));
+}
+
+/* Nobody knows how much is missing: a piece runs along the line, always from the left. */
+.wj-pdf-toolbar-running {
+  position: absolute;
+  left: 0;
+  inline-size: 30%;
+  animation: wj-pdf-running 1.4s linear infinite;
+}
+
+@keyframes wj-pdf-running {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(334%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wj-pdf-toolbar-running {
+    inline-size: 100%;
+    animation: none;
+  }
+}
+
+/* Of the toolbar, not of the window: a viewer in a panel is narrow in a large window. */
+@container (inline-size < 760px) {
+  .wj-pdf-toolbar-wide {
+    display: none;
+  }
+}
+
+/* The browser gives the colours of the reader, but not to what is off, nor to a plain box. */
+@media (forced-colors: active) {
+  .wj-pdf-toolbar {
+    --off: GrayText;
+  }
+
+  .wj-pdf-toolbar-arrived {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

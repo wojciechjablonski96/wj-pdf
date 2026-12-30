@@ -1,0 +1,164 @@
+<div class="wj-pdf-toolbar-bar">
+  <div class="wj-pdf-toolbar-zone">
+    @if (shown().page) {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-disabled]="!rules.canGoBack()"
+        [attr.aria-label]="texts().previousPage"
+        [title]="texts().previousPage"
+        (click)="rules.goBack()"
+      >
+        <wj-pdf-icon name="previous" />
+      </button>
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-disabled]="!rules.canGoOn()"
+        [attr.aria-label]="texts().nextPage"
+        [title]="texts().nextPage"
+        (click)="rules.goOn()"
+      >
+        <wj-pdf-icon name="next" />
+      </button>
+      <input
+        #field
+        autocomplete="off"
+        class="wj-pdf-toolbar-field"
+        inputmode="numeric"
+        type="text"
+        [attr.aria-describedby]="countId"
+        [attr.aria-label]="texts().page"
+        [disabled]="!rules.isReady()"
+        [value]="rules.pageText()"
+        (blur)="enterPage(field)"
+        (focus)="field.select()"
+        (input)="rules.typePage(field.value)"
+        (keydown.enter)="$event.preventDefault(); enterPage(field)"
+        (keydown.escape)="cancelPage($event, field)"
+      />
+      <span class="wj-pdf-toolbar-count" [id]="countId">{{ pageCount() }}</span>
+    }
+  </div>
+
+  <div class="wj-pdf-toolbar-zone">
+    @if (shown().zoom) {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-disabled]="!rules.canZoomOut()"
+        [attr.aria-label]="texts().zoomOut"
+        [title]="texts().zoomOut"
+        (click)="rules.zoomOut()"
+      >
+        <wj-pdf-icon name="smaller" />
+      </button>
+      <span class="wj-pdf-toolbar-line wj-pdf-toolbar-wide"></span>
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-disabled]="!rules.canZoomIn()"
+        [attr.aria-label]="texts().zoomIn"
+        [title]="texts().zoomIn"
+        (click)="rules.zoomIn()"
+      >
+        <wj-pdf-icon name="larger" />
+      </button>
+      <select
+        #list
+        class="wj-pdf-toolbar-list"
+        [attr.aria-label]="texts().zoom"
+        [disabled]="!rules.isReady()"
+        (change)="rules.takeZoom(list.value)"
+      >
+        <option value="page-width" [selected]="rules.zoomEntry() === 'page-width'">
+          {{ texts().pageWidth }}
+        </option>
+        <option value="page-fit" [selected]="rules.zoomEntry() === 'page-fit'">
+          {{ texts().pageFit }}
+        </option>
+        @if (rules.otherZoom(); as percent) {
+          <option hidden selected [value]="percent">{{ percentText(percent) }}</option>
+        }
+        @for (percent of percents; track percent) {
+          <option [selected]="rules.zoomEntry() === `${percent}`" [value]="percent">
+            {{ percentText(percent) }}
+          </option>
+        }
+      </select>
+    }
+  </div>
+
+  <div class="wj-pdf-toolbar-zone wj-pdf-toolbar-end">
+    @if (shown().page || shown().rotation) {
+      <button
+        #menuButton
+        class="wj-pdf-toolbar-button"
+        type="button"
+        [attr.aria-label]="texts().menu"
+        [attr.popovertarget]="menuId"
+        [title]="texts().menu"
+      >
+        <wj-pdf-icon name="menu" />
+      </button>
+      <div #menu class="wj-pdf-toolbar-menu" popover [id]="menuId">
+        @if (shown().page) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.canGoBack()"
+            (click)="closeAfter(rules.goToFirst())"
+          >
+            <wj-pdf-icon name="first" />{{ texts().firstPage }}
+          </button>
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.canGoOn()"
+            (click)="closeAfter(rules.goToLast())"
+          >
+            <wj-pdf-icon name="last" />{{ texts().lastPage }}
+          </button>
+        }
+        @if (shown().page && shown().rotation) {
+          <hr class="wj-pdf-toolbar-rule" />
+        }
+        @if (shown().rotation) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.isReady()"
+            (click)="rules.turn(90)"
+          >
+            <wj-pdf-icon name="clockwise" />{{ texts().rotateClockwise }}
+          </button>
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.isReady()"
+            (click)="rules.turn(270)"
+          >
+            <wj-pdf-icon name="counterclockwise" />{{ texts().rotateCounterclockwise }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+@if (rules.isLoading()) {
+  <div
+    aria-valuemax="100"
+    aria-valuemin="0"
+    class="wj-pdf-toolbar-progress"
+    role="progressbar"
+    [attr.aria-label]="texts().loading"
+    [attr.aria-valuenow]="rules.arrived()"
+  >
+    <div
+      class="wj-pdf-toolbar-arrived"
+      [class.wj-pdf-toolbar-running]="rules.arrived() === null"
+      [style.inline-size.%]="rules.arrived()"
+    ></div>
+  </div>
+}

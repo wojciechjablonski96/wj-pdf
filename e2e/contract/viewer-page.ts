@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { HostInputs, HostRotation, HostState } from './host-api';
+import type { HostCommands, HostInputs, HostRotation, HostState } from './host-api';
 
 export const MIXED = '/fixtures/mixed.pdf';
 export const SMALL = '/fixtures/small.pdf';
@@ -47,6 +47,13 @@ export interface Look {
   readonly focusRing: string;
 }
 
+/** What is decided once for the whole app. */
+export interface AppOptions {
+  readonly renderWorker?: boolean;
+  readonly texts?: 'it';
+  readonly commands?: HostCommands;
+}
+
 /** Red, green and blue, from 0 to 255. */
 export type Colour = readonly number[];
 
@@ -73,8 +80,13 @@ export class ViewerPage {
     page.on('pageerror', (error) => this.problems.push(error.message));
   }
 
-  async start(renderWorker = true) {
-    const response = await this.page.goto(`/?renderWorker=${renderWorker}`);
+  async start({ renderWorker = true, texts, commands = {} }: AppOptions = {}) {
+    const address = new URLSearchParams({
+      renderWorker: String(renderWorker),
+      texts: texts ?? '',
+      commands: JSON.stringify(commands),
+    });
+    const response = await this.page.goto(`/?${address}`);
     await this.page.waitForFunction(() => 'host' in window);
     return response;
   }
