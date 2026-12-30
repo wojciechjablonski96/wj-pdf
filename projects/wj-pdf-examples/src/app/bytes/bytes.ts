@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, resource } from '@angular/core';
 import { WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
 
 import { Reports } from './reports';
@@ -9,22 +9,16 @@ import { Reports } from './reports';
   templateUrl: './bytes.html',
 })
 export class Bytes {
-  protected readonly src = signal<Uint8Array | null>(null);
-  protected readonly message = signal('Reading the document…');
-
   private readonly reports = inject(Reports);
+  private readonly report = resource({ loader: () => this.reports.read('sample.pdf') });
 
-  constructor() {
-    void this.read();
-  }
-
-  private async read(): Promise<void> {
-    try {
-      const bytes = await this.reports.read('sample.pdf');
-      this.src.set(bytes);
-      this.message.set(`The app has read ${bytes.length.toLocaleString('en')} bytes.`);
-    } catch {
-      this.message.set('The document could not be read.');
-    }
-  }
+  /** `null` until the bytes are here, and when they do not come. */
+  protected readonly src = computed(() => (this.report.hasValue() ? this.report.value() : null));
+  protected readonly message = computed(() => {
+    if (this.report.error()) return 'The document could not be read.';
+    const bytes = this.src();
+    return bytes
+      ? `The app has read ${bytes.length.toLocaleString('en')} bytes.`
+      : 'Reading the document…';
+  });
 }
