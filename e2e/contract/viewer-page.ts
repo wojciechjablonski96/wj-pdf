@@ -17,6 +17,14 @@ const MAX_PIXELS = 16_000_000;
 /** The space above each page, in CSS pixels at any zoom. `goTo` leaves it above the place it goes to. */
 const SPACE = 16;
 
+/**
+ * Where to click for the end of a line. The mouse of Firefox and WebKit is on whole pixels: 1 px before
+ * the end may be the first half of a full stop 3 px wide, and leave it out.
+ */
+export function endOfLine(box: { x: number; y: number; width: number; height: number }) {
+  return { x: Math.floor(box.x + box.width), y: box.y + box.height / 2 };
+}
+
 /** The page of the document that is at the top edge of the window, with the space above it. */
 export interface TopPage {
   readonly width: number;

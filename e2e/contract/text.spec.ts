@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { textOfPage } from '../fixtures/text-source.mjs';
-import { ROTATED, TEXT } from './viewer-page';
+import { endOfLine, ROTATED, TEXT } from './viewer-page';
 import { test } from './viewer-test';
 
 const same = (text: string) => text.normalize('NFKC').replaceAll('\r\n', '\n').trim();
@@ -79,10 +79,10 @@ test('the reader selects a page with the mouse', async ({ page, viewer }) => {
   await viewer.drawnWithText(1);
   const text = page.locator('.wj-pdf-text').first();
   const first = (await text.locator('span').first().boundingBox())!;
-  const last = (await text.locator('span').last().boundingBox())!;
+  const end = endOfLine((await text.locator('span').last().boundingBox())!);
   await page.mouse.move(first.x + 1, first.y + first.height / 2);
   await page.mouse.down();
-  await page.mouse.move(last.x + last.width - 1, last.y + last.height / 2, { steps: 10 });
+  await page.mouse.move(end.x, end.y, { steps: 10 });
   await page.mouse.up();
   const selected = await page.evaluate(() => String(getSelection()));
   expect(same(selected)).toBe(same(textOfPage(1)));
@@ -96,8 +96,9 @@ test('the selected letters can be read', async ({ page, viewer }) => {
   const before = await coloursAt(page, box);
   expect(before.paper).toBe('255 255 255');
   await title.evaluate((element) => getSelection()?.selectAllChildren(element));
+  // WebKit paints the selection some frames later.
+  await expect.poll(async () => (await coloursAt(page, box)).paper).not.toBe(before.paper);
   const after = await coloursAt(page, box);
-  expect(after.paper).not.toBe(before.paper);
   // The least for text in WCAG 2.2.
   expect(after.contrast).toBeGreaterThanOrEqual(4.5);
 });

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { textOfPage } from '../fixtures/text-source.mjs';
-import { SMALL, TEXT } from './viewer-page';
+import { endOfLine, SMALL, TEXT } from './viewer-page';
 import { test } from './viewer-test';
 
 const same = (text: string) => text.normalize('NFKC').replaceAll('\r\n', '\n').trim();
@@ -28,10 +28,10 @@ test.describe('copy', () => {
     await viewer.read({ src: TEXT });
     await viewer.drawnWithText(1);
     const spans = page.locator('.wj-pdf-text').first().locator('span');
-    const last = (await spans.last().boundingBox())!;
+    const end = endOfLine((await spans.last().boundingBox())!);
     await viewer.clickTitle(1, 'start');
     await page.keyboard.down('Shift');
-    await page.mouse.click(last.x + last.width - 1, last.y + last.height / 2);
+    await page.mouse.click(end.x, end.y);
     await page.keyboard.up('Shift');
     expect(same(await viewer.copied())).toBe(same(textOfPage(1)));
   });
