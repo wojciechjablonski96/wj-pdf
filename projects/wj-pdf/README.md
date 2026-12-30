@@ -6,7 +6,7 @@ the pages; the DOM and the state are ours, with no iframe.
 It shows a document, scrolls, zooms, turns the pages, follows links, downloads the file, and lets the reader select and copy the text. A
 toolbar is there for the apps that want one. Search, the outline and the thumbnails are not there yet. It needs Angular 22.2 or later.
 
-**The guide, with live examples: <https://wojciechjablonski96.github.io/wj-pdf/>**. It will be online with the first release.
+**The guide, with live examples: <https://wojciechjablonski96.github.io/wj-pdf/>**. It will be online with the first version.
 
 ## Install
 

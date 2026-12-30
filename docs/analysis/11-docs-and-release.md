@@ -1,5 +1,8 @@
 # Documentation site and release 0.1
 
+**Later on 2026-12-30 the owner decided to publish only when the viewer is finished.** Parts 1 to 3 are done now; parts 4 to 7 come after step 18 of
+the plan. Where this document says 0.1, read the first version that is published.
+
 Status: approved by the owner on 2026-12-30, with the six choices at the end. Issue #11, step 11 of [the plan](../wj-pdf-plan.md). D1 to D18 are decisions of the
 plan, S1 to S9 those of this document. Reviewed with egm and corrected. Nothing here has been built or published.
 

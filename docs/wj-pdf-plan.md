@@ -238,7 +238,7 @@ The plan assumes the second column. Step 1 does not depend on any of them. Step 
 | Decision       | Assumed                                                                       |
 | :------------- | :---------------------------------------------------------------------------- |
 | Name           | decided: packages `@wojciechjablonski/pdf-viewer-*`, selector `wj-pdf-viewer` |
-| Repository     | its own, `wojciechjablonski96/wj-pdf`, public before 0.1                       |
+| Repository     | its own, `wojciechjablonski96/wj-pdf`, public before the first publish         |
 | Browsers       | the list in Goals                                                             |
 | Fillable forms | in 0.4, before 1.0, asked by the owner on 2026-12-30                          |
 | Printing       | in 0.4, before 1.0; it needs every page drawn at print resolution             |
@@ -268,7 +268,7 @@ e2e/contract/  e2e/hosts/  e2e/bench/  e2e/fixtures/
 | Milestone        | Steps    | Result                                                          |
 | :--------------- | :------- | :-------------------------------------------------------------- |
 | M0 Foundations   | 1, 2     | an answer on Safari and phones; workspace and CI                |
-| M1 Angular 0.1   | 3 to 11, #49 | first release: read, scroll, zoom, rotate, select, follow links, toolbar |
+| M1 Angular 0.1   | 3 to 11, #49 | read, scroll, zoom, rotate, select, follow links, toolbar; the site |
 | M2 Angular 0.2   | 12 to 15 | search, outline, thumbnails, accessibility                      |
 | Angular 0.3      | after its analysis | notes in layers                                         |
 | Angular 0.4      | after its analysis | the rest of the viewer of Mozilla                       |
@@ -281,6 +281,10 @@ These can go in parallel, and the second to merge rebases:
 - 8 and 9, after 7. Both change `core/engine.ts` and `core/viewer.css`.
 - 12, 13 and 14, after 11. They share `public-api.ts`, the API report, the docs and the files of the toolbar (`core/commands.ts`,
   `core/icons.ts`, the texts, `core/toolbar.ts`, the template): merge in this order.
+
+**Nothing is published before the viewer is finished**, as the owner decided on 2026-12-30: no package on npm, no public repository, no site
+online until step 18. The numbers from 0.1 to 0.4 are milestones, not releases. So parts 4 to 7 of step 11 come after step 18, which depends on
+its first three parts only, and "the release" of a step before it is the end of its milestone.
 
 0.3 comes before 0.4, and both before step 18. Steps 16 and 17 can go beside them.
 
@@ -301,7 +305,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
   pdf.js to use and whether the Custom Highlight API is everywhere. The owner then says go or no-go. The real iPhone decides
   for iOS. **On a no-go, stop and revise this plan.**
 - **State:** the computer is measured, in [browsers.md](analysis/browsers.md). The iPhone is put off: step 2 can start without it,
-  this issue stays open, and 0.1 is not released before it is tried.
+  this issue stays open, and nothing is released before it is tried.
 
 ### Step 2: Create the workspace and CI
 
@@ -435,20 +439,21 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
   turn, loading line, look and menu; then `getData()`, download, full screen and "open a file".
 - **Done when:** the contract tests pass, and an app without the toolbar does not contain it.
 
-### Step 11: Documentation site and release 0.1
+### Step 11: Documentation site and first publish
 
 - **Depends on:** 10, and the toolbar (issue #49).
 - **Files:** `projects/wj-pdf-examples/**`, `projects/wj-pdf-docs/**`, `e2e/examples/**`, `README.md`, `SECURITY.md`, `docs/releasing.md`,
   `angular.json`, `.github/dependabot.yml`, `.github/workflows/`.
 - **Do:** as in [the analysis](analysis/11-docs-and-release.md), in its seven parts: examples in one app, a site that shows them with their
-  code, Dependabot and a job with the oldest pdf.js in place of a weekly one, a public repository, then 0.0.1 by hand and 0.1.0 by CI.
+  code, Dependabot and a job with the oldest pdf.js in place of a weekly one, a public repository, then 0.0.1 by hand and the next by CI.
+  Parts 1 to 3, up to the site, come now; parts 4 to 7 after step 18 (see [Order](#order)).
 - **Test:** each example works in the three browsers, with the recommended policy, served from a folder, without console errors.
 - **Done when:** a new Angular app that follows only the install page shows a PDF. npm accepts a workflow only for a package that
   exists, so the first publish is by hand, and needs the owner's go.
 
 ### Step 12: Search
 
-- **Depends on:** 11.
+- **Depends on:** 11, its first three parts.
 - **Files:** `core/search.ts`, `core/engine.ts`, `core/viewer.css`, `ng/viewer.ts`, `public-api.ts`, `e2e/contract/search.spec.ts`.
 - **Do:** D11. `viewer.search` with the writable signals `query: string`, `matchCase: boolean`, `matchAccents: boolean`, `wholeWord: boolean`,
   `highlightAll: boolean`, the readable ones
@@ -462,7 +467,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 ### Step 13: Outline
 
-- **Depends on:** 11.
+- **Depends on:** 11, its first three parts.
 - **Files:** `core/outline.ts`, `ng/outline.ts`, `public-api.ts`, `e2e/contract/outline.spec.ts`.
 - **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. `Enter` calls `goTo`; where the focus goes then is decided here. The entry of the current page is marked. The toolbar gets its button; the state open or closed, which
   the app can bind (D18), is decided here for the thumbnails too.
@@ -472,7 +477,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 ### Step 14: Thumbnails
 
-- **Depends on:** 11.
+- **Depends on:** 11, its first three parts.
 - **Files:** `core/thumbnails.ts`, `core/render-queue.ts`, `ng/thumbnails.ts`, `public-api.ts`, `e2e/contract/thumbnails.spec.ts`.
 - **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16). The toolbar gets its button.
 - **Test:** 500 pages with a limited number of thumbnails mounted; the current page is marked and scrolled into view; pages are drawn first.
