@@ -1,4 +1,4 @@
-import { GAP, pageAt, pageCount, pageHeight } from './layout';
+import { documentHeight, GAP, pageAt, pageCount, pageHeight } from './layout';
 import { computed, signal, untracked, type Signal } from './signals';
 
 /** What is at the top edge of the window. */
@@ -7,11 +7,11 @@ interface Anchor {
   readonly index: number;
   /** How much of the page is above the edge, from 0 to 1. */
   readonly part: number;
-  /** Pixels past the end of the page, when the edge is in the space after it. */
-  readonly past: number;
+  /** Pixels of the space above the page that are above the edge, from 0 to `GAP`. */
+  readonly before: number;
 }
 
-const START: Anchor = { index: 0, part: 0, past: 0 };
+const START: Anchor = { index: 0, part: 0, before: 0 };
 
 /**
  * Two positions this close are the same. The browser rounds the scroll position, the height of the
@@ -20,7 +20,7 @@ const START: Anchor = { index: 0, part: 0, past: 0 };
 const ROUNDING = 2;
 
 function isSameAnchor(a: Anchor, b: Anchor): boolean {
-  return a.index === b.index && a.part === b.part && a.past === b.past;
+  return a.index === b.index && a.part === b.part && a.before === b.before;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -73,7 +73,10 @@ export class Place {
     });
   }
 
-  /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
+  /**
+   * Goes to a page, from 1, and to a part of its height, from 0 to 1. Any part has the space above
+   * a page between it and the edge.
+   */
   goTo(page: number, position = 0): void {
     const count = untracked(() => pageCount(this.offsets()));
     const index = Math.trunc(page) - 1 || 0;
@@ -81,7 +84,7 @@ export class Place {
     this.anchor.set({
       index: clamp(index, 0, count === 0 ? Infinity : count - 1),
       part: clamp(position || 0, 0, 1),
-      past: 0,
+      before: 0,
     });
   }
 
@@ -131,30 +134,30 @@ export class Place {
     if (count === 0) {
       return 0;
     }
-    const { index, part, past } = this.anchor();
+    const { index, part, before } = this.anchor();
     const page = Math.min(index, count - 1);
-    const top = offsets[page] + part * pageHeight(offsets, page) + past;
+    const top = offsets[page] + before + part * pageHeight(offsets, page);
     return Math.min(top, this.endOf(offsets));
   }
 
   /** The largest scroll position. */
   private endOf(offsets: Float64Array): number {
-    return Math.max(0, offsets[pageCount(offsets)] - this.windowHeight());
+    return Math.max(0, documentHeight(offsets) - this.windowHeight());
   }
 
   private anchorAt(top: number): Anchor {
     const index = pageAt(this.rendered, top);
-    const height = pageHeight(this.rendered, index);
     const above = top - this.rendered[index];
+    const before = Math.min(above, GAP);
     return {
       index,
-      part: Math.min(1, above / height),
-      past: clamp(above - height, 0, GAP),
+      part: clamp((above - before) / pageHeight(this.rendered, index), 0, 1),
+      before,
     };
   }
 
   /** At the end of the scroll the page is the last one, also when it is shorter than the window. */
   private lastAnchor(): Anchor {
-    return { index: pageCount(this.rendered) - 1, part: 1, past: 0 };
+    return { index: pageCount(this.rendered) - 1, part: 1, before: GAP };
   }
 }

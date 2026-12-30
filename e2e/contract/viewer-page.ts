@@ -14,11 +14,14 @@ const HALF_LINE = 10;
 /** The most pixels of a drawing (D9). A larger one is made with fewer, and stretched. */
 const MAX_PIXELS = 16_000_000;
 
-/** The page of the document that is at the top edge of the window. */
+/** The space above each page, in CSS pixels at any zoom. `goTo` leaves it above the place it goes to. */
+const SPACE = 16;
+
+/** The page of the document that is at the top edge of the window, with the space above it. */
 export interface TopPage {
   readonly width: number;
   readonly height: number;
-  /** How much of its height is above the edge, from 0 to 1. */
+  /** Which part of its height is just below the space, as in `goTo`. */
   readonly position: number;
   /** Whether its drawing has something dark. */
   readonly hasInk: boolean;
@@ -222,12 +225,12 @@ export class ViewerPage {
   }
 
   top(): Promise<TopPage | null> {
-    return this.page.evaluate(() => {
+    return this.page.evaluate((space) => {
       const edge = document.querySelector('.wj-pdf-scroller')?.getBoundingClientRect().top ?? 0;
       for (const page of document.querySelectorAll('.wj-pdf-page')) {
         const { top, bottom, width, height } = page.getBoundingClientRect();
         // WebKit cuts the scroll to a whole pixel: a page can begin up to 1 px below the edge.
-        if (top > edge + 1.5 || bottom <= edge + 1.5) continue;
+        if (top - space > edge + 1.5 || bottom <= edge + 1.5) continue;
         const canvas = page.querySelector('canvas');
         const copy = new OffscreenCanvas(canvas?.width || 1, canvas?.height || 1);
         const context = copy.getContext('2d');
@@ -235,10 +238,10 @@ export class ViewerPage {
         const { data } = context?.getImageData(0, 0, copy.width, copy.height) ?? { data: [] };
         // Dark and opaque: an empty canvas is transparent.
         const hasInk = data.some((red, i) => i % 4 === 0 && red < 100 && data[i + 3] > 200);
-        return { width, height, position: (edge - top) / height, hasInk };
+        return { width, height, position: (edge + space - top) / height, hasInk };
       }
       return null;
-    });
+    }, SPACE);
   }
 
   /** The first piece of each page is its title. */

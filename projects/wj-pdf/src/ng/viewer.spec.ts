@@ -9,7 +9,7 @@ import { Loader, type WjPdfPasswordRequest, type WjPdfSource } from '../core/loa
 import { provideWjPdf } from './provide';
 import { WjPdfViewer } from './viewer';
 
-/** Pages of 800 by 600, with 10 pixels after each. */
+/** Pages of 800 by 600, with 16 pixels above each. */
 const THREE = '/wj-test/three.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
 /** Its first page is "Page 1", in letters of 48 points. */
@@ -123,7 +123,7 @@ describe('WjPdfViewer', () => {
       expect(viewer.error()).toBeNull();
       expect(app.outputs).toEqual([['loaded', { pageCount: 3 }]]);
       const pages = elementOf(fixture).querySelectorAll<HTMLElement>('.wj-pdf-page');
-      expect(Array.from(pages, ({ offsetTop }) => offsetTop)).toEqual([0, 610, 1220]);
+      expect(Array.from(pages, ({ offsetTop }) => offsetTop)).toEqual([16, 632, 1248]);
       await until(() => expect(pages[0].querySelector('canvas')).not.toBeNull());
     });
 
@@ -133,7 +133,7 @@ describe('WjPdfViewer', () => {
         app.zoom.set(0.5);
       });
       expect(viewer.effectiveZoom()).toBe(0.5);
-      expect(scrollerOf(fixture).scrollTop).toBe(19 * 310);
+      expect(scrollerOf(fixture).scrollTop).toBe(19 * 316);
       expect(app.page()).toBe(20);
     });
 
@@ -141,7 +141,7 @@ describe('WjPdfViewer', () => {
       const { app, fixture, viewer } = await opened();
       app.page.set(9);
       app.zoom.set(2);
-      await until(() => expect(scrollerOf(fixture).scrollTop).toBe(8 * 1210));
+      await until(() => expect(scrollerOf(fixture).scrollTop).toBe(8 * 1216));
       app.zoom.set('page-width');
       await until(() => expect(viewer.effectiveZoom()).toBeGreaterThan(1.2));
       app.src.set(THREE);
@@ -153,12 +153,12 @@ describe('WjPdfViewer', () => {
 
     it('tells the app the page and the zoom of the reader', async () => {
       const { app, fixture } = await opened();
-      scrollerOf(fixture).scrollTop = 4 * 610;
+      scrollerOf(fixture).scrollTop = 4 * 616;
       await until(() => expect(app.page()).toBe(5));
       zoomIn(fixture);
       expect(app.zoom()).toBeCloseTo(Math.exp(0.1), 10);
       await until(() =>
-        expect(scrollerOf(fixture).scrollTop).toBeCloseTo(4 * (600 * Math.exp(0.1) + 10), 0),
+        expect(scrollerOf(fixture).scrollTop).toBeCloseTo(4 * (600 * Math.exp(0.1) + 16), 0),
       );
       expect(app.page()).toBe(5);
     });
@@ -179,13 +179,15 @@ describe('WjPdfViewer', () => {
       const { fixture, viewer } = await opened((app) => app.page.set(3));
       const pages = () => [...elementOf(fixture).querySelectorAll<HTMLElement>('.wj-pdf-page')];
       const before = pages();
-      expect(before.map(({ offsetTop }) => offsetTop / 610)).toEqual([1, 2, 3, 4]);
+      expect(before.map(({ offsetTop }) => (offsetTop - 16) / 616)).toEqual([1, 2, 3, 4]);
       const selection = document.getSelection()!;
       selection.setBaseAndExtent(before[0], 0, before[2], 0);
       const tops = [1, 2, 3, 38, 39, 40, 41];
       await frames(5);
       viewer.goTo(40);
-      await until(() => expect(pages().map(({ offsetTop }) => offsetTop / 610)).toEqual(tops));
+      await until(() =>
+        expect(pages().map(({ offsetTop }) => (offsetTop - 16) / 616)).toEqual(tops),
+      );
       expect(pages().slice(0, 3)).toEqual(before.slice(0, 3));
       // An element that is moved loses the selection.
       expect([selection.anchorNode, selection.focusNode]).toEqual([before[0], before[2]]);
@@ -211,7 +213,7 @@ describe('WjPdfViewer', () => {
     it('goes to a part of a page', async () => {
       const { app, fixture, viewer } = await opened();
       viewer.goTo(3, 0.5);
-      expect(scrollerOf(fixture).scrollTop).toBe(2 * 610 + 300);
+      expect(scrollerOf(fixture).scrollTop).toBe(2 * 616 + 300);
       await until(() => expect(app.page()).toBe(3));
     });
 
@@ -256,7 +258,7 @@ describe('WjPdfViewer', () => {
         expect(elementOf(fixture).querySelectorAll('.wj-pdf-page').length).toBeGreaterThan(0),
       );
       await frames(5);
-      scrollerOf(fixture).scrollTop = 4 * 610;
+      scrollerOf(fixture).scrollTop = 4 * 616;
       await until(() => expect(text()).toBe('5 at 1'));
       zoomIn(fixture);
       await until(() => expect(text()).toBe(`5 at ${Math.exp(0.1)}`));

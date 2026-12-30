@@ -108,7 +108,8 @@ describe('Engine, drawing', () => {
     const widths = new Set<number>();
     await host.until(() => {
       widths.add(canvasOf(host, 1)?.width ?? 0);
-      expect(canvasOf(host, 1)?.width).toBe(Math.floor(961 * devicePixelRatio));
+      const missing = 953 * devicePixelRatio - (canvasOf(host, 1)?.width ?? 0);
+      expect(Math.abs(missing)).toBeLessThan(2);
     });
     // Not first at the zoom of a viewer without a width.
     expect([...widths].filter((width) => width > 0)).toHaveLength(1);

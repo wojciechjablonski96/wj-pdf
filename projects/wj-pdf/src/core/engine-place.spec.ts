@@ -2,14 +2,16 @@ import { addStyles, EngineHost, frames } from '../../testing/engine-host';
 import { onePage } from '../../testing/raw-pdf';
 import type { EngineInputs } from './engine';
 
-/** Pages of 800 by 600, with 10 pixels after each. */
+/** Pages of 800 by 600, with 16 pixels above each. */
 const THREE = '/wj-test/three.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
 /** The same document, for the engine another one. */
 const OTHER = '/wj-test/fifty.pdf?other';
 /** A4, with a landscape page in the middle. */
 const SMALL = '/wj-test/small.pdf';
-const STEP = 610;
+/** The space above each page, and after the last one. */
+const SPACE = 16;
+const STEP = 600 + SPACE;
 
 const hosts: EngineHost[] = [];
 let removeStyles: () => void;
@@ -62,8 +64,8 @@ it.each([
   ['almost nothing', '0.0001', '0.0001', 1],
 ])('Engine gives a possible size to a page that is %s', async (_, width, height, side) => {
   const host = await opened({ src: onePage(width, height) });
-  expect(host.engine.pages()).toEqual([{ index: 0, top: 0, width: side, height: side }]);
-  expect(host.engine.contentHeight()).toBeCloseTo(side, -2);
+  expect(host.engine.pages()).toEqual([{ index: 0, top: SPACE, width: side, height: side }]);
+  expect(host.engine.contentHeight()).toBeCloseTo(side + 2 * SPACE, 0);
 });
 
 describe('Engine, page of the app', () => {
@@ -232,13 +234,13 @@ describe('Engine, place of the reader', () => {
     const host = await opened({ page: 10 });
     host.give({ zoom: 2 });
     host.flush();
-    host.scroller.scrollTop = topOf(10) + 60;
+    host.scroller.scrollTop = topOf(10) + SPACE + 60;
     await frames(3);
     host.sync();
     // A tenth of page 10.
-    expect(host.scroller.scrollTop).toBe(9 * 1210 + 120);
+    expect(host.scroller.scrollTop).toBe(9 * (1200 + SPACE) + SPACE + 120);
     await settled(host);
-    expect(host.scroller.scrollTop).toBe(9 * 1210 + 120);
+    expect(host.scroller.scrollTop).toBe(9 * (1200 + SPACE) + SPACE + 120);
   });
 
   it('keeps the place when the window becomes narrower', async () => {
@@ -247,7 +249,7 @@ describe('Engine, place of the reader', () => {
     host.resize(600, 700);
     await settled(host);
     expect(host.engine.effectiveZoom()).toBeLessThan(zoom);
-    const top = 9 * (600 * host.engine.effectiveZoom() + 10);
+    const top = 9 * (600 * host.engine.effectiveZoom() + SPACE);
     expect(Math.abs(host.scroller.scrollTop - top)).toBeLessThan(1);
     expect(host.told('pageChanged')).toEqual([]);
   });
@@ -278,7 +280,7 @@ describe('Engine, place of the reader', () => {
     host.engine.goTo(50, 0.1);
     host.resize(1000, 600);
     await settled(host);
-    expect(host.scroller.scrollTop).toBe(50 * STEP - 600);
+    expect(host.scroller.scrollTop).toBe(50 * STEP + SPACE - 600);
     const pages = host.engine.pages();
     host.resize(1000, 300);
     await settled(host);
@@ -291,7 +293,7 @@ describe('Engine, place of the reader', () => {
     host.give({ zoom: 2 });
     host.engine.goTo(48);
     await settled(host);
-    expect(host.scroller.scrollTop).toBe(47 * 1210);
+    expect(host.scroller.scrollTop).toBe(47 * (1200 + SPACE));
     expect(host.told('pageChanged')).toEqual([48]);
   });
 
@@ -305,7 +307,7 @@ describe('Engine, place of the reader', () => {
     host.resize(1000, 700);
     host.render();
     await settled(host);
-    const top = 39 * (600 * host.engine.effectiveZoom() + 10);
+    const top = 39 * (600 * host.engine.effectiveZoom() + SPACE);
     expect(Math.abs(host.scroller.scrollTop - top)).toBeLessThan(1);
     expect(host.told('pageChanged')).toEqual([]);
   });
@@ -315,20 +317,20 @@ describe('Engine, place of the reader', () => {
     await host.until(() => expect(host.engine.pages().at(-2)?.width).toBeGreaterThan(1000));
     await settled(host);
     const third = host.engine.pages().at(-1)!;
-    expect(Math.abs(host.scroller.scrollTop - third.top)).toBeLessThan(1);
+    expect(Math.abs(host.scroller.scrollTop - (third.top - SPACE))).toBeLessThan(1);
     expect(host.told('pageChanged')).toEqual([]);
   });
 
   it('keeps the page when a render changes the zoom and the height of the window', async () => {
     const host = await opened({ src: THREE, page: 3 });
-    expect(host.scroller.scrollTop).toBe(1130);
+    expect(host.scroller.scrollTop).toBe(3 * STEP + SPACE - 700);
     host.give({ zoom: 1.2 });
     host.flush();
     // The same render writes both.
     host.resize(1000, 1500);
     host.render();
     await settled(host);
-    expect(host.scroller.scrollTop).toBe(690);
+    expect(host.scroller.scrollTop).toBe(3 * (720 + SPACE) + SPACE - 1500);
     expect(host.told('pageChanged')).toEqual([]);
   });
 
@@ -352,17 +354,18 @@ describe('Engine, place of the reader', () => {
 describe('Engine, layout', () => {
   it('tells where the pages are', async () => {
     const { engine } = await opened({ page: 10, zoom: 0.5 });
-    expect(engine.contentHeight()).toBe(50 * 310);
+    expect(engine.contentHeight()).toBe(50 * (300 + SPACE) + SPACE);
     // The window is 700 high: pages 10, 11 and 12, and one on each side.
     expect(engine.pages().map(({ index }) => index)).toEqual([8, 9, 10, 11, 12]);
-    expect(engine.pages()[1]).toEqual({ index: 9, top: 9 * 310, width: 400, height: 300 });
+    const top = 9 * (300 + SPACE) + SPACE;
+    expect(engine.pages()[1]).toEqual({ index: 9, top, width: 400, height: 300 });
   });
 
   it.each([
     ['a number', 1.5, 1.5],
     ['too large a number', 99, 10],
     ['not a number', NaN, 1],
-    ['the width of the window', 'page-width' as const, 961 / 800],
+    ['the width of the window', 'page-width' as const, 953 / 800],
   ])('zooms by %s', async (_, zoom, effective) => {
     const { engine } = await opened({ zoom });
     expect(engine.effectiveZoom()).toBeCloseTo(effective, 5);

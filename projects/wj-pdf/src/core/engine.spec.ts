@@ -298,7 +298,7 @@ describe('Engine, life', () => {
     await reach(host, 'ready');
     await frames(3);
     host.sync();
-    expect(host.scroller.scrollTop).toBe(40 * 610);
+    expect(host.scroller.scrollTop).toBe(40 * 616);
     expect(host.told('loaded')).toHaveLength(2);
     expect(host.told('pageChanged')).toEqual([20, 3]);
   });

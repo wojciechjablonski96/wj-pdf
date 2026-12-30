@@ -1,9 +1,13 @@
-import { pageOffsets, type Size } from './layout';
+import { documentHeight, pageOffsets, type Size } from './layout';
 import { Place } from './place';
 import { computed, signal } from './signals';
 
 const PORTRAIT: Size = { width: 600, height: 800 };
 const LANDSCAPE: Size = { width: 800, height: 600 };
+/** The space above each page. */
+const SPACE = 16;
+/** From a portrait page to the next one, at a scale of 1. */
+const STEP = 800 + SPACE;
 
 function pages(count: number, ...sizes: Size[]): Size[] {
   return Array.from({ length: count }, (_, index) => sizes[index % sizes.length] ?? PORTRAIT);
@@ -30,7 +34,7 @@ class Reader {
 
   /** What a component does after each render. */
   render(): void {
-    this.contentHeight = Math.round(this.offsets()[this.sizes().length]);
+    this.contentHeight = Math.round(documentHeight(this.offsets()));
     const before = this.scrollTop;
     this.moveTo(before);
     this.moveTo(this.place.restore(this.scrollTop));
@@ -71,10 +75,10 @@ class Reader {
     this.place.restore(0);
   }
 
-  /** The part of a page that is above the window. */
+  /** The part of a page that was asked for: the window begins with the space above it. */
   partOf(page: number): number {
     const top = this.offsets()[page - 1];
-    return (this.scrollTop - top) / (this.offsets()[page] - top - 10);
+    return (this.scrollTop - top) / (this.offsets()[page] - top - SPACE);
   }
 
   get end(): number {
@@ -138,13 +142,19 @@ describe('Place', () => {
     }
   });
 
-  it('keeps the page when the edge is in the space after it', () => {
+  it.each([
+    ['at the end of the page before', -1, 7, -10],
+    ['at the start of the space above the page', 0, 8, 0],
+    ['in the space above the page', 5, 8, 5],
+    ['at the start of the page', SPACE, 8, SPACE],
+    ['in the page', SPACE + 80, 8, SPACE + 800],
+  ])('keeps the place at a zoom, %s', (_, from, page, to) => {
     const reader = new Reader(pages(50));
-    reader.scrollTo(reader.offsets()[7] - 5);
-    expect(reader.place.page()).toBe(7);
+    reader.scrollTo(reader.offsets()[7] + from);
+    expect(reader.place.page()).toBe(page);
     reader.zoom(10);
-    expect(reader.place.page()).toBe(7);
-    expect(reader.offsets()[7] - reader.scrollTop).toBeCloseTo(5, 0);
+    expect(reader.place.page()).toBe(page);
+    expect(reader.scrollTop - reader.offsets()[7]).toBeCloseTo(to, 0);
   });
 
   it('keeps the page through resizes', () => {
@@ -170,7 +180,7 @@ describe('Place', () => {
     reader.goTo(20);
     reader.scale.set(2);
     // The reader scrolls before the render: page 21 starts here in the old layout.
-    reader.scrollTo(20 * 810 + 3);
+    reader.scrollTo(20 * STEP + 3);
     expect(reader.place.page()).toBe(21);
     reader.render();
     expect(reader.place.page()).toBe(21);
@@ -189,7 +199,7 @@ describe('Place', () => {
       const reader = new Reader(pages(500));
       reader.goTo(400);
       expect(reader.place.page()).toBe(400);
-      expect(reader.scrollTop).toBe(399 * 810);
+      expect(reader.scrollTop).toBe(399 * STEP);
     });
 
     it('goes to a position in the current page', () => {
@@ -197,7 +207,7 @@ describe('Place', () => {
       reader.goTo(4);
       reader.goTo(4, 0.5);
       expect(reader.place.page()).toBe(4);
-      expect(reader.scrollTop).toBe(3 * 810 + 400);
+      expect(reader.scrollTop).toBe(3 * STEP + 400);
     });
 
     it('reports the last page, also when it is shorter than the window', () => {
@@ -238,7 +248,7 @@ describe('Place', () => {
       reader.sizes.set(pages(100));
       reader.render();
       expect(reader.place.page()).toBe(41);
-      expect(reader.scrollTop).toBe(40 * 810);
+      expect(reader.scrollTop).toBe(40 * STEP);
       reader.sizes.set(pages(12));
       reader.render();
       expect(reader.place.page()).toBe(12);
@@ -282,12 +292,12 @@ describe('Place', () => {
 describe('Place, when the scroll position and the events do not agree', () => {
   it('keeps a scroll whose event is still on its way at a render', () => {
     const reader = new Reader(pages(50));
-    for (const top of [300, 20 * 810 + 3, reader.end, 0]) {
+    for (const top of [300, 20 * STEP + 3, reader.end, 0]) {
       reader.scrollUnseen(top);
       reader.render();
       expect(reader.scrollTop).toBe(top);
     }
-    reader.scrollUnseen(20 * 810 + 3);
+    reader.scrollUnseen(20 * STEP + 3);
     reader.zoom(2);
     expect(reader.place.page()).toBe(21);
   });
@@ -304,10 +314,10 @@ describe('Place, when the scroll position and the events do not agree', () => {
 
   it('does not take the end of a smaller content for the end of the document', () => {
     const reader = new Reader(pages(50));
-    reader.scrollUnseen(4500);
-    // The new content ends at 3,800, which was in page 5.
+    reader.scrollUnseen(4900);
+    // The new content ends at 4,116, which was in page 6.
     reader.zoom(0.1);
-    expect(reader.place.page()).toBe(5);
+    expect(reader.place.page()).toBe(6);
   });
 
   it('is not moved when a smaller content limits the scroll at a render', () => {
@@ -317,7 +327,7 @@ describe('Place, when the scroll position and the events do not agree', () => {
       reader.zoom(scale);
       expect(reader.place.page()).toBe(40);
     }
-    expect(reader.scrollTop).toBe(39 * 810);
+    expect(reader.scrollTop).toBe(39 * STEP);
   });
 
   it('keeps the place while the viewer is hidden', () => {
@@ -330,13 +340,13 @@ describe('Place, when the scroll position and the events do not agree', () => {
     reader.place.scrolled(0);
     reader.render();
     expect(reader.place.page()).toBe(40);
-    expect(reader.scrollTop).toBe(39 * 810);
+    expect(reader.scrollTop).toBe(39 * STEP);
 
     reader.hide();
     reader.place.goTo(20);
     reader.place.restore(0);
     reader.resize(700);
-    expect(reader.scrollTop).toBe(19 * 810);
+    expect(reader.scrollTop).toBe(19 * STEP);
     reader.scrollTo(300);
     expect(reader.place.page()).toBe(1);
   });
@@ -350,7 +360,7 @@ describe('Place, when the scroll position and the events do not agree', () => {
       reader.place.scrolled(300);
       reader.render();
       expect(reader.place.page()).toBe(50);
-      expect(reader.scrollTop).toBe(49 * 810);
+      expect(reader.scrollTop).toBe(49 * STEP);
     }
     reader.scrollTo(300);
     expect(reader.place.page()).toBe(1);

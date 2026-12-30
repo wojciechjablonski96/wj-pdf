@@ -1,10 +1,12 @@
 import {
   clampScale,
+  documentHeight,
   mountedPages,
   pageAt,
   pageCount,
   pageHeight,
   pageOffsets,
+  pageTop,
   pageWidthScale,
   type Size,
 } from './layout';
@@ -17,9 +19,15 @@ function pages(count: number, size = PORTRAIT): Size[] {
 }
 
 describe('layout', () => {
-  it('puts a space of 10 px after each page, at every scale', () => {
-    expect([...pageOffsets([PORTRAIT, LANDSCAPE], 1)]).toEqual([0, 810, 1420]);
-    expect([...pageOffsets([PORTRAIT, LANDSCAPE], 0.5)]).toEqual([0, 410, 720]);
+  it.each([
+    [1, [0, 816, 1432]],
+    [0.5, [0, 416, 732]],
+  ])('puts a space of 16 px before each page and at the end, at a scale of %s', (scale, all) => {
+    const offsets = pageOffsets([PORTRAIT, LANDSCAPE], scale);
+    expect([...offsets]).toEqual(all);
+    expect(pageTop(offsets, 0)).toBe(16);
+    expect(pageTop(offsets, 1)).toBe(all[1] + 16);
+    expect(documentHeight(offsets)).toBe(all[2] + 16);
   });
 
   it('gives the height of a page without the space', () => {
@@ -31,13 +39,14 @@ describe('layout', () => {
   it('works without pages', () => {
     const offsets = pageOffsets([], 1);
     expect(pageCount(offsets)).toBe(0);
+    expect(documentHeight(offsets)).toBe(0);
     expect(pageAt(offsets, 0)).toBe(0);
     expect(mountedPages(offsets, 0, 900)).toEqual({ first: 0, end: 0 });
   });
 
   it('finds the page at a position', () => {
     const offsets = pageOffsets([PORTRAIT, LANDSCAPE, PORTRAIT], 1);
-    const found = [-50, 0, 799, 805, 809.9, 810, 1419, 1420, 99_999].map((y) => pageAt(offsets, y));
+    const found = [-50, 0, 15, 815, 815.9, 816, 1431, 1432, 99_999].map((y) => pageAt(offsets, y));
     expect(found).toEqual([0, 0, 0, 0, 0, 1, 1, 2, 2]);
   });
 
@@ -54,6 +63,9 @@ describe('layout', () => {
     expect(mountedPages(offsets, 0, 700)).toEqual({ first: 0, end: 2 });
     expect(mountedPages(offsets, offsets[40] + 5, 700)).toEqual({ first: 39, end: 42 });
     expect(mountedPages(offsets, offsets[40] + 400, 700)).toEqual({ first: 39, end: 43 });
+    // The window ends in the space above page 42, which is not seen.
+    expect(mountedPages(offsets, offsets[40] + 130, 700)).toEqual({ first: 39, end: 42 });
+    expect(mountedPages(offsets, offsets[40] + 133, 700)).toEqual({ first: 39, end: 43 });
     expect(mountedPages(offsets, offsets[1999], 700)).toEqual({ first: 1998, end: 2000 });
   });
 
@@ -65,8 +77,8 @@ describe('layout', () => {
     expect(mountedPages(pageOffsets(pages(5), 1), 0, 0)).toEqual({ first: 0, end: 0 });
   });
 
-  it('fills the width of the window, less 24 px', () => {
-    expect(pageWidthScale(1224, PORTRAIT)).toBe(2);
+  it('fills the width of the window, less 32 px', () => {
+    expect(pageWidthScale(1232, PORTRAIT)).toBe(2);
   });
 
   it('keeps the scale between 0.1 and 10', () => {

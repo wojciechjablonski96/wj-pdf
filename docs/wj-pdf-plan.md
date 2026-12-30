@@ -294,7 +294,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 - **Depends on:** 2.
 - **Files:** `core/signals.ts`, `core/layout.ts`, `core/place.ts`.
 - **Do:** `signal`, `computed`, `untracked` and `batch`. Page offsets from sizes and scale, with a gap of 10 px and a side margin
-  of 24 px in all; page at a position by binary search; range of mounted pages. The anchor of D4, with
+  of 24 px in all (after step 8: 16 px before each page, and 32 px); page at a position by binary search; range of mounted pages. The anchor of D4, with
   `scrolled(top)`, `goTo(page, position?)` and `restore()`.
 - **Test:** 0, 1 and 2,000 pages; mixed sizes; zoom from page 41 keeps page and part; a late page size above the current page does
   not move it; `goTo` to a last page shorter than the window reports the last page; `goTo` to a position in the current page.
@@ -368,7 +368,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### After step 8: the look (issue #41)
 
 - **Depends on:** 8.
-- **Do:** first an analysis with two or three looks in pictures, light and dark, from which the owner chooses. Then the `--wj-pdf-*`
+- **Do:** the look A, "Desk", chosen by the owner among three in [the analysis](analysis/41-look.md). Two pull requests: the spaces, then the look with the `--wj-pdf-*`
   properties, with that look as their default, and an optional theme file for Material 3. It comes before step 9, so that links, search,
   outline and thumbnails are born with it. The issue has the details.
 - **Done when:** as in the issue.

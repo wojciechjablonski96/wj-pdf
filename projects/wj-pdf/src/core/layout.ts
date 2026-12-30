@@ -11,10 +11,10 @@ export interface PageRange {
   readonly end: number;
 }
 
-/** The space after each page, the last one included. It does not change with the zoom. */
-export const GAP = 10;
+/** The space above each page, and after the last one. It does not change with the zoom. */
+export const GAP = 16;
 /** The space at the two sides of a page as wide as the window, in all. */
-export const SIDE_MARGIN = 24;
+export const SIDE_MARGIN = 32;
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 10;
@@ -28,7 +28,7 @@ export function pageWidthScale(windowWidth: number, page: Size): number {
   return clampScale((windowWidth - SIDE_MARGIN) / page.width);
 }
 
-/** The top of each page, then the height of the whole document: one entry more than the pages. */
+/** Where the space above each page begins, then the end of the last page: pages + 1 entries. */
 export function pageOffsets(sizes: readonly Size[], scale: number): Float64Array {
   const offsets = new Float64Array(sizes.length + 1);
   sizes.forEach(({ height }, index) => {
@@ -41,11 +41,21 @@ export function pageCount(offsets: Float64Array): number {
   return offsets.length - 1;
 }
 
+export function pageTop(offsets: Float64Array, index: number): number {
+  return offsets[index] + GAP;
+}
+
 export function pageHeight(offsets: Float64Array, index: number): number {
   return offsets[index + 1] - offsets[index] - GAP;
 }
 
-/** The page at a position. The space after a page belongs to it. */
+/** The height of the content, 0 without pages. */
+export function documentHeight(offsets: Float64Array): number {
+  const count = pageCount(offsets);
+  return count === 0 ? 0 : offsets[count] + GAP;
+}
+
+/** The page at a position. The space above a page belongs to it. */
 export function pageAt(offsets: Float64Array, top: number): number {
   let low = 0;
   let high = Math.max(0, pageCount(offsets) - 1);
@@ -68,6 +78,7 @@ export function mountedPages(offsets: Float64Array, top: number, windowHeight: n
   }
   return {
     first: Math.max(0, pageAt(offsets, top) - 1),
-    end: Math.min(count, pageAt(offsets, top + windowHeight) + 2),
+    // A page of which only the space above is in the window is not seen.
+    end: Math.min(count, pageAt(offsets, top + windowHeight - GAP) + 2),
   };
 }

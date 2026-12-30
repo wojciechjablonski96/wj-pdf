@@ -1,7 +1,7 @@
 import { addStyles, EngineHost, frames } from '../../testing/engine-host';
 import type { EngineInputs } from './engine';
 
-/** Pages of 800 by 600, with 10 pixels after each. */
+/** Pages of 800 by 600, with 16 pixels above each. */
 const THREE = '/wj-test/three.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
 const STEP = Math.exp(0.1);
@@ -56,7 +56,7 @@ function wheel({ scroller }: EngineHost, init: WheelEventInit = {}): boolean {
   return event.defaultPrevented;
 }
 
-const topOf = (page: number, zoom: number) => (page - 1) * (600 * zoom + 10);
+const topOf = (page: number, zoom: number) => (page - 1) * (600 * zoom + 16);
 
 describe('Engine, Ctrl and the wheel', () => {
   it('zooms, says so, and stops the browser', async () => {
@@ -176,7 +176,7 @@ describe('Engine, zoom of the app', () => {
     await ready(host);
     await settled(host);
     expect(host.engine.effectiveZoom()).toBe(0.5);
-    expect(host.engine.contentHeight()).toBe(3 * 310);
+    expect(host.engine.contentHeight()).toBe(3 * 316 + 16);
   });
 
   it.each([1, 2])('is the last one given when attached again: %s', async (zoom) => {

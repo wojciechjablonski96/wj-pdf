@@ -5,8 +5,10 @@ import { DrawScale } from './draw-scale';
 import type { WjPdfError } from './errors';
 import {
   clampScale,
+  documentHeight,
   mountedPages,
   pageOffsets,
+  pageTop,
   pageWidthScale,
   type PageRange,
   type Size,
@@ -168,7 +170,7 @@ export class Engine {
     { equal: isSameRange },
   );
 
-  readonly contentHeight: Signal<number> = computed(() => this.offsets()[this.pageCount()]);
+  readonly contentHeight: Signal<number> = computed(() => documentHeight(this.offsets()));
 
   /**
    * Those near the window and the selected ones, so there may be a hole.
@@ -189,7 +191,7 @@ export class Engine {
         const { width, height } = sizes[index];
         pages.push({
           index,
-          top: offsets[index],
+          top: pageTop(offsets, index),
           width: width * zoom,
           height: height * zoom,
         });

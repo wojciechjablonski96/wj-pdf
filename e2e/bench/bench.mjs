@@ -12,8 +12,8 @@ const INK_RUNS = 15;
 const SCROLL_RUNS = 5;
 const DOCUMENTS = ['/fixtures/heavy.pdf', '/fixtures/text.pdf'];
 const WINDOW = { width: 1000, height: 900 };
-/** What is left by 12 px on each side, and by a scrollbar of 15 px. */
-const PAGE_WIDTH = WINDOW.width - 2 * 12 - 15;
+/** What is left by 16 px on each side, and by a scrollbar of 15 px. */
+const PAGE_WIDTH = WINDOW.width - 2 * 16 - 15;
 const VIEWERS = [
   { name: 'ours', folder: 'dist/host-angular', port: 4711, scroller: '.wj-pdf-scroller' },
   { name: 'ng2', folder: 'dist/bench-ng2', port: 4712, scroller: '.ng2-pdf-viewer-container' },
