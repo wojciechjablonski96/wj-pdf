@@ -1,0 +1,33 @@
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The properties go on any parent of the toolbar and of the viewer, and `light-dark()` follows the
+   colour scheme. What is not here stays as it comes. */
+.forest {
+  --wj-pdf-background: light-dark(#dfe8df, #16211a);
+  --wj-pdf-page-border-radius: 8px;
+  --wj-pdf-toolbar-background: light-dark(#23513a, #1d3327);
+  --wj-pdf-toolbar-color: #f2f7f3;
+  --wj-pdf-toolbar-border-color: #6d9a80;
+  --wj-pdf-toolbar-hover-background: #ffffff24;
+  --wj-pdf-toolbar-active-background: #ffffff38;
+  --wj-pdf-toolbar-field-background: #173a29;
+  --wj-pdf-selection-background: rgb(35 128 80 / 30%);
+  --wj-pdf-focus-ring-color: light-dark(#1f7a4d, #9ad9b5);
+}
+
+/* The toolbar is dark in both schemes, and the ring is light on it. */
+.forest wj-pdf-toolbar {
+  --wj-pdf-focus-ring-color: #9ad9b5;
+}
+
+.flat {
+  --wj-pdf-background: light-dark(#fff, #000);
+  --wj-pdf-page-shadow: none;
+  --wj-pdf-page-border-radius: 0;
+  --wj-pdf-toolbar-background: light-dark(#fff, #000);
+}

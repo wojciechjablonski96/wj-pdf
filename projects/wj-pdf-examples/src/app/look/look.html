@@ -1,0 +1,32 @@
+<fieldset class="example-bar">
+  <legend>Look</legend>
+  @for (choice of looks; track choice.value) {
+    <label>
+      <input
+        name="look"
+        type="radio"
+        [checked]="look() === choice.value"
+        (change)="look.set(choice.value)"
+      />
+      {{ choice.name }}
+    </label>
+  }
+</fieldset>
+<fieldset class="example-bar">
+  <legend>Colours</legend>
+  @for (choice of schemes; track choice.value) {
+    <label>
+      <input
+        name="scheme"
+        type="radio"
+        [checked]="scheme() === choice.value"
+        (change)="scheme.set(choice.value)"
+      />
+      {{ choice.name }}
+    </label>
+  }
+</fieldset>
+<div class="frame {{ look() }}" [style.color-scheme]="scheme() || null">
+  <wj-pdf-toolbar [viewer]="viewer" />
+  <wj-pdf-viewer #viewer src="sample.pdf" />
+</div>

@@ -71,6 +71,7 @@ module.exports = defineConfig([
     },
   },
   { files: ['e2e/{hosts,bench}/**/*.ts'], rules: selectors('host') },
+  { files: ['projects/wj-pdf-examples/**/*.ts'], rules: selectors('example') },
   // Checked by scripts/core-imports.test.mjs.
   {
     files: ['projects/wj-pdf/src/core/**/*.ts'],

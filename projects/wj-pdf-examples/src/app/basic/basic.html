@@ -1,0 +1,9 @@
+<div class="example-bar">
+  <button type="button" (click)="page.set(7)">Go to page 7</button>
+  <button type="button" (click)="zoom.set('page-fit')">Whole page</button>
+  <button type="button" (click)="zoom.set('page-width')">Page width</button>
+  <span>
+    Page {{ page() }} of {{ viewer.pageCount() }}, zoom {{ viewer.effectiveZoom() | percent }}
+  </span>
+</div>
+<wj-pdf-viewer #viewer src="sample.pdf" [(page)]="page" [(zoom)]="zoom" />

@@ -12,7 +12,7 @@ the thumbnails are not there yet: see the [plan](https://github.com/wojciechjabl
 The package is not on npm yet. When it is:
 
 ```bash
-npm install @wojciechjablonski/pdf-viewer-angular pdfjs-dist
+npm install @wojciechjablonski/pdf-viewer-angular pdfjs-dist@6
 ```
 
 The app serves the files of pdf.js. In `angular.json`, add them to the `assets` of the `build` target:
@@ -32,6 +32,9 @@ import { provideWjPdf } from '@wojciechjablonski/pdf-viewer-angular';
 
 bootstrapApplication(App, { providers: [provideWjPdf({ assets: '/pdfjs/' })] });
 ```
+
+An app that is served in a folder, such as `https://example.com/app/`, writes `'pdfjs/'` without the first slash: it follows the
+`<base>` of the page.
 
 ## Use
 
@@ -365,3 +368,15 @@ default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; sty
 
 `'unsafe-inline'` is for the styles of the component, which Angular adds as a `<style>`. The nonce of Angular was not tried. For
 documents on another origin, add that origin to `connect-src`.
+
+With this policy `ng build` needs one more option. It puts the critical styles in the page, with an inline script that loads the rest:
+the policy blocks the script, and the global stylesheet of the app is never applied. In `angular.json`, in the options of the
+`build` target (if the `production` configuration has an `optimization`, there):
+
+```json
+"optimization": {
+  "scripts": true,
+  "styles": { "minify": true, "inlineCritical": false },
+  "fonts": true
+}
+```

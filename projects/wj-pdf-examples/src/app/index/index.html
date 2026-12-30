@@ -1,0 +1,8 @@
+<h1>Examples of wj-pdf</h1>
+<ul>
+  @for (example of examples; track example.path) {
+    <li>
+      <a [routerLink]="example.path">{{ example.title }}</a>
+    </li>
+  }
+</ul>

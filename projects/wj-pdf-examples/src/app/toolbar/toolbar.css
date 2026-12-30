@@ -1,0 +1,8 @@
+/* What goes full screen: it needs a background, which is black otherwise. */
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: Canvas;
+}

@@ -226,7 +226,7 @@ Rules:
 | :------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Safari and phones: memory limits, no or partial render worker | Step 1 tests them before anything is built. D9 limits the canvas. Without the render worker the page is drawn on the main thread, which the prototype does at the level of ng2-pdf-viewer.                                                                                    |
 | The render worker is a recent part of pdf.js                  | It can be turned off. Contract tests run in both modes from step 7. If it dies while drawing, the page is drawn once more on the main thread.                                                                                                                                 |
-| A pdf.js release changes the core API                         | The peer range is one major, from 6.5.438. A weekly CI job runs the contract tests against the newest release (step 11).                                                                                                                                                      |
+| A pdf.js release changes the core API                         | The peer range is one major, from 6.5.438. Dependabot opens a pull request for each new release, which runs the contract tests; one more CI job runs them with the oldest that we accept (step 11).                                                                                                                                                      |
 | Hostile PDFs                                                  | Link URLs are limited to `http`, `https`, `mailto` and `tel`. `unsafeUrl` of pdf.js is never read. At most 5,000 link areas for each page, 200 characters for the name of a link and 8,192 for its address, which has no user name or password. A file can still use gigabytes of memory with many links over the same text: pdf.js collects it for each link. PDF scripting is never enabled. The contract tests run under the CSP given in Evidence. |
 | Little gain over ng2-pdf-viewer for an Angular-only app       | The owner decides after step 1, with the numbers of the real browsers.                                                                                                                                                                                                        |
 | Three packages to maintain                                    | React and Vue start only after Angular 0.2, and pass the same contract tests.                                                                                                                                                                                                 |
@@ -238,7 +238,7 @@ The plan assumes the second column. Step 1 does not depend on any of them. Step 
 | Decision       | Assumed                                                                       |
 | :------------- | :---------------------------------------------------------------------------- |
 | Name           | decided: packages `@wojciechjablonski/pdf-viewer-*`, selector `wj-pdf-viewer` |
-| Repository     | its own, `wojciechjablonski96/wj-pdf`, private for now                        |
+| Repository     | its own, `wojciechjablonski96/wj-pdf`, public before 0.1                       |
 | Browsers       | the list in Goals                                                             |
 | Fillable forms | in 0.4, before 1.0, asked by the owner on 2026-12-30                          |
 | Printing       | in 0.4, before 1.0; it needs every page drawn at print resolution             |
@@ -319,7 +319,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 - **Done when:** CI is green in three browser engines, the API report exists, and an Angular import added to another core file
   fails the lint. Then `main` is protected and requires `ci-ok`.
 - **State:** GitHub does not protect branches of a private repository on the free plan. `main` is protected when the repository
-  becomes public, or with GitHub Pro. Until then `ci-ok` is checked by hand before a merge. The release job comes with step 11.
+  becomes public, in step 11. Until then `ci-ok` is checked by hand before a merge. The release job comes with step 11.
 
 ### Step 3: Signals, layout and place
 
@@ -438,11 +438,11 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 11: Documentation site and release 0.1
 
 - **Depends on:** 10, and the toolbar (issue #49).
-- **Files:** `projects/wj-pdf-docs/**`, `README.md`, `docs/releasing.md`, `angular.json`, `.github/workflows/ci.yml`,
-  `.github/workflows/pdfjs-latest.yml`.
-- **Do:** install page with the assets entry and the CSP; live examples (basic, with the toolbar and its options, own toolbar, password, bytes from an API, the place found again at the next visit); limits, such
-  as D10; the weekly job against the newest pdf.js.
-- **Test:** each example opens without console errors.
+- **Files:** `projects/wj-pdf-examples/**`, `projects/wj-pdf-docs/**`, `e2e/examples/**`, `README.md`, `SECURITY.md`, `docs/releasing.md`,
+  `angular.json`, `.github/dependabot.yml`, `.github/workflows/`.
+- **Do:** as in [the analysis](analysis/11-docs-and-release.md), in its seven parts: examples in one app, a site that shows them with their
+  code, Dependabot and a job with the oldest pdf.js in place of a weekly one, a public repository, then 0.0.1 by hand and 0.1.0 by CI.
+- **Test:** each example works in the three browsers, with the recommended policy, served from a folder, without console errors.
 - **Done when:** a new Angular app that follows only the install page shows a PDF. npm accepts a workflow only for a package that
   exists, so the first publish is by hand, and needs the owner's go.
 

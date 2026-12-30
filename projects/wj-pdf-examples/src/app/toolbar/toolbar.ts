@@ -1,0 +1,57 @@
+import { Component, inject, signal } from '@angular/core';
+import {
+  WjPdfToolbar,
+  WjPdfViewer,
+  type WjPdfCommands,
+  type WjPdfSource,
+} from '@wojciechjablonski/pdf-viewer-angular';
+
+import { Language } from './language';
+
+@Component({
+  selector: 'example-toolbar',
+  imports: [WjPdfToolbar, WjPdfViewer],
+  templateUrl: './toolbar.html',
+  styleUrl: './toolbar.css',
+})
+export class Toolbar {
+  protected readonly isItalian = inject(Language).isItalian;
+  protected readonly src = signal<WjPdfSource>('sample.pdf');
+  protected readonly fileName = signal<string | null>(null);
+  protected readonly message = signal('');
+  protected readonly commands = signal<Required<WjPdfCommands>>({
+    page: true,
+    zoom: true,
+    rotation: true,
+    fullscreen: true,
+    download: true,
+    openFile: true,
+  });
+  protected readonly choices: readonly { command: keyof WjPdfCommands; name: string }[] = [
+    { command: 'page', name: 'Page' },
+    { command: 'zoom', name: 'Zoom' },
+    { command: 'rotation', name: 'Rotation' },
+    { command: 'fullscreen', name: 'Full screen' },
+    { command: 'download', name: 'Download' },
+    { command: 'openFile', name: 'Open a file' },
+  ];
+  private last?: File;
+
+  protected toggle(command: keyof WjPdfCommands): void {
+    this.commands.update((commands) => ({ ...commands, [command]: !commands[command] }));
+  }
+
+  /** The reader chose a file. It stays in the browser. */
+  protected async open(file: File): Promise<void> {
+    this.last = file;
+    // The file may be gone, or not be readable.
+    const buffer = await file.arrayBuffer().catch(() => null);
+    // The reader may have chosen another one meanwhile.
+    if (this.last !== file) return;
+    this.message.set(buffer ? '' : 'This file could not be read.');
+    if (buffer) {
+      this.src.set(new Uint8Array(buffer));
+      this.fileName.set(file.name);
+    }
+  }
+}

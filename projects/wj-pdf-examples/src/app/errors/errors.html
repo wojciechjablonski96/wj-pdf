@@ -1,0 +1,8 @@
+<div aria-label="Document" class="example-bar" role="group">
+  <button type="button" (click)="open('missing.pdf')">A missing file</button>
+  <button type="button" (click)="open('not-a-pdf.txt')">Not a PDF</button>
+  <button type="button" (click)="open('sample.pdf')">A good one</button>
+  <button type="button" (click)="open(chosen())">Try again</button>
+</div>
+<p class="example-bar example-bad" role="alert">{{ message() }}</p>
+<wj-pdf-viewer [src]="src()" (failed)="failed($event)" />

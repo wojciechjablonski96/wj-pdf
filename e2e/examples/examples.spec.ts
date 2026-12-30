@@ -1,0 +1,213 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { expect } from '@playwright/test';
+
+import { test } from './example-test';
+
+/** The first page of sample.pdf, and others. */
+const COVER = 'Numbers and shapes';
+const CONTENTS = 'Contents';
+const WAVES = 'Two waves';
+const SMALL_PRINT = 'Small print';
+
+test('the list opens each example, with its title', async ({ example, page }) => {
+  // An address that does not exist goes to the list.
+  await example.page.goto('#/nothing');
+  const links = page.getByRole('link');
+  await expect(links).toHaveCount(8);
+
+  for (const title of await links.allTextContents()) {
+    await page.getByRole('link', { name: title }).click();
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator('wj-pdf-viewer')).toBeVisible();
+    await page.goto('#/');
+  }
+});
+
+test('basic: the app and the reader change the page and the zoom', async ({ example, page }) => {
+  await example.open('basic');
+  await example.expectPage(COVER);
+  await expect(page.getByText('Page 1 of 20')).toBeVisible();
+
+  await example.button('Go to page 7').click();
+  await example.expectPage(WAVES);
+  await expect(page.getByText('Page 7 of 20')).toBeVisible();
+
+  const line = page.getByText('Page 7 of 20');
+  const before = await line.textContent();
+  await example.button('Whole page').click();
+  await expect(line).not.toHaveText(before ?? '');
+
+  await page.locator('.wj-pdf-scroller').hover();
+  await page.mouse.wheel(0, 3000);
+  await expect(line).toBeHidden();
+  await expect(page.getByText(/Page ([89]|1\d) of 20/)).toBeVisible();
+});
+
+test('toolbar: the app chooses the commands and the language', async ({ example, page }) => {
+  await example.open('toolbar');
+  await example.expectPage(COVER);
+
+  await example.button('Next page').click();
+  await example.expectPage(CONTENTS);
+  await expect(example.button('Download')).toBeVisible();
+  await page.getByLabel('Download', { exact: true }).and(page.getByRole('checkbox')).uncheck();
+  await expect(example.button('Download')).toHaveCount(0);
+
+  await page.getByLabel('In Italian').check();
+  await expect(example.button('Pagina successiva')).toBeVisible();
+});
+
+test('toolbar: opens a file of the reader, and says when it cannot', async ({ example, page }) => {
+  await example.open('toolbar');
+  const file = join(__dirname, '../../projects/wj-pdf-examples/public/not-a-pdf.txt');
+
+  const choose = async (name: string, buffer: Buffer) => {
+    await example.button('More commands').click();
+    const chooser = page.waitForEvent('filechooser');
+    await example.button('Open a file').click();
+    await (await chooser).setFiles({ name, mimeType: 'application/pdf', buffer });
+  };
+  await choose('text.pdf', await readFile(file));
+  await expect(page.getByRole('alert')).toHaveText('This file could not be opened.');
+
+  await choose('good.pdf', await readFile(join(file, '../sample.pdf')));
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await example.expectPage(COVER);
+});
+
+test('own toolbar: every button works', async ({ example, page }) => {
+  await example.open('own-toolbar');
+  await example.expectPage(COVER);
+  const bar = page.getByRole('group', { name: 'Document' });
+  await expect(example.button('Previous')).toBeDisabled();
+  await example.button('Next').press('Enter');
+  await example.expectPage(CONTENTS);
+  await expect(bar).toContainText('2 of 20');
+  await example.button('Previous').press('Enter');
+  await expect(bar).toContainText('1 of 20');
+  // The keyboard stays there, and at the end there is nowhere to go.
+  await expect(example.button('Previous')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(bar).toContainText('1 of 20');
+
+  const percent = async () => Number(/(\d+)%/.exec((await bar.textContent()) ?? '')?.[1]);
+  const first = await percent();
+  await example.button('Larger').click();
+  await expect.poll(percent).toBeGreaterThan(first);
+  await example.button('Smaller').click();
+  await expect.poll(percent).toBe(first);
+  await example.button('Whole page').click();
+  await expect.poll(percent).toBeLessThan(first);
+
+  const sheet = page.locator('.wj-pdf-page').first();
+  const isWide = async () => {
+    const box = await sheet.boundingBox();
+    return !!box && box.width > box.height;
+  };
+  expect(await isWide()).toBe(false);
+  await example.button('Turn').click();
+  await expect.poll(isWide).toBe(true);
+
+  const download = page.waitForEvent('download');
+  await example.button('Download').click();
+  expect((await download).suggestedFilename()).toBe('Numbers and shapes.pdf');
+});
+
+test('password: asks again after a wrong one', async ({ example, page }) => {
+  await example.open('password');
+  await page.getByLabel('Password').fill('wrong');
+  await example.button('Open').click();
+  await expect(page.getByRole('alert')).toHaveText('This is not the password.');
+
+  await page.getByLabel('Password').fill('sesame');
+  await page.keyboard.press('Enter');
+  await example.expectPage('Page 1');
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+});
+
+test('bytes: the app reads the document itself', async ({ example, page }) => {
+  await example.open('bytes');
+  await example.expectPage(COVER);
+  await expect(page.getByRole('status')).toContainText(/The app has read [\d,]+ bytes/);
+});
+
+test('errors: says what went wrong, and opens another', async ({ example, page }) => {
+  const alert = page.getByRole('alert');
+  await example.open('errors');
+  await expect(alert).toContainText('There is no such document.');
+
+  // The same again: it fails again, and says so.
+  await example.button('A missing file').click();
+  await expect(alert).toHaveText('There is no such document.');
+
+  // The document has arrived meanwhile.
+  await page.route('**/missing.pdf', async (route) => {
+    const response = await page.request.get('sample.pdf');
+    await route.fulfill({ response });
+  });
+  await example.button('Try again').click();
+  await example.expectPage(COVER);
+  await expect(alert).toHaveText('');
+
+  await example.button('Not a PDF').click();
+  await expect(alert).toContainText('This file is not a PDF, or it is damaged.');
+  await example.button('A good one').click();
+  await example.expectPage(COVER);
+});
+
+test('place: the next visit begins where this one ends', async ({ example, page }) => {
+  await example.open('place');
+  await example.expectPage(COVER);
+  const field = page.getByRole('spinbutton').or(page.getByRole('textbox')).first();
+  await field.fill('16');
+  await field.press('Enter');
+  await example.expectPage(SMALL_PRINT);
+  await example.button('Zoom in').click();
+  const saved = () => page.evaluate(() => localStorage.getItem('wj-pdf-example:sample.pdf'));
+  await expect.poll(saved).toContain('"page":16');
+  await example.button('More commands').click();
+  await example.button('Rotate clockwise').click();
+  await expect.poll(saved).toMatch(/"page":16,"zoom":\d.*"rotation":90/);
+  const before = await saved();
+
+  await page.reload();
+  const sheet = page
+    .locator('.wj-pdf-page')
+    .filter({ hasText: new RegExp(String.raw`^\d*\s*${SMALL_PRINT}`) });
+  await expect(sheet.locator('canvas')).toBeInViewport();
+  await expect(field).toHaveValue('16');
+  expect(await saved()).toBe(before);
+  // On its side. The title is out of the window, on the right.
+  const box = await sheet.boundingBox();
+  expect(box?.width).toBeGreaterThan(box?.height ?? Infinity);
+});
+
+test('place: begins from the first page when what is kept is not good', async ({
+  example,
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const kept = new URLSearchParams(location.search).get('kept');
+    if (kept) localStorage.setItem('wj-pdf-example:sample.pdf', kept);
+  });
+  for (const kept of ['{', 'null', '{"page":"x","zoom":null,"rotation":"90"}']) {
+    await page.goto(`?kept=${encodeURIComponent(kept)}#/place`);
+    await example.expectPage(COVER);
+    await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('page-width');
+  }
+});
+
+test('look: the app chooses the colours', async ({ example, page }) => {
+  await example.open('look');
+  await example.expectPage(COVER);
+  const viewer = page.locator('.wj-pdf-scroller');
+  const colour = () => viewer.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const light = await colour();
+  await page.getByLabel('Dark').check();
+  await expect.poll(colour).not.toBe(light);
+  await page.getByLabel('Light').check();
+  await page.getByLabel('Forest').check();
+  await expect.poll(colour).toBe('rgb(223, 232, 223)');
+});

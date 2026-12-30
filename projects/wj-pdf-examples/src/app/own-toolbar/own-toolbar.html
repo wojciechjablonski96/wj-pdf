@@ -1,0 +1,27 @@
+<div aria-label="Document" class="example-bar" role="group">
+  <button
+    type="button"
+    [attr.aria-disabled]="page() <= 1"
+    (click)="go(page() - 1, viewer.pageCount())"
+  >
+    Previous
+  </button>
+  <button
+    type="button"
+    [attr.aria-disabled]="page() >= viewer.pageCount()"
+    (click)="go(page() + 1, viewer.pageCount())"
+  >
+    Next
+  </button>
+  <span>{{ page() }} of {{ viewer.pageCount() }}</span>
+  <button type="button" (click)="zoom.set(viewer.effectiveZoom() / 1.25)">Smaller</button>
+  <button type="button" (click)="zoom.set(viewer.effectiveZoom() * 1.25)">Larger</button>
+  <button type="button" (click)="zoom.set('page-fit')">Whole page</button>
+  <span>{{ viewer.effectiveZoom() | percent }}</span>
+  <button type="button" (click)="turn()">Turn</button>
+  <button type="button" [attr.aria-disabled]="viewer.downloading()" (click)="download(viewer)">
+    Download
+  </button>
+  <span class="example-bad" role="alert">{{ message() }}</span>
+</div>
+<wj-pdf-viewer #viewer src="sample.pdf" [(page)]="page" [(rotation)]="rotation" [(zoom)]="zoom" />

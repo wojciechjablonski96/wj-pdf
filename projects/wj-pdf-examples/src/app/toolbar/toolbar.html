@@ -1,0 +1,36 @@
+<fieldset class="example-bar">
+  <legend>Commands</legend>
+  @for (choice of choices; track choice.command) {
+    <label>
+      <input
+        type="checkbox"
+        [checked]="commands()[choice.command]"
+        (change)="toggle(choice.command)"
+      />
+      {{ choice.name }}
+    </label>
+  }
+  <label>
+    <input type="checkbox" [checked]="isItalian()" (change)="isItalian.set(!isItalian())" />
+    In Italian
+  </label>
+</fieldset>
+@if (message()) {
+  <p class="example-bar example-bad" role="alert">{{ message() }}</p>
+}
+<div #frame class="frame">
+  <wj-pdf-toolbar
+    [commands]="commands()"
+    [fileName]="fileName()"
+    [fullscreenElement]="frame"
+    [viewer]="viewer"
+    (downloadFailed)="message.set('The file could not be downloaded.')"
+    (fileOpened)="open($event)"
+  />
+  <wj-pdf-viewer
+    #viewer
+    [src]="src()"
+    (failed)="message.set('This file could not be opened.')"
+    (passwordRequired)="message.set('This file has a password: see the example about it.')"
+  />
+</div>
