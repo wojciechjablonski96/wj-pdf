@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideCssVarNamespacing } from '@angular/platform-browser';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -143,6 +149,34 @@ async function opened(prepare: (app: App) => void = () => undefined) {
   await frames(5);
   return { app, fixture, viewer: app.viewer() };
 }
+
+describe('WjPdfViewer, the guide', () => {
+  it('opens the same document again', async () => {
+    TestBed.configureTestingModule({ providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' })] });
+    const { app, fixture, viewer } = await opened();
+    app.page.set(3);
+    await frames(3);
+    app.outputs.length = 0;
+    app.src.set(FIFTY);
+    await frames(3);
+    expect(app.outputs).toEqual([]);
+
+    const [src, page] = [app.src(), app.page()];
+    app.src.set(null);
+    afterNextRender(
+      () => {
+        app.src.set(src);
+        app.page.set(page);
+      },
+      { injector: fixture.componentRef.injector },
+    );
+    await until(() => expect(app.outputs).toContainEqual(['loaded', expect.anything()]));
+    await frames(5);
+    expect(viewer.status()).toBe('ready');
+    expect(viewer.page()).toBe(3);
+    expect(app.page()).toBe(3);
+  });
+});
 
 describe('WjPdfViewer', () => {
   it('says what is missing without provideWjPdf()', () => {

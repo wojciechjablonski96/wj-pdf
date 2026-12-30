@@ -18,6 +18,10 @@ export interface WjPdfTexts {
   readonly pageFit: string;
   readonly rotateClockwise: string;
   readonly rotateCounterclockwise: string;
+  readonly enterFullscreen: string;
+  readonly exitFullscreen: string;
+  readonly download: string;
+  readonly openFile: string;
   /** The button of the menu. */
   readonly menu: string;
   /** The name of the line that shows how much of the document has arrived. */
@@ -39,6 +43,10 @@ const ENGLISH: WjPdfTexts = {
   pageFit: 'Whole page',
   rotateClockwise: 'Rotate clockwise',
   rotateCounterclockwise: 'Rotate counterclockwise',
+  enterFullscreen: 'Full screen',
+  exitFullscreen: 'Exit full screen',
+  download: 'Download',
+  openFile: 'Open a file',
   menu: 'More commands',
   loading: 'Loading',
 };

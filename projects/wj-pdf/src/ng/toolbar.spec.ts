@@ -11,8 +11,11 @@ import {
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
+import { deferred } from '../../testing/deferred';
+import { frames } from '../../testing/engine-host';
 import type { WjPdfCommands } from '../core/commands';
 import type { WjPdfZoom } from '../core/engine';
+import { WjPdfError } from '../core/errors';
 import type { WjPdfSource } from '../core/loader';
 import type { WjPdfTexts } from '../core/texts';
 import { WJ_PDF_IT } from '../core/texts-it';
@@ -26,8 +29,17 @@ const ASSETS = '/wj-test/pdfjs/';
 @Component({
   imports: [WjPdfToolbar, WjPdfViewer],
   template: `
-    <form [style.width.px]="width()" (submit)="submitted.set(true)">
-      <wj-pdf-toolbar [commands]="commands()" [viewer]="other() ?? viewer" />
+    <form #form [style.width.px]="width()" (submit)="submitted.set(true)">
+      @if (hasToolbar()) {
+        <wj-pdf-toolbar
+          [commands]="commands()"
+          [fileName]="fileName()"
+          [fullscreenElement]="hasFullscreen() ? form : null"
+          [viewer]="other() ?? viewer"
+          (downloadFailed)="failures.push($event)"
+          (fileOpened)="files.push($event)"
+        />
+      }
       <wj-pdf-viewer #viewer [src]="src()" [(page)]="page" [(zoom)]="zoom" />
     </form>
   `,
@@ -41,6 +53,11 @@ class App {
   readonly zoom = signal<WjPdfZoom>(1);
   readonly commands = signal<WjPdfCommands | null>(null);
   readonly submitted = signal(false);
+  readonly fileName = signal<string | null>(null);
+  readonly hasFullscreen = signal(false);
+  readonly hasToolbar = signal(true);
+  readonly failures: WjPdfError[] = [];
+  readonly files: File[] = [];
   readonly other = signal<WjPdfViewer | null>(null);
   readonly viewer = viewChild.required(WjPdfViewer);
 }
@@ -84,7 +101,9 @@ class Bar {
   }
 
   names(): string[] {
-    const all = this.element.querySelectorAll<HTMLElement>('button, input, select');
+    const all = this.element.querySelectorAll<HTMLElement>(
+      'button, input:not([type="file"]), select',
+    );
     return Array.from(all, (each) => each.ariaLabel ?? each.textContent.trim());
   }
 
@@ -127,6 +146,16 @@ class Bar {
   async take(value: string): Promise<void> {
     this.list.value = value;
     this.list.dispatchEvent(new Event('change', { bubbles: true }));
+    await this.fixture.whenStable();
+  }
+
+  /** The reader takes a file in the window of the browser, or closes it. */
+  async takeFile(...files: File[]): Promise<void> {
+    const picker = this.element.querySelector<HTMLInputElement>('[type="file"]')!;
+    const transfer = new DataTransfer();
+    files.forEach((file) => transfer.items.add(file));
+    picker.files = transfer.files;
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
     await this.fixture.whenStable();
   }
 
@@ -300,7 +329,8 @@ describe('WjPdfToolbar', () => {
     const { app, bar } = await opened((app) => app.src.set(null));
     expect(bar.element.textContent).not.toContain('of ');
     expect([bar.field.disabled, bar.list.disabled]).toEqual([true, true]);
-    for (const name of ['Zoom in', 'Zoom out', 'Next page', 'Last page', 'Rotate clockwise']) {
+    const names = ['Zoom in', 'Zoom out', 'Next page', 'Download', 'Last page', 'Rotate clockwise'];
+    for (const name of names) {
       expect(bar.isOff(name), name).toBe(true);
       await bar.press(name);
     }
@@ -371,6 +401,138 @@ describe('WjPdfToolbar, its menu', () => {
   });
 });
 
+describe('WjPdfToolbar, the files', () => {
+  /** The names of the files that are given to the reader. */
+  let saved: string[];
+
+  beforeEach(() => {
+    saved = [];
+    const { click } = HTMLAnchorElement.prototype;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: unknown) {
+      const link = this as HTMLAnchorElement;
+      if (link.download) {
+        saved.push(link.download);
+      } else {
+        click.call(link);
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives the document to the reader, once', async () => {
+    const { app, fixture, bar } = await opened();
+    const viewer = app.viewer();
+    bar.find('Download').click();
+    bar.find('Download').click();
+    expect(viewer.downloading()).toBe(true);
+    await vi.waitFor(() => expect(viewer.downloading()).toBe(false));
+    await fixture.whenStable();
+    expect(bar.isOff('Download')).toBe(false);
+    app.fileName.set('Report.pdf');
+    await fixture.whenStable();
+    await bar.press('Download');
+    await vi.waitFor(() => expect(saved).toEqual(['fifty.pdf', 'Report.pdf']));
+    expect(app.failures).toEqual([]);
+  });
+
+  it('is off, and shows the loading line, while the file is on its way', async () => {
+    const { app, fixture, bar } = await opened();
+    const downloading = signal(false);
+    app.other.set(Object.create(app.viewer(), { downloading: { value: downloading } }));
+    await fixture.whenStable();
+    expect(bar.find('Loading')).toBeUndefined();
+    downloading.set(true);
+    await fixture.whenStable();
+    expect(bar.isOff('Download')).toBe(true);
+    expect(bar.find('Loading').role).toBe('progressbar');
+    await bar.press('Download');
+    expect(saved).toEqual([]);
+  });
+
+  it('tells the app why it could not, unless the toolbar is gone', async () => {
+    const { app, fixture, bar } = await opened();
+    const lost = new WjPdfError('network', new Error('lost'));
+    vi.spyOn(app.viewer(), 'download').mockRejectedValue(lost);
+    await bar.press('Download');
+    expect(app.failures).toEqual([lost]);
+    // Angular warns of an output that is used after the end.
+    const warned = vi.spyOn(console, 'warn');
+    const answer = deferred<boolean>();
+    vi.spyOn(app.viewer(), 'download').mockReturnValue(answer.promise);
+    bar.find('Download').click();
+    app.hasToolbar.set(false);
+    fixture.detectChanges();
+    // An unhandled rejection would fail the run.
+    answer.reject(lost);
+    await frames(2);
+    expect(app.failures).toHaveLength(1);
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it('gives the file that the reader takes to the app, and the same one again', async () => {
+    const { app, bar } = await opened((app) => app.commands.set({ openFile: true }));
+    const picker = bar.element.querySelector<HTMLInputElement>('[type="file"]')!;
+    const asked = vi.spyOn(picker, 'click').mockImplementation(() => undefined);
+    await bar.press('More commands');
+    await bar.press('Open a file');
+    expect(asked).toHaveBeenCalledOnce();
+    expect(isOpen(bar.menu)).toBe(false);
+    const file = new File(['%PDF'], 'mine.pdf', { type: 'application/pdf' });
+    await bar.takeFile(file);
+    // Or the browser would not tell of the same file.
+    expect(picker.value).toBe('');
+    await bar.takeFile();
+    await bar.takeFile(file);
+    expect(app.files.map(({ name }) => name)).toEqual(['mine.pdf', 'mine.pdf']);
+    // The app decides what to do with it.
+    expect(app.viewer().src()).toBe(FIFTY);
+  });
+});
+
+describe('WjPdfToolbar, the full screen', () => {
+  let shown: Element | null;
+
+  const show = (element: Element | null) => {
+    shown = element;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  };
+
+  beforeEach(() => {
+    shown = null;
+    vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+    vi.spyOn(document, 'fullscreenElement', 'get').mockImplementation(() => shown);
+    vi.spyOn(document, 'exitFullscreen').mockImplementation(async () => show(null));
+    vi.spyOn(Element.prototype, 'requestFullscreen').mockImplementation(async function (
+      this: unknown,
+    ) {
+      show(this as Element);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is there when the app says what to show', async () => {
+    const { app, fixture, bar } = await opened();
+    expect(bar.names()).not.toContain('Full screen');
+    app.hasFullscreen.set(true);
+    await fixture.whenStable();
+    await bar.press('Full screen');
+    expect(shown).toBe(bar.element.parentElement);
+    expect(bar.names()).not.toContain('Full screen');
+    await bar.press('Exit full screen');
+    expect(shown).toBeNull();
+    expect(bar.names().filter((name) => name === 'Full screen')).toHaveLength(2);
+    app.commands.set({ fullscreen: false });
+    await fixture.whenStable();
+    expect(bar.names()).not.toContain('Full screen');
+  });
+});
+
 describe('WjPdfToolbar, what the app decides', () => {
   const PAGE = ['Previous page', 'Next page', 'Page'];
   const ZOOM = ['Zoom out', 'Zoom in', 'Zoom'];
@@ -385,22 +547,42 @@ describe('WjPdfToolbar, what the app decides', () => {
       return bar.names();
     };
     const lines = () => bar.element.querySelectorAll('hr').length;
-    expect(bar.names()).toEqual([...PAGE, ...ZOOM, 'More commands', ...ENDS, ...TURNS]);
+    const WITH_MENU = ['Download', 'More commands'];
+    expect(bar.names()).toEqual([...PAGE, ...ZOOM, ...WITH_MENU, 'Download', ...ENDS, ...TURNS]);
+    expect(lines()).toBe(2);
+    expect(await shown({ page: false })).toEqual([...ZOOM, ...WITH_MENU, 'Download', ...TURNS]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false })).toEqual([...ZOOM, 'More commands', ...TURNS]);
+    expect(await shown({ page: false, rotation: false })).toEqual([
+      ...ZOOM,
+      ...WITH_MENU,
+      'Download',
+    ]);
     expect(lines()).toBe(0);
-    expect(await shown({ rotation: false })).toEqual([...PAGE, ...ZOOM, 'More commands', ...ENDS]);
+    expect(await shown({ page: false, download: false, openFile: true })).toEqual([
+      ...ZOOM,
+      'More commands',
+      'Open a file',
+      ...TURNS,
+    ]);
+    expect(lines()).toBe(1);
+    expect(await shown({ rotation: false, download: false })).toEqual([
+      ...PAGE,
+      ...ZOOM,
+      'More commands',
+      ...ENDS,
+    ]);
     expect(lines()).toBe(0);
     await bar.press('More commands');
     expect(isOpen(bar.menu)).toBe(true);
-    expect(await shown({ page: false, rotation: false })).toEqual(ZOOM);
+    const none = { page: false, rotation: false, download: false };
+    expect(await shown(none)).toEqual(ZOOM);
     expect(bar.menu).toBeNull();
-    expect(await shown({ page: false, rotation: false, zoom: false })).toEqual([]);
+    expect(await shown({ ...none, zoom: false })).toEqual([]);
     expect(bar.element.getBoundingClientRect().height).toBe(44);
   });
 
   it('asks the whole app for what the toolbar does not say', async () => {
-    const commands = { page: false, zoom: false };
+    const commands = { page: false, zoom: false, download: false };
     const { bar } = await opened(
       (app) => app.commands.set({ zoom: true }),
       provideWjPdf({ assets: ASSETS, commands }),
@@ -429,7 +611,9 @@ describe('WjPdfToolbar, what the app decides', () => {
       'Riduci',
       'Ingrandisci',
       'Zoom',
+      'Scarica',
       'Altri comandi',
+      'Scarica',
       'Prima pagina',
       'Ultima pagina',
     ]);
@@ -445,13 +629,24 @@ describe('WjPdfToolbar, what the app decides', () => {
 });
 
 describe('WjPdfToolbar, its width', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([1000, 760, 759, 420, 320])('keeps everything inside at %d pixels', async (width) => {
-    const { bar } = await opened((app) => app.width.set(width));
+    vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+    const { bar } = await opened((app) => {
+      app.width.set(width);
+      app.hasFullscreen.set(true);
+    });
     const { left, right } = bar.element.getBoundingClientRect();
     expect(right - left).toBe(width);
-    const shown = bar.names().filter((name) => bar.find(name).getClientRects().length > 0);
+    // Some are also in the menu, which is closed.
+    const names = [...new Set(bar.names())];
+    const shown = names.filter((name) => bar.find(name).getClientRects().length > 0);
     const small = ['Page', 'Zoom', 'More commands'];
-    expect(shown).toEqual(width < 760 ? small : [...PAGE_AND_ZOOM, 'More commands']);
+    const large = [...PAGE_AND_ZOOM, 'Full screen', 'Download', 'More commands'];
+    expect(shown).toEqual(width < 760 ? small : large);
     for (const name of shown) {
       const box = bar.find(name).getBoundingClientRect();
       expect(box.left, name).toBeGreaterThanOrEqual(left);

@@ -3,8 +3,8 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls, zooms, turns the pages, follows links, and lets the reader select and copy the text. A toolbar is there for
-the apps that want one. Search, the outline and
+It shows a document, scrolls, zooms, turns the pages, follows links, downloads the file, and lets the reader select and copy the text. A
+toolbar is there for the apps that want one. Search, the outline and
 the thumbnails are not there yet: see the [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
 
 ## Install
@@ -69,6 +69,9 @@ export class App {
 | `(pageFailed)`                                              | `{ page, cause }`: a page that could not be drawn. The others go on                         |
 | `status`, `error`, `pageCount`, `progress`, `effectiveZoom` | Signals to read, from a template reference or `viewChild`                                   |
 | `goTo(page, position?)`                                     | Goes to a page, and to a part of its height, from 0 to 1                                    |
+| `download(fileName?)`                                       | Gives the file to the reader. See [Download](#download)                                     |
+| `getData()`                                                 | The bytes of the file, as it was opened, or `null` without a document                       |
+| `downloading`                                               | A signal: a download is on its way                                                          |
 
 - The reader zooms with Ctrl and the wheel, or with a pinch on a trackpad. An app with zoom buttons binds `zoom` both ways, and
   starts from `effectiveZoom()`, which is a number also when `zoom` is a word.
@@ -82,10 +85,51 @@ export class App {
 - The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
   you log the error.
 
+## Download
+
+`download()` gives the reader the file as it was opened, also when it needs headers or a password, or was given as bytes. The file is not
+asked for again: the bytes are those of the open document. A file with a password still has it.
+
+```ts
+try {
+  const isSaved = await viewer.download('Report.pdf');
+} catch (error) {
+  // a WjPdfError, as in (failed)
+}
+```
+
+- It resolves to `false` when there is no open document, or when it is closed before the file is all here.
+- Without a name, it is the one in the address when that ends in `.pdf`, never with what is after the `?`; otherwise `document.pdf`.
+- One at a time: while a download is on its way, a second call gives no second file.
+- When nothing arrives for 30 seconds, it fails with the kind `network`. The open document then cannot get the rest of the file, and must be
+  [opened again](#opening-the-same-document-again).
+- It needs about three times the size of the file in memory for a moment. For very large files, offer the address of your server instead.
+
+### Opening the same document again
+
+The same address in `src` changes nothing, because an app may make a new object at each render. After a lost connection, close the document,
+and give the address when Angular has seen it:
+
+```ts
+private readonly injector = inject(Injector);
+
+reopen() {
+  const [src, page] = [this.src(), this.page()];
+  this.src.set(null);
+  afterNextRender(
+    () => {
+      this.src.set(src);
+      this.page.set(page);
+    },
+    { injector: this.injector },
+  );
+}
+```
+
 ## The toolbar
 
-`<wj-pdf-toolbar>` has the commands for the page, the zoom and the turn. It is a component of its own: the app puts it where it wants, and
-an app that does not import it does not carry it.
+`<wj-pdf-toolbar>` has the commands for the page, the zoom, the turn, the full screen and the download. It is a component of its own: the
+app puts it where it wants, and an app that does not import it does not carry it.
 
 ```ts
 import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
@@ -113,8 +157,17 @@ export class App {}
 
 Under 760 px of its own width it has fewer buttons: the page field, the zoom list and the menu stay.
 
-**Which commands.** `commands` hides those that the app does not want, by group: `page`, `zoom` and `rotation`. What it does not name is
-decided by `provideWjPdf()`, for the whole app, and is on when nobody says:
+| Member              | What it is                                                                                                                                   |
+| :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `viewer`            | The viewer that it commands. Required                                                                                                        |
+| `commands`          | Which commands it shows, by group                                                                                                            |
+| `fullscreenElement` | The element for the full screen: the one that has the toolbar and the viewer in it                                                           |
+| `fileName`          | The name of the downloaded file. Without it, as in [Download](#download)                                                                     |
+| `(downloadFailed)`  | A `WjPdfError`. The toolbar shows no message: listen to it, tell the reader, and [open the document again](#opening-the-same-document-again) |
+| `(fileOpened)`      | The `File` that the reader chose                                                                                                             |
+
+**Which commands.** `commands` shows or hides them by group: `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it
+does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`:
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -126,8 +179,65 @@ provideWjPdf({ assets: '/pdfjs/', commands: { rotation: false } });
 provideWjPdf({ assets: '/pdfjs/', commands: () => ({ rotation: !inject(Layout).isSmall() }) });
 ```
 
-This is about the look, and protects nothing. Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with
+This is about the look, and protects nothing. **Without the download command, the reader can still get the file**: the browser has it, to
+show it. Who may have a document is for your server to decide. When the answer comes later, start from `false`:
+`{ download: session()?.canDownload ?? false }`.
+
+Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with
 `[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
+
+**Full screen.** The command is there when the app says what to show, and the browser allows it: an iPhone does it only for videos. Give
+the element a background, which is black otherwise, and a height:
+
+```html
+<div #frame class="frame">
+  <wj-pdf-toolbar [viewer]="viewer" [fullscreenElement]="frame" />
+  <wj-pdf-viewer #viewer src="/report.pdf" />
+</div>
+```
+
+```css
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: Canvas;
+}
+```
+
+**Open a file.** The toolbar lets the reader choose a PDF, and the app opens it, because `src` is of the app:
+
+```ts
+@Component({
+  // …
+  template: `
+    <wj-pdf-toolbar
+      [viewer]="viewer"
+      [commands]="{ openFile: true }"
+      [fileName]="fileName()"
+      (fileOpened)="open($event)"
+    />
+    <wj-pdf-viewer #viewer [src]="src()" />
+  `,
+})
+export class App {
+  readonly src = signal<WjPdfSource>('/report.pdf');
+  readonly fileName = signal<string | null>(null);
+  private last?: File;
+
+  async open(file: File) {
+    this.last = file;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // The reader may have chosen another one meanwhile.
+    if (this.last === file) {
+      this.src.set(bytes);
+      this.fileName.set(file.name);
+    }
+  }
+}
+```
+
+The file stays in the browser, unless the app sends it. It can be any file, also one that is not a PDF: then `(failed)` says so.
 
 **The texts** are in English. `WJ_PDF_IT` is the Italian set. `texts` changes some or all of them, and can be a function too, for an app
 that changes language while it is open:
@@ -142,8 +252,8 @@ provideWjPdf({ assets: '/pdfjs/', texts: () => (inject(Language).isItalian() ? W
 
 - Give your own set the type `Partial<WjPdfTexts>`: a new version can add texts, and those that are missing are in English.
 - Numbers are written as in the `LOCALE_ID` of the app, which does not change while the app is open.
-- **A toolbar of your own** can do all that this one does: it uses only what is in the table above, such as `goTo()`, `[(zoom)]` and
-  `[(rotation)]`.
+- **A toolbar of your own** can do all that this one does: it uses only what is in the table above, such as `goTo()`, `[(zoom)]`,
+  `[(rotation)]` and `download()`.
 - The password and the errors stay with the app, with `(passwordRequired)` and `(failed)`.
 
 ## The look

@@ -1,4 +1,5 @@
 import type { WjPdfZoom } from './engine';
+import { WjPdfError } from './errors';
 import type { WjPdfStatus } from './loader';
 import type { WjPdfRotation } from './rotation';
 import { computed, signal } from './signals';
@@ -18,11 +19,20 @@ class FakeViewer {
     return typeof zoom === 'number' ? zoom : this.fitting();
   });
   readonly rotation = signal<WjPdfRotation>(0);
+  readonly downloading = signal(false);
   readonly visited: number[] = [];
+  /** The names that it was asked to download with. */
+  readonly downloads: (string | undefined)[] = [];
+  answer: () => Promise<boolean> = async () => true;
 
   goTo(page: number): void {
     this.visited.push(page);
     this.page.set(page);
+  }
+
+  download(fileName?: string): Promise<boolean> {
+    this.downloads.push(fileName);
+    return this.answer();
   }
 }
 
@@ -69,9 +79,11 @@ describe('Toolbar, the pages', () => {
         toolbar.zoomIn(),
         toolbar.zoomOut(),
         toolbar.turn(90),
+        toolbar.download(null, () => undefined),
       ];
       expect(done).toEqual(done.map(() => false));
       expect(viewer.visited).toEqual([]);
+      expect(viewer.downloads).toEqual([]);
       expect(viewer.zoom()).toBe(1);
       expect(viewer.rotation()).toBe(0);
     },
@@ -219,5 +231,39 @@ describe('Toolbar, the loading line', () => {
     expect([toolbar.isLoading(), toolbar.arrived()]).toEqual([true, null]);
     viewer.progress.set(0.426);
     expect(toolbar.arrived()).toBe(43);
+  });
+
+  it('is there also while the file arrives for a download', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.downloading.set(true);
+    expect(toolbar.isLoading()).toBe(true);
+  });
+});
+
+describe('Toolbar, the download', () => {
+  it('asks the viewer, with the name of the app when there is one', () => {
+    const { viewer, toolbar } = toolbarOf();
+    const failed = vi.fn();
+    expect(toolbar.download(null, failed)).toBe(true);
+    expect(toolbar.download('report.pdf', failed)).toBe(true);
+    expect(viewer.downloads).toEqual([undefined, 'report.pdf']);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('is off while there is one', () => {
+    const { viewer, toolbar } = toolbarOf();
+    expect(toolbar.canDownload()).toBe(true);
+    viewer.downloading.set(true);
+    expect(toolbar.canDownload()).toBe(false);
+    expect(toolbar.download(null, () => undefined)).toBe(false);
+    expect(viewer.downloads).toEqual([]);
+  });
+
+  it('tells why it failed', async () => {
+    const { viewer, toolbar } = toolbarOf();
+    const lost = new WjPdfError('network', new Error('lost'));
+    viewer.answer = () => Promise.reject(lost);
+    const error = await new Promise((resolve) => toolbar.download(null, resolve));
+    expect(error).toBe(lost);
   });
 });

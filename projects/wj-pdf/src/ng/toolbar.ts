@@ -1,13 +1,16 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
   Injector,
   input,
   LOCALE_ID,
+  output,
   runInInjectionContext,
   untracked,
   viewChild,
@@ -15,6 +18,8 @@ import {
 } from '@angular/core';
 
 import { shownCommands, type WjPdfCommands } from '../core/commands';
+import type { WjPdfError } from '../core/errors';
+import { FullScreen } from '../core/full-screen';
 import { resolveTexts } from '../core/texts';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
@@ -25,8 +30,8 @@ import type { WjPdfViewer } from './viewer';
 let toolbars = 0;
 
 /**
- * The commands of a viewer: page, zoom, rotation. It is optional: it uses only the public members of
- * the viewer, so an app can have a toolbar of its own instead.
+ * The commands of a viewer: page, zoom, rotation, full screen, download. It is optional: it uses only
+ * the public members of the viewer, so an app can have a toolbar of its own instead.
  */
 @Component({
   selector: 'wj-pdf-toolbar',
@@ -48,8 +53,21 @@ export class WjPdfToolbar {
   readonly viewer = input.required<WjPdfViewer>();
   /** Which commands it shows. What is missing is decided by `provideWjPdf()`. */
   readonly commands = input<WjPdfCommands | null>(null);
+  /**
+   * What the full screen command shows on the whole screen: the element of the app that has both the
+   * toolbar and the viewer in it. Without one there is no such command.
+   */
+  readonly fullscreenElement = input<HTMLElement | null>(null);
+  /** The name of the downloaded file. Without one it is that in the address of the document. */
+  readonly fileName = input<string | null>(null);
+
+  /** The reader chose a file, with the command `openFile`. The viewer does not open it by itself. */
+  readonly fileOpened = output<File>();
+  /** The file could not be given to the reader, who asked for it here. */
+  readonly downloadFailed = output<WjPdfError>();
 
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   // The viewer already says what to do when it is missing.
   private readonly config = inject(WJ_PDF_CONFIG, { optional: true });
   // Angular takes "en_US" too, and the browser does not.
@@ -59,6 +77,7 @@ export class WjPdfToolbar {
 
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
+  private readonly picker = viewChild<ElementRef<HTMLElement>>('picker');
 
   /** The press of the pointer that is going on, or was the last, is what gives the focus to the field. */
   private isEntering = false;
@@ -66,10 +85,22 @@ export class WjPdfToolbar {
   /** @internal */
   protected readonly rules = new Toolbar(this.viewer);
   /** @internal */
+  protected readonly fullScreen = new FullScreen(this.fullscreenElement);
+  /** @internal */
   protected readonly texts = computed(() => resolveTexts(this.read(this.config?.texts)));
   /** @internal */
-  protected readonly shown = computed(() =>
-    shownCommands(this.commands(), this.read(this.config?.commands)),
+  protected readonly shown = computed(() => {
+    const shown = shownCommands(this.commands(), this.read(this.config?.commands));
+    return { ...shown, fullscreen: shown.fullscreen && this.fullScreen.isPossible() };
+  });
+  /** @internal */
+  protected readonly hasFileCommands = computed(() => {
+    const { openFile, download, fullscreen } = this.shown();
+    return openFile || download || fullscreen;
+  });
+  /** @internal */
+  protected readonly fullScreenText = computed(() =>
+    this.fullScreen.isOn() ? this.texts().exitFullscreen : this.texts().enterFullscreen,
   );
   /** @internal */
   protected readonly pageCount = computed(() =>
@@ -89,6 +120,8 @@ export class WjPdfToolbar {
       this.rules.isReady();
       untracked(() => this.rules.cancelPage());
     });
+    // Not on the server.
+    afterNextRender(() => this.destroyRef.onDestroy(this.fullScreen.attach()));
   }
 
   /** @internal */
@@ -127,6 +160,31 @@ export class WjPdfToolbar {
       // whether the key was used, and those of Angular Material listen to it from outside.
       event.preventDefault();
       event.stopPropagation();
+    }
+  }
+
+  /** @internal */
+  protected download(): boolean {
+    return this.rules.download(this.fileName(), (error) => {
+      // The toolbar may be gone while the viewer, and so the download, goes on.
+      if (!this.destroyRef.destroyed) {
+        this.downloadFailed.emit(error);
+      }
+    });
+  }
+
+  /** @internal */
+  protected openPicker(): void {
+    this.picker()?.nativeElement.click();
+  }
+
+  /** @internal */
+  protected takeFile(picker: HTMLInputElement): void {
+    const file = picker.files?.[0];
+    // Or the browser would say nothing when the reader takes the same file again.
+    picker.value = '';
+    if (file) {
+      this.fileOpened.emit(file);
     }
   }
 

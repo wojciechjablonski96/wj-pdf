@@ -8,6 +8,10 @@ export const ICONS = {
   larger: 'M5 10h10M10 5v10',
   clockwise: 'M15.5 10a5.5 5.5 0 1 1-1.8-4.1M14 2.8v3.4h-3.4',
   counterclockwise: 'M4.5 10a5.5 5.5 0 1 0 1.8-4.1M6 2.8v3.4h3.4',
+  fullscreen: 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4',
+  windowed: 'M8 4v4H4M12 4v4h4M16 12h-4v4M4 12h4v4',
+  download: 'M10 3.5v9M6 9l4 4l4-4M4 16.5h12',
+  open: 'M3 15.5v-11h5l1.5 2H17v9z',
   menu: 'M5 5.5h10M5 10h10M5 14.5h10',
 } as const;
 

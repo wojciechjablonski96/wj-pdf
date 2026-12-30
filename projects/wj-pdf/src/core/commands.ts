@@ -9,11 +9,24 @@ export interface WjPdfCommands {
   readonly zoom?: boolean;
   /** The two turns. On by default. */
   readonly rotation?: boolean;
+  /** Needs the `fullscreenElement` of the toolbar, and a browser that allows it. On by default. */
+  readonly fullscreen?: boolean;
+  /** On by default. */
+  readonly download?: boolean;
+  /** Gives a file of the reader to the app, which decides what to do with it. Off by default. */
+  readonly openFile?: boolean;
 }
 
 export type ShownCommands = Required<WjPdfCommands>;
 
-const DEFAULTS: ShownCommands = { page: true, zoom: true, rotation: true };
+const DEFAULTS: ShownCommands = {
+  page: true,
+  zoom: true,
+  rotation: true,
+  fullscreen: true,
+  download: true,
+  openFile: false,
+};
 
 /** Each command is decided alone: the toolbar comes before the app, and the app before the library. */
 export function shownCommands(
@@ -21,5 +34,12 @@ export function shownCommands(
   app: WjPdfCommands | undefined,
 ): ShownCommands {
   const isShown = (name: keyof WjPdfCommands) => toolbar?.[name] ?? app?.[name] ?? DEFAULTS[name];
-  return { page: isShown('page'), zoom: isShown('zoom'), rotation: isShown('rotation') };
+  return {
+    page: isShown('page'),
+    zoom: isShown('zoom'),
+    rotation: isShown('rotation'),
+    fullscreen: isShown('fullscreen'),
+    download: isShown('download'),
+    openFile: isShown('openFile'),
+  };
 }

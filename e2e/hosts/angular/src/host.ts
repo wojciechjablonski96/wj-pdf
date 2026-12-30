@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   WjPdfToolbar,
   WjPdfViewer,
@@ -6,6 +13,7 @@ import {
   type WjPdfError,
   type WjPdfPasswordRequest,
   type WjPdfRotation,
+  type WjPdfSource,
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
@@ -14,6 +22,8 @@ import type { HostApi, HostInputs, HostState } from '../../../contract/host-api'
 /** The inputs as in a viewer without them, for those that a test does not name. */
 const DEFAULTS: Required<HostInputs> = {
   src: null,
+  headers: null,
+  asBytes: false,
   password: null,
   page: 1,
   zoom: 'page-width',
@@ -21,6 +31,8 @@ const DEFAULTS: Required<HostInputs> = {
   wheelZoom: true,
   toolbar: false,
   commands: null,
+  fileName: null,
+  fullscreen: false,
 };
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
@@ -33,7 +45,7 @@ const DEFAULTS: Required<HostInputs> = {
 })
 export class Host implements HostApi {
   protected readonly isOpen = signal(false);
-  protected readonly src = signal<string | null>(null);
+  protected readonly src = signal<WjPdfSource | null>(null);
   protected readonly password = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly zoom = signal<WjPdfZoom>('page-width');
@@ -41,10 +53,15 @@ export class Host implements HostApi {
   protected readonly wheelZoom = signal(true);
   protected readonly hasToolbar = signal(false);
   protected readonly commands = signal<WjPdfCommands | null>(null);
+  protected readonly fileName = signal<string | null>(null);
+  protected readonly fullscreenElement = signal<HTMLElement | null>(null);
 
   private readonly viewer = viewChild(WjPdfViewer);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private outputs: HostState['outputs'] = [];
   private request: WjPdfPasswordRequest | null = null;
+  /** The last one whose bytes were asked for. */
+  private reading: File | Response | null = null;
 
   constructor() {
     window.host = this;
@@ -56,15 +73,15 @@ export class Host implements HostApi {
     this.isOpen.set(true);
   }
 
-  set({ src, password, page, zoom, rotation, wheelZoom, toolbar, commands }: HostInputs): void {
-    if (src !== undefined) this.src.set(src);
+  set(inputs: HostInputs): void {
+    const { password, page, zoom, rotation, wheelZoom } = inputs;
+    void this.setSource(inputs);
+    this.setToolbar(inputs);
     if (password !== undefined) this.password.set(password);
     if (page !== undefined) this.page.set(page);
     if (zoom !== undefined) this.zoom.set(zoom);
     if (rotation !== undefined) this.rotation.set(rotation);
     if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
-    if (toolbar !== undefined) this.hasToolbar.set(toolbar);
-    if (commands !== undefined) this.commands.set(commands);
   }
 
   get(): HostState {
@@ -80,12 +97,17 @@ export class Host implements HostApi {
       pageCount: viewer?.pageCount() ?? 0,
       progress: viewer?.progress() ?? null,
       effectiveZoom: viewer?.effectiveZoom() ?? 1,
+      downloading: viewer?.downloading() ?? false,
       outputs: this.outputs,
     };
   }
 
   goTo(page: number, position?: number): void {
     this.viewer()?.goTo(page, position);
+  }
+
+  async download(fileName?: string): Promise<boolean> {
+    return (await this.viewer()?.download(fileName)) ?? false;
   }
 
   submit(password: string): void {
@@ -105,7 +127,37 @@ export class Host implements HostApi {
     this.told('passwordRequired', request.reason);
   }
 
+  protected async opened(file: File): Promise<void> {
+    this.told('fileOpened', file.name);
+    this.fileName.set(file.name);
+    await this.setBytes(file);
+  }
+
   protected plain({ kind, httpStatus }: WjPdfError): HostState['error'] {
     return { kind, httpStatus };
+  }
+
+  private async setSource({ src, headers, asBytes }: HostInputs): Promise<void> {
+    if (src === undefined) return;
+    this.reading = null;
+    if (src && asBytes) {
+      await this.setBytes(await fetch(src));
+    } else {
+      this.src.set(src && headers ? { url: src, headers } : src);
+    }
+  }
+
+  private async setBytes(file: File | Response): Promise<void> {
+    this.reading = file;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Another document may have been chosen meanwhile.
+    if (this.reading === file) this.src.set(bytes);
+  }
+
+  private setToolbar({ toolbar, commands, fileName, fullscreen }: HostInputs): void {
+    if (toolbar !== undefined) this.hasToolbar.set(toolbar);
+    if (commands !== undefined) this.commands.set(commands);
+    if (fileName !== undefined) this.fileName.set(fileName);
+    if (fullscreen !== undefined) this.fullscreenElement.set(fullscreen ? this.element : null);
   }
 }

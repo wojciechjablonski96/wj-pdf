@@ -19,6 +19,9 @@ export const WJ_PDF_IT: WjPdfTexts;
 
 // @public
 export interface WjPdfCommands {
+    readonly download?: boolean;
+    readonly fullscreen?: boolean;
+    readonly openFile?: boolean;
     readonly page?: boolean;
     readonly rotation?: boolean;
     readonly zoom?: boolean;
@@ -87,6 +90,12 @@ export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 // @public
 export interface WjPdfTexts {
     // (undocumented)
+    readonly download: string;
+    // (undocumented)
+    readonly enterFullscreen: string;
+    // (undocumented)
+    readonly exitFullscreen: string;
+    // (undocumented)
     readonly firstPage: string;
     // (undocumented)
     readonly lastPage: string;
@@ -94,6 +103,8 @@ export interface WjPdfTexts {
     readonly menu: string;
     // (undocumented)
     readonly nextPage: string;
+    // (undocumented)
+    readonly openFile: string;
     readonly page: string;
     readonly pageCount: (count: string) => string;
     // (undocumented)
@@ -118,6 +129,10 @@ export interface WjPdfTexts {
 export class WjPdfToolbar {
     constructor();
     readonly commands: InputSignal<WjPdfCommands | null>;
+    readonly downloadFailed: OutputEmitterRef<WjPdfError>;
+    readonly fileName: InputSignal<string | null>;
+    readonly fileOpened: OutputEmitterRef<File>;
+    readonly fullscreenElement: InputSignal<HTMLElement | null>;
     readonly viewer: InputSignal<WjPdfViewer>;
     // (undocumented)
     static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfToolbar, "wj-pdf-toolbar", never, {
@@ -131,7 +146,20 @@ export class WjPdfToolbar {
             "required": false;
             "isSignal": true;
         };
-    }, {}, never, never, true, never>;
+        "fullscreenElement": {
+            "alias": "fullscreenElement";
+            "required": false;
+            "isSignal": true;
+        };
+        "fileName": {
+            "alias": "fileName";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {
+        "fileOpened": "fileOpened";
+        "downloadFailed": "downloadFailed";
+    }, never, never, true, never>;
     // (undocumented)
     static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfToolbar, never>;
 }
@@ -139,9 +167,12 @@ export class WjPdfToolbar {
 // @public
 export class WjPdfViewer {
     constructor();
+    download(fileName?: string): Promise<boolean>;
+    readonly downloading: Signal<boolean>;
     readonly effectiveZoom: Signal<number>;
     readonly error: Signal<WjPdfError | null>;
     readonly failed: OutputEmitterRef<WjPdfError>;
+    getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number): void;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
     readonly page: ModelSignal<number>;

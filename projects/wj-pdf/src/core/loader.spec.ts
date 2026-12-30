@@ -190,6 +190,17 @@ describe('Loader, progress', () => {
     expect(loader.progress()).toBeCloseTo(500 / length, 5);
   });
 
+  it('is told also after the document is open, to who waits for the whole file', async () => {
+    const loader = loaderWith();
+    load(loader, '/wj-test/slow.pdf');
+    const { onArrival } = await reach(loader, 'ready');
+    const [arrived, over] = [vi.fn(), vi.fn()];
+    onArrival(over)();
+    onArrival(arrived);
+    await vi.waitUntil(() => arrived.mock.calls.length > 1, { timeout: 10_000 });
+    expect(over).not.toHaveBeenCalled();
+  });
+
   it('is unknown when the server does not say the size', async () => {
     const loader = loaderWith();
     load(loader, '/wj-test/unsized.pdf');

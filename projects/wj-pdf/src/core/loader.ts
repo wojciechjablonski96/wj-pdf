@@ -32,6 +32,10 @@ export interface ReadyState {
   readonly firstPage: Size;
   /** Only the loader imports pdf.js, when there is a document to open. */
   readonly TextLayer: typeof TextLayer;
+  /** Aborted when the document is closed. */
+  readonly closed: AbortSignal;
+  /** Calls `act` each time that more of the file arrives. Returns what stops it. */
+  onArrival(act: () => void): () => void;
 }
 
 export type LoadState =
@@ -101,14 +105,16 @@ function open(
   password: string | null,
   listener: Listener,
 ): () => void {
-  let isClosed = false;
+  const closing = new AbortController();
+  const closed = closing.signal;
+  const arrivals = new Set<() => void>();
   /** The file was asked for, and none of it has arrived. */
   let isWaiting = false;
   let release: () => Promise<void> = async () => undefined;
 
   const close = () => {
-    if (!isClosed) {
-      isClosed = true;
+    if (!closed.aborted) {
+      closing.abort();
       // pdf.js rejects when it is stopped in the middle of something: there is nobody to tell.
       release().catch(() => undefined);
     }
@@ -117,18 +123,19 @@ function open(
   const watch = (task: PDFDocumentLoadingTask, needed: number) => {
     task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
       isWaiting &&= loaded === 0;
-      if (!isClosed) {
+      if (!closed.aborted) {
         listener.progress(total > 0 ? Math.min(1, loaded / total) : null);
       }
+      arrivals.forEach((act) => act());
     };
     task.onPassword = (answer: (password: string) => void, reason: number) => {
-      if (isClosed) {
+      if (closed.aborted) {
         // Without an answer pdf.js would wait for it, and never stop its workers.
         throw new Error('The document was closed.');
       }
       let isAnswered = false;
       const submit = (value: string) => {
-        if (!isAnswered && !isClosed) {
+        if (!isAnswered && !closed.aborted) {
           isAnswered = true;
           listener.state(LOADING);
           answer(value);
@@ -146,7 +153,7 @@ function open(
     // Before anything is awaited: from then on the caller may change the bytes.
     const file = fileOf(source);
     const pdfjs = await import('pdfjs-dist');
-    if (isClosed) {
+    if (closed.aborted) {
       return;
     }
     const urls = assetUrls(config.assets, pdfjs.version, document.baseURI);
@@ -176,14 +183,18 @@ function open(
       throw new WjPdfError('invalid', new Error(`The file declares ${pdf.numPages} pages.`));
     }
     const firstPage = pageSize(await pdf.getPage(1));
-    if (!isClosed) {
+    if (!closed.aborted) {
       const { TextLayer } = pdfjs;
-      listener.state({ status: 'ready', document: pdf, firstPage, TextLayer });
+      const onArrival = (act: () => void) => {
+        arrivals.add(act);
+        return () => arrivals.delete(act);
+      };
+      listener.state({ status: 'ready', document: pdf, firstPage, TextLayer, closed, onArrival });
     }
   };
 
   run().catch((cause: unknown) => {
-    if (isClosed) {
+    if (closed.aborted) {
       return;
     }
     close();

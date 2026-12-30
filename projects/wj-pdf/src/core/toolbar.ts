@@ -1,4 +1,5 @@
 import type { WjPdfZoom } from './engine';
+import { toError, type WjPdfError } from './errors';
 import { clampScale } from './layout';
 import type { WjPdfStatus } from './loader';
 import { toRotation, type WjPdfRotation } from './rotation';
@@ -13,7 +14,9 @@ export interface ToolbarViewer {
   readonly zoom: WritableSignal<WjPdfZoom>;
   readonly effectiveZoom: Signal<number>;
   readonly rotation: WritableSignal<WjPdfRotation>;
+  readonly downloading: Signal<boolean>;
   goTo(page: number): void;
+  download(fileName?: string): Promise<boolean>;
 }
 
 /** The numbers in the list of zooms, in percent. */
@@ -56,7 +59,12 @@ export class Toolbar {
     return isInList ? null : this.percent();
   });
 
-  readonly isLoading = computed(() => this.viewer().status() === 'loading');
+  readonly canDownload = computed(() => this.isReady() && !this.viewer().downloading());
+
+  /** The document is arriving, to be shown or to be given to the reader. */
+  readonly isLoading = computed(
+    () => this.viewer().status() === 'loading' || this.viewer().downloading(),
+  );
   /** How much of the document has arrived, in percent, or `null` when it is unknown. */
   readonly arrived = computed(() => {
     const progress = this.viewer().progress();
@@ -125,6 +133,16 @@ export class Toolbar {
     }
     const { rotation } = this.viewer();
     rotation.set(toRotation(toRotation(rotation()) + degrees));
+    return true;
+  }
+
+  /** Gives the file to the reader. `failed` hears why it could not. */
+  download(fileName: string | null, failed: (error: WjPdfError) => void): boolean {
+    if (!this.canDownload()) {
+      return false;
+    }
+    const result = this.viewer().download(fileName ?? undefined);
+    result.catch((cause: unknown) => failed(toError(cause)));
     return true;
   }
 

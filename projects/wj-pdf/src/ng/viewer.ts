@@ -101,6 +101,8 @@ export class WjPdfViewer {
   readonly progress: Signal<number | null> = this.engine.progress;
   /** The zoom in use, where 1 is 100 %, also when `zoom` is a word. */
   readonly effectiveZoom: Signal<number> = this.engine.effectiveZoom;
+  /** A download is on its way: the file is given to the reader when all of it has arrived. */
+  readonly downloading: Signal<boolean> = this.engine.downloading;
 
   constructor() {
     const { engine } = this;
@@ -127,5 +129,22 @@ export class WjPdfViewer {
   /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
   goTo(page: number, position?: number): void {
     this.engine.goTo(page, position);
+  }
+
+  /**
+   * The bytes of the file, as it was opened, without asking the server for it again. It waits for the
+   * whole file, and fails with a `WjPdfError` when nothing more arrives. `null` without a document,
+   * or when it is closed meanwhile.
+   */
+  getData(): Promise<Uint8Array | null> {
+    return this.engine.getData();
+  }
+
+  /**
+   * Gives the file to the reader as a download, whatever the document needed to be opened. Without a
+   * name it uses the one in the address. Resolves to whether it did, and fails like `getData`.
+   */
+  download(fileName?: string): Promise<boolean> {
+    return this.engine.download(fileName);
   }
 }

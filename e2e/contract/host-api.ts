@@ -6,11 +6,18 @@ export interface HostCommands {
   readonly page?: boolean;
   readonly zoom?: boolean;
   readonly rotation?: boolean;
+  readonly fullscreen?: boolean;
+  readonly download?: boolean;
+  readonly openFile?: boolean;
 }
 
 /** What the app gives to the viewer, and to its toolbar. */
 export interface HostInputs {
   readonly src?: string | null;
+  /** The headers that the viewer sends with `src`. It counts when `src` is given with it. */
+  readonly headers?: Readonly<Record<string, string>> | null;
+  /** The app reads `src` by itself, and gives its bytes. It counts when `src` is given with it. */
+  readonly asBytes?: boolean;
   readonly password?: string | null;
   readonly page?: number;
   readonly zoom?: HostZoom;
@@ -20,6 +27,9 @@ export interface HostInputs {
   readonly toolbar?: boolean;
   /** What the app gives to this toolbar. */
   readonly commands?: HostCommands | null;
+  readonly fileName?: string | null;
+  /** Whether the app gives the toolbar an element for the full screen: all of the app. */
+  readonly fullscreen?: boolean;
 }
 
 /** Only plain data: it goes from the page to the test. */
@@ -34,9 +44,11 @@ export interface HostState {
   readonly pageCount: number;
   readonly progress: number | null;
   readonly effectiveZoom: number;
+  readonly downloading: boolean;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
-   * `passwordRequired` its `reason`, for `pageFailed` its `page`.
+   * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
+   * `downloadFailed` it is as in `error`, for `fileOpened` the name of the file.
    */
   readonly outputs: readonly { readonly name: string; readonly value: unknown }[];
 }
@@ -45,7 +57,8 @@ export interface HostState {
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
  * `zoom` and `rotation` both ways. The address has what is decided once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
- * and `commands` are those of the toolbar, in JSON.
+ * and `commands` are those of the toolbar, in JSON. A file that the reader opens from the toolbar goes
+ * to the viewer.
  */
 export interface HostApi {
   /** Creates the viewer with these inputs. Those not named are as in a viewer without them. */
@@ -54,6 +67,8 @@ export interface HostApi {
   set(inputs: HostInputs): void;
   get(): HostState;
   goTo(page: number, position?: number): void;
+  /** Resolves to what the viewer answers. */
+  download(fileName?: string): Promise<boolean>;
   /** Answers to the last `passwordRequired`. */
   submit(password: string): void;
   close(): void;

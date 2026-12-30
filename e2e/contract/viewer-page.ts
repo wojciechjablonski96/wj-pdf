@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { HostCommands, HostInputs, HostRotation, HostState } from './host-api';
@@ -8,6 +11,13 @@ export const ENCRYPTED = '/fixtures/encrypted.pdf';
 export const TEXT = '/fixtures/text.pdf';
 export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
+export const HEAVY = '/fixtures/heavy.pdf';
+
+/** The bytes of a document, as they are on the disk. */
+export function fixture(path: string): Promise<Buffer> {
+  const folder = path === ENCRYPTED ? '../fixtures' : '../fixtures/generated';
+  return readFile(join(__dirname, folder, path.slice('/fixtures/'.length)));
+}
 
 /** Half a line of the plain text of text.pdf, in CSS pixels at a zoom of 1. */
 const HALF_LINE = 10;
@@ -120,6 +130,10 @@ export class ViewerPage {
       page,
       position,
     ] as const);
+  }
+
+  download(fileName?: string): Promise<boolean> {
+    return this.page.evaluate((given) => window.host.download(given), fileName);
   }
 
   submit(password: string): Promise<void> {

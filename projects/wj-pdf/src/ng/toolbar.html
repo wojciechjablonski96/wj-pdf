@@ -92,7 +92,42 @@
   </div>
 
   <div class="wj-pdf-toolbar-zone wj-pdf-toolbar-end">
-    @if (shown().page || shown().rotation) {
+    @if (shown().fullscreen) {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-label]="fullScreenText()"
+        [title]="fullScreenText()"
+        (click)="fullScreen.toggle()"
+      >
+        <wj-pdf-icon [name]="fullScreen.isOn() ? 'windowed' : 'fullscreen'" />
+      </button>
+    }
+    @if (shown().download) {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"
+        type="button"
+        [attr.aria-disabled]="!rules.canDownload()"
+        [attr.aria-label]="texts().download"
+        [title]="texts().download"
+        (click)="download()"
+      >
+        <wj-pdf-icon name="download" />
+      </button>
+    }
+    @if (shown().openFile) {
+      <input
+        #picker
+        accept="application/pdf,.pdf"
+        class="wj-pdf-toolbar-picker"
+        type="file"
+        (change)="takeFile(picker)"
+      />
+    }
+    @if (hasFileCommands() || shown().page || shown().rotation) {
+      @if (shown().fullscreen || shown().download) {
+        <span class="wj-pdf-toolbar-line wj-pdf-toolbar-wide"></span>
+      }
       <button
         #menuButton
         class="wj-pdf-toolbar-button"
@@ -104,6 +139,39 @@
         <wj-pdf-icon name="menu" />
       </button>
       <div #menu class="wj-pdf-toolbar-menu" popover [id]="menuId">
+        @if (shown().openFile) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            (click)="closeAfter(true); openPicker()"
+          >
+            <wj-pdf-icon name="open" />{{ texts().openFile }}
+          </button>
+        }
+        @if (shown().download) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.canDownload()"
+            (click)="closeAfter(download())"
+          >
+            <wj-pdf-icon name="download" />{{ texts().download }}
+          </button>
+        }
+        @if (shown().fullscreen) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            (click)="closeAfter(fullScreen.toggle())"
+          >
+            <wj-pdf-icon [name]="fullScreen.isOn() ? 'windowed' : 'fullscreen'" />{{
+              fullScreenText()
+            }}
+          </button>
+        }
+        @if (hasFileCommands() && (shown().page || shown().rotation)) {
+          <hr class="wj-pdf-toolbar-rule" />
+        }
         @if (shown().page) {
           <button
             class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"

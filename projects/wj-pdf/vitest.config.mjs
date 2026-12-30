@@ -94,6 +94,20 @@ const documents = {
     response.write(long.subarray(0, 1000));
     setTimeout(() => response.destroy(), 50);
   },
+  /** The parts that are asked for come at once, and the whole file in some seconds. */
+  'slow.pdf': (response, request) => {
+    if (request.headers.range) {
+      sendRange(response, long, request.headers.range, () => false);
+      return;
+    }
+    response.writeHead(200, { 'Content-Length': long.length, 'Accept-Ranges': 'bytes' });
+    let sent = 0;
+    const timer = setInterval(() => {
+      response.write(long.subarray(sent, (sent += PART)));
+      if (sent >= long.length) response.end();
+    }, 100);
+    response.on('close', () => clearInterval(timer));
+  },
   'private.pdf': (response, request) =>
     request.headers['x-key'] === 'open' ? send(response, small) : response.writeHead(401).end(),
 };

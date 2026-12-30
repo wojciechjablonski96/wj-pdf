@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { SMALL, TEXT, type ViewerPage } from './viewer-page';
+import { fixture, SMALL, TEXT, type ViewerPage } from './viewer-page';
 import { test } from './viewer-test';
 
 const bar = (page: Page) => page.getByRole('group', { name: 'PDF toolbar' });
@@ -56,6 +56,54 @@ test('the keyboard goes through the toolbar, and stays where it is at the last p
   await expect.poll(async () => (await viewer.get()).page).toBe(1);
 });
 
+test('every command works with the keyboard alone', async ({ page, viewer }) => {
+  await viewer.start({ commands: { openFile: true } });
+  await viewer.read({ src: SMALL, toolbar: true });
+  const pressIn = async (name: string, place = bar(page)) => {
+    const wanted = place.getByRole('button', { name, exact: true });
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('Tab');
+      if (await wanted.evaluate((found) => found === document.activeElement)) break;
+    }
+    await expect(wanted).toBeFocused();
+    await page.keyboard.press('Enter');
+  };
+  const pressInMenu = async (name: string) => {
+    await pressIn('More commands');
+    await expect(menu(page)).toBeVisible();
+    await pressIn(name, menu(page));
+    await expect(menu(page)).toBeHidden();
+  };
+  const state = async (name: 'page' | 'rotation') => (await viewer.get())[name];
+
+  await pressInMenu('Last page');
+  await expect.poll(() => state('page')).toBe(3);
+  await pressInMenu('First page');
+  await expect.poll(() => state('page')).toBe(1);
+  // The turns leave the menu open: one often turns twice.
+  await pressIn('More commands');
+  await pressIn('Rotate clockwise');
+  await expect.poll(() => state('rotation')).toBe(90);
+  await pressIn('Rotate counterclockwise');
+  await expect.poll(() => state('rotation')).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toBeHidden();
+  const asked = page.waitForEvent('filechooser');
+  await pressInMenu('Open a file');
+  await asked;
+  const download = page.waitForEvent('download');
+  await pressInMenu('Download');
+  expect((await download).suggestedFilename()).toBe('small.pdf');
+
+  const { effectiveZoom } = await viewer.get();
+  await pressIn('Zoom in');
+  await expect.poll(async () => (await viewer.get()).effectiveZoom).toBeGreaterThan(effectiveZoom);
+  await pressIn('Next page');
+  await expect.poll(() => state('page')).toBe(2);
+  await pressIn('Previous page');
+  await expect.poll(() => state('page')).toBe(1);
+});
+
 test('a click in the page field selects it, to write over it', async ({ page, viewer }) => {
   await read(viewer);
   await field(page).click();
@@ -76,8 +124,12 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
   await expect(toolbar).toContainText('di 3');
   await expect(toolbar.getByRole('button', { name: 'Ingrandisci' })).toBeVisible();
   await toolbar.getByRole('button', { name: 'Altri comandi' }).click();
-  await expect(menu(page).getByRole('button')).toHaveText(['Prima pagina', 'Ultima pagina']);
-  await viewer.set({ commands: { zoom: false, page: false } });
+  await expect(menu(page).getByRole('button')).toHaveText([
+    'Scarica',
+    'Prima pagina',
+    'Ultima pagina',
+  ]);
+  await viewer.set({ commands: { zoom: false, page: false, download: false } });
   await expect(toolbar.getByRole('button')).toHaveCount(0);
 });
 
@@ -102,6 +154,56 @@ test('the menu closes with Esc and with a command, and the focus goes back', asy
   await more.click();
   await page.mouse.click(300, 400);
   await expect(menu(page)).toBeHidden();
+});
+
+test('a group that the app takes away while it is open leaves no space', async ({
+  page,
+  viewer,
+}) => {
+  await viewer.read({ src: SMALL, toolbar: true });
+  const more = button(page, 'More commands');
+  const place = await boxOf(more);
+  await viewer.set({ commands: { download: false } });
+  await expect(button(page, 'Download')).toHaveCount(0);
+  const { x, width } = await boxOf(more);
+  expect(x + width).toBeCloseTo(place.x + place.width, 0);
+  const before = await boxOf(list(page));
+  await viewer.set({ commands: { download: false, page: false } });
+  await expect(field(page)).toHaveCount(0);
+  expect((await boxOf(list(page))).height).toBe(before.height);
+});
+
+test('the full screen has the toolbar, its menu and the pages', async ({ page, viewer }) => {
+  await viewer.read({ src: SMALL, toolbar: true, fullscreen: true });
+  const isAllowed = await page.evaluate(() => document.fullscreenEnabled === true);
+  test.skip(!isAllowed, 'This browser has no full screen');
+  await button(page, 'Full screen').click();
+  await expect(button(page, 'Exit full screen')).toBeVisible();
+  expect(await page.evaluate(() => document.fullscreenElement?.localName)).toBe('host-root');
+  await button(page, 'More commands').click();
+  await expect(menu(page)).toBeVisible();
+  await button(page, 'Last page').click();
+  await expect.poll(async () => (await viewer.get()).page).toBe(3);
+  await button(page, 'Exit full screen').click();
+  await expect(button(page, 'Full screen')).toBeVisible();
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+});
+
+test('the reader opens a file of their own, also twice', async ({ page, viewer }) => {
+  await viewer.start({ commands: { openFile: true } });
+  await viewer.read({ src: SMALL, toolbar: true });
+  const file = { name: 'mine.pdf', mimeType: 'application/pdf', buffer: await fixture(TEXT) };
+  for (const count of [1, 2]) {
+    await button(page, 'More commands').click();
+    const asked = page.waitForEvent('filechooser');
+    await button(page, 'Open a file').click();
+    await (await asked).setFiles(file);
+    await expect.poll(() => viewer.told('fileOpened')).toEqual(Array(count).fill('mine.pdf'));
+  }
+  await expect(bar(page)).toContainText('of 120');
+  const download = page.waitForEvent('download');
+  await button(page, 'Download').click();
+  expect((await download).suggestedFilename()).toBe('mine.pdf');
 });
 
 for (const direction of ['ltr', 'rtl'] as const) {

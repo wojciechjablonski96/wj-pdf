@@ -1,6 +1,13 @@
 @if (isOpen()) {
   @if (hasToolbar()) {
-    <wj-pdf-toolbar [commands]="commands()" [viewer]="viewer" />
+    <wj-pdf-toolbar
+      [commands]="commands()"
+      [fileName]="fileName()"
+      [fullscreenElement]="fullscreenElement()"
+      [viewer]="viewer"
+      (downloadFailed)="told('downloadFailed', plain($event))"
+      (fileOpened)="opened($event)"
+    />
   }
   <wj-pdf-viewer
     #viewer

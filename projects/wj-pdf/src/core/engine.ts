@@ -2,6 +2,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import type { LoaderConfig } from './config';
 import { positionIn, type Target } from './destinations';
+import { dataOf, fileNameOf } from './document-data';
+import { Download } from './download';
 import { DrawScale } from './draw-scale';
 import type { WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
@@ -130,6 +132,7 @@ export class Engine {
   private readonly selected = signal(NO_PAGES);
   /** The hosts of the component, and their pages. */
   private readonly hosts = new Map<HTMLElement, number>();
+  private readonly fileDownload = new Download();
 
   /** The last ones received, also while not attached. */
   private inputs: EngineInputs | null = null;
@@ -157,6 +160,9 @@ export class Engine {
   readonly pageCount: Signal<number> = computed(() => this.document()?.numPages ?? 0);
   /** How much of the file has arrived, from 0 to 1, or `null` when it is unknown. */
   readonly progress: Signal<number | null>;
+
+  /** The file is on its way to the reader, who asked to download it. */
+  readonly downloading: Signal<boolean> = this.fileDownload.isRunning;
 
   /** What the app gave, and 0 for what is not a rotation. */
   readonly rotation: Signal<WjPdfRotation> = this.turn;
@@ -335,6 +341,22 @@ export class Engine {
     } else {
       this.waitingGoTo = () => this.go(page, position);
     }
+  }
+
+  /**
+   * The bytes of the file, as it was opened, when all of it is here. `null` without a document, or
+   * when it is closed meanwhile.
+   */
+  async getData(): Promise<Uint8Array | null> {
+    const file = untracked(this.ready);
+    return file && dataOf(file);
+  }
+
+  /** Gives the file to the reader. Resolves to whether it did. */
+  async download(fileName?: string | null): Promise<boolean> {
+    const file = untracked(this.ready);
+    const name = fileName || fileNameOf(this.applied?.src ?? null);
+    return !!file && this.fileDownload.start(file, name);
   }
 
   /** Puts in use what has changed in the inputs, in this order: the page is of the new document. */

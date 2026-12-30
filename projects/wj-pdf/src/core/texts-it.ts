@@ -16,6 +16,10 @@ export const WJ_PDF_IT: WjPdfTexts = {
   pageFit: 'Pagina intera',
   rotateClockwise: 'Ruota in senso orario',
   rotateCounterclockwise: 'Ruota in senso antiorario',
+  enterFullscreen: 'Schermo intero',
+  exitFullscreen: 'Esci da schermo intero',
+  download: 'Scarica',
+  openFile: 'Apri un file',
   menu: 'Altri comandi',
   loading: 'Caricamento',
 };

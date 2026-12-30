@@ -141,6 +141,11 @@
   border-inline-start: var(--edge);
 }
 
+/* The entry of the menu opens it: a field of files cannot have the look of the others. */
+.wj-pdf-toolbar-picker {
+  display: none;
+}
+
 /* Over everything, under its button, or above it when there is no room. */
 .wj-pdf-toolbar-menu {
   position: fixed;
