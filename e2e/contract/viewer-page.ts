@@ -234,7 +234,8 @@ export class ViewerPage {
       const [width, height] =
         turn % 2 ? [canvas.height, canvas.width] : [canvas.width, canvas.height];
       const edges = host.getBoundingClientRect();
-      const ratio = width / edges.width;
+      // One for each side: a canvas has whole pixels, and is stretched on its page.
+      const [across, down] = [width / edges.width, height / edges.height];
       const copy = new OffscreenCanvas(width, height).getContext('2d')!;
       copy.translate(width / 2, height / 2);
       copy.rotate((turn * Math.PI) / 2);
@@ -250,10 +251,10 @@ export class ViewerPage {
         const context = new OffscreenCanvas(width, height).getContext('2d')!;
         for (const span of text.querySelectorAll('span')) {
           const box = span.getBoundingClientRect();
-          const left = Math.floor((box.left - edges.left + x) * ratio);
-          const top = Math.floor((box.top - edges.top + y) * ratio);
-          const right = Math.ceil((box.right - edges.left + x) * ratio);
-          const bottom = Math.ceil((box.bottom - edges.top + y) * ratio);
+          const left = Math.floor((box.left - edges.left + x) * across);
+          const top = Math.floor((box.top - edges.top + y) * down);
+          const right = Math.ceil((box.right - edges.left + x) * across);
+          const bottom = Math.ceil((box.bottom - edges.top + y) * down);
           context.fillRect(left, top, right - left, bottom - top);
         }
         return context.getImageData(0, 0, width, height).data;
