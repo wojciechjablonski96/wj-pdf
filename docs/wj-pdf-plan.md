@@ -107,7 +107,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   the render worker really draws, which its first frame tells, the canvas is shown while it is drawn; on the main thread, also
   after a fallback of pdf.js, only when finished. When the render worker breaks during a drawing, the page is drawn once
   more. A redraw replaces the old canvas when finished. A drawing that takes more than 30 seconds fails and the queue goes
-  on, because pdf.js waits for ever for lost data or a dead worker. The time does not pass in a hidden tab.
+  on, because pdf.js waits for ever for lost data or a dead worker. The time does not pass in a hidden tab. A page interrupts a
+  thumbnail, which is drawn again later, and no thumbnail begins while a page is on its way.
 - **D6. Zoom is CSS first.** The old drawing is stretched at once, and pages are redrawn 150 ms after the scale stops
   changing. The scale of a drawing includes the pixel ratio of the screen, so a move to another screen redraws.
 - **D7. The app serves pdf.js's files.** `provideWjPdf()` says where, and the docs give the `angular.json` entry that
@@ -115,7 +116,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   used after an upgrade. pdf.js is imported on demand, in `core/loader.ts` only. Its worker settings are global to
   the page: we set them when they are empty, and otherwise use what is there and warn in development mode.
 - **D8. Everything opened has a clean-up.** Loading returns a function that destroys the task and its worker. An
-  unmounted page releases its canvas, also that of an unfinished drawing, and calls pdf.js's `cleanup()`.
+  unmounted page releases its canvas, also that of an unfinished drawing, and calls pdf.js's `cleanup()`. A
+  thumbnail calls it only when the viewer does not have the page.
 - **D9. Canvas area is limited.** Above 16 megapixels, a guess until step 1 has measured an
   iPhone, a page is drawn at a lower resolution and stretched.
 - **D10. A selection may keep pages mounted.** Visible pages and one on each side are mounted. Pages between the two ends of
@@ -125,10 +127,10 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D11. Search keeps the text by page in the engine.** Hits are page and character range, so they exist for pages that are
   not mounted. A mounted page paints its own hits with the CSS Custom Highlight API. The highlight is one for the whole
   browser page, and each viewer adds and removes its own ranges. The search reads the text out of the queue of the drawings, but waits for them, at most half a second
-  for each page, unless the reader is going to a hit.
-- **D12. Toolbar, outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), and
+  for each page, unless the reader is going to a hit. It does not wait for thumbnails.
+- **D12. Toolbar, outline, thumbnails and side panel are separate components.** They take the viewer as input (`[viewer]="viewer"`), and
   use only its public members. An app that does not use them does not download them. `viewer.outline` reads the outline only when it is asked. The reasons are in
-  [the analysis](analysis/13-outline.md).
+  the analyses of [the outline](analysis/13-outline.md) and of [the thumbnails](analysis/14-thumbnails.md).
 - **D13. One package per framework.** `@wojciechjablonski/pdf-viewer-angular`, then `pdf-viewer-react`
   and `pdf-viewer-vue`. Each contains the
   shared source; there is no shared npm package. This is #796 D5.
@@ -483,9 +485,9 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 14: Thumbnails
 
 - **Depends on:** 13.
-- **Files:** `core/thumbnails.ts`, `core/render-queue.ts`, `ng/thumbnails.ts`, `public-api.ts`, `e2e/contract/thumbnails.spec.ts`.
-- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16). The side panel of
-  [the mock](analysis/49-toolbar/later.png), with a tab for the outline and one for the thumbnails, over the `sidePanelOpen` of step 13.
+- **Files:** in [the analysis](analysis/14-thumbnails.md).
+- **Do:** `viewer.pageSize(page)` and `viewer.drawThumbnail(page, host)`, whose drawings use the queue at the lower priority of D5, and follow `rotation` (D16). `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12).
+  `<wj-pdf-side-panel [viewer]>`, that of [the mock](analysis/49-toolbar/later.png), with a tab for the thumbnails and one for the outline, over the `sidePanelOpen` of step 13. Two pull requests: the engine, then the components.
 - **Test:** 500 pages with a limited number of thumbnails mounted; the current page is marked and scrolled into view; pages are drawn first.
 - **Done when:** the contract tests pass, and in the bench the median first ink of the viewer is within 10 % of that without thumbnails.
 
@@ -497,7 +499,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
   PDFs, with marked content in the text layer; the keys of these parts in the texts, which exist since the toolbar.
 - **Fixtures:** a tagged document with headings, a list and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.
-- **Done when:** the contract tests pass, and NVDA and VoiceOver, tried by hand, read the page number, the headings, the text in order and
+- **Done when:** the contract tests pass, and NVDA and VoiceOver, tried by hand, read the list of the thumbnails, the page number, the headings, the text in order and
   the description of the picture. The release needs the owner's go.
 
 ### Step 16: Server-side rendering
@@ -512,7 +514,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 - **Depends on:** 15.
 - **Files:** `core/text-layer.ts`, `core/search.ts`, `core/viewer.css`, `e2e/contract/rtl.spec.ts`.
-- **Do:** selection and search in Arabic and Hebrew documents, and a viewer inside a page with `dir="rtl"`, with the keys Right and Left of the outline. The pages still go from top to
+- **Do:** selection and search in Arabic and Hebrew documents, and a viewer inside a page with `dir="rtl"`, with the keys Right and Left of the outline and of the tabs. The pages still go from top to
   bottom.
 - **Fixtures:** one Arabic and one Hebrew document.
 - **Test:** the copied text is in reading order; a word is found; scrolling and links work inside `dir="rtl"`.
