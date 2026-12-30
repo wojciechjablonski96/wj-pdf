@@ -34,6 +34,8 @@ export interface MountOptions {
   /** The page is not drawn until now. Told once; the page may still be drawn later. */
   readonly failed: (cause: unknown) => void;
   readonly TextLayer: typeof TextLayer;
+  /** The text of the page is in the DOM. Returns what to call when it goes away. */
+  readonly textShown?: (text: HTMLElement) => () => void;
   /** The text of the page cannot be read. Its drawing stays. */
   readonly textFailed: (cause: unknown) => void;
   /** The reader follows a link inside the document. */
@@ -73,6 +75,7 @@ export function mountPage(
   let isMounted = true;
   let isTold = false;
   let release: () => void = () => undefined;
+  const arrived = queue.expect();
 
   const state = { isNear: false, isExpected: true, isInView: false };
   const change = (changed: Partial<typeof state>) => {
@@ -83,6 +86,7 @@ export function mountPage(
     }
   };
   const failed = (cause: unknown) => {
+    arrived();
     change({ isExpected: false });
     if (isMounted && isOpen() && !isTold) {
       isTold = true;
@@ -94,6 +98,7 @@ export function mountPage(
   );
   const show = (page: PDFPageProxy) => {
     if (!isOpen()) {
+      arrived();
       return;
     }
     const size = pageSize(page);
@@ -107,6 +112,7 @@ export function mountPage(
       isTextStarted = true;
       return showText(page, sheet, {
         TextLayer: options.TextLayer,
+        shown: options.textShown,
         failed: (cause) => {
           if (isOpen()) {
             options.textFailed(cause);
@@ -155,6 +161,7 @@ export function mountPage(
           options.linksRemoved();
         }
         removeText ??= queue.add({ kind: 'text', index, start: startText });
+        arrived();
         return;
       }
       // Again after a failure: of a drawing, or of a page that came after its time limit.
@@ -162,6 +169,8 @@ export function mountPage(
       if (now.scale > 0) {
         canvas.draw(now.scale);
       }
+      // Only now: a framework runs this later, and the drawing is in the queue.
+      arrived();
     });
     release = () => {
       stopWatch();
@@ -181,6 +190,7 @@ export function mountPage(
 
   return () => {
     isMounted = false;
+    arrived();
     host.classList.remove(WAITING);
     stopNear();
     stopTimeLimit();

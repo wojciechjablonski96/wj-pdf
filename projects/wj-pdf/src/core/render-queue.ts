@@ -23,6 +23,9 @@ const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail'];
 export class RenderQueue {
   private readonly waiting = new Set<RenderJob>();
   private isBusy = false;
+  /** The pages on their way, whose drawings are not here yet. */
+  private readonly expected = new Set<symbol>();
+  private readonly resting = new Set<() => void>();
 
   /** `current` gives the page where the reader is, from 0. */
   constructor(private readonly current: () => number) {}
@@ -40,9 +43,39 @@ export class RenderQueue {
     };
   }
 
+  /** A drawing will come: `rest` waits for it too. Returns what to call when it is here, or never comes. */
+  expect(): () => void {
+    const one = Symbol();
+    this.expected.add(one);
+    return () => {
+      this.expected.delete(one);
+      this.endRest();
+    };
+  }
+
+  /** Settles when there is nothing to draw, or after `limit` milliseconds. */
+  rest(limit: number): Promise<void> {
+    if (this.isIdle()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const end = () => {
+        clearTimeout(timer);
+        this.resting.delete(end);
+        resolve();
+      };
+      const timer = setTimeout(end, limit);
+      this.resting.add(end);
+    });
+  }
+
   private async next(): Promise<void> {
     const job = this.first();
-    if (this.isBusy || !job) {
+    if (this.isBusy) {
+      return;
+    }
+    if (!job) {
+      this.endRest();
       return;
     }
     this.waiting.delete(job);
@@ -54,6 +87,16 @@ export class RenderQueue {
     }
     this.isBusy = false;
     void this.next();
+  }
+
+  private isIdle(): boolean {
+    return !this.isBusy && this.waiting.size === 0 && this.expected.size === 0;
+  }
+
+  private endRest(): void {
+    if (this.isIdle()) {
+      this.resting.forEach((end) => end());
+    }
   }
 
   private first(): RenderJob | undefined {

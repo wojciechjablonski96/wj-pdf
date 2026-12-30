@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { PDFDocument, PDFName } from 'pdf-lib';
 
 import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
-import { heavyPages, linkPages, mixedPages, smallPages } from './make-pdf.mjs';
+import { NEEDLES } from './search-source.mjs';
+import { heavyPages, linkPages, mixedPages, searchPages, smallPages } from './make-pdf.mjs';
 
 test('the mixed document has 500 pages of three sizes, and a link', async () => {
   const pages = (await PDFDocument.load(await mixedPages())).getPages();
@@ -30,4 +31,12 @@ test('the document of links has the good and the bad ones on its first page, and
 
 test('the heavy document has 40 pages', async () => {
   assert.equal((await PDFDocument.load(await heavyPages())).getPageCount(), 40);
+});
+
+test('the document of the search has a page turned by the file, and one of another size', async () => {
+  const pages = (await PDFDocument.load(await searchPages())).getPages();
+
+  assert.equal(pages.length, 40);
+  assert.equal(pages[NEEDLES.landscape - 1].getWidth(), 842);
+  assert.equal(pages[NEEDLES.turned - 1].getRotation().angle, 90);
 });

@@ -17,7 +17,7 @@ import {
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
-import type { HostApi, HostInputs, HostState } from '../../../contract/host-api';
+import type { HostApi, HostInputs, HostSearch, HostState } from '../../../contract/host-api';
 
 /** The inputs as in a viewer without them, for those that a test does not name. */
 const DEFAULTS: Required<HostInputs> = {
@@ -88,6 +88,8 @@ export class Host implements HostApi {
     // Angular adds the viewer a moment after `open()`.
     const viewer = this.viewer();
     const error = viewer?.error();
+    const hits = viewer?.search.hits() ?? [];
+    const current = viewer?.search.current() ?? null;
     return {
       page: this.page(),
       zoom: this.zoom(),
@@ -98,6 +100,13 @@ export class Host implements HostApi {
       progress: viewer?.progress() ?? null,
       effectiveZoom: viewer?.effectiveZoom() ?? 1,
       downloading: viewer?.downloading() ?? false,
+      search: {
+        status: viewer?.search.status() ?? 'idle',
+        hits: hits.length,
+        current,
+        page: current === null ? null : hits[current].page,
+        missing: viewer?.search.missing() ?? 0,
+      },
       outputs: this.outputs,
     };
   }
@@ -108,6 +117,18 @@ export class Host implements HostApi {
 
   async download(fileName?: string): Promise<boolean> {
     return (await this.viewer()?.download(fileName)) ?? false;
+  }
+
+  search({ move, ...settings }: HostSearch): void {
+    const search = this.viewer()?.search;
+    if (!search) return;
+    const { query, matchCase, matchAccents, wholeWord, highlightAll } = settings;
+    if (query !== undefined) search.query.set(query);
+    if (matchCase !== undefined) search.matchCase.set(matchCase);
+    if (matchAccents !== undefined) search.matchAccents.set(matchAccents);
+    if (wholeWord !== undefined) search.wholeWord.set(wholeWord);
+    if (highlightAll !== undefined) search.highlightAll.set(highlightAll);
+    if (move) search[move]();
   }
 
   submit(password: string): void {

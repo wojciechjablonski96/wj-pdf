@@ -1,0 +1,56 @@
+---
+title: Search
+description: Find a text in the whole document, mark it, and go from one hit to the next.
+---
+
+import Example from '../../../components/Example.astro';
+
+The search of the browser finds only the pages near the window, since the others are not in the DOM. `viewer.search` looks in the whole document.
+
+<Example name="search" title="A document with a search made by the app" />
+
+## Marking and going
+
+- **Writing `query` marks what it finds, and does not move the document.** So the app can open a document with a word already marked, on the page that it wants.
+- **`next()` and `previous()` go to a hit.** The first one is looked for from the current page. After the last hit comes the first.
+- Both can be called at once, as in `query.set('box'); next()`. When the page of the hit is not read yet, the viewer goes there as soon as it is, unless the reader has moved meanwhile.
+- An empty `query` takes the marks away.
+- When `src` changes, `query` stays, and is looked for in the new document.
+
+```ts
+readonly viewer = viewChild.required(WjPdfViewer);
+
+showTotal() {
+  const { search } = this.viewer();
+  search.query.set('total');
+  search.wholeWord.set(true);
+  search.next();
+}
+```
+
+## What is found
+
+- Capital and small letters are the same, and so are letters with and without accents: `cafe` finds "Café". `matchCase` and `matchAccents` make them different.
+- `wholeWord` leaves out what is inside a longer word.
+- A word broken by a hyphen at the end of a line is found whole, and words on two lines are found with a blank between them.
+- Straight quotes find the curly ones, and a hyphen finds the dashes.
+
+## While it reads
+
+The first query reads the text of all pages, starting from the current one. The hits arrive meanwhile: `status()` is `'searching'` until all pages are read. **A document that arrives in pieces is then downloaded whole.**
+
+`missing()` counts the pages that can have more hits, because they could not be searched, or not whole. When it is not 0, tell the reader. It happens with:
+
+- a page whose text cannot be read, or is over 200,000 characters;
+- the pages after the first million hits;
+- the pages after the first 30 million characters, about ten thousand full pages.
+
+## What it does not do
+
+- A query has at most 200 characters, or fewer when some of them stand for many, such as `ﷺ`. A longer one is `'done'` with no hits, and a warning in the console in development mode.
+- A text that begins on a page and ends on the next one is not found.
+- A scanned page is a picture: it has no text to find.
+- Texts written from right to left are not supported yet.
+- At most 2,000 hits are marked on one page. `hits()` has them all.
+
+The colours of the marks are among the [CSS properties](../../look/colours/). A browser without the [CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API) goes to the hits without marking them.

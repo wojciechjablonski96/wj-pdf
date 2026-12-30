@@ -1,0 +1,31 @@
+<form class="example-bar" role="search" (submit)="$event.preventDefault(); viewer.search.next()">
+  <label>
+    Find
+    <input
+      autocomplete="off"
+      type="search"
+      [value]="viewer.search.query()"
+      (input)="find(viewer.search, $event)"
+    />
+  </label>
+  <button type="button" (click)="viewer.search.previous()">Previous</button>
+  <button type="submit">Next</button>
+  <label>
+    <input
+      type="checkbox"
+      [checked]="viewer.search.matchCase()"
+      (change)="viewer.search.matchCase.set(!viewer.search.matchCase())"
+    />
+    Match case
+  </label>
+  <label>
+    <input
+      type="checkbox"
+      [checked]="viewer.search.wholeWord()"
+      (change)="viewer.search.wholeWord.set(!viewer.search.wholeWord())"
+    />
+    Whole words
+  </label>
+  <span role="status">{{ found(viewer.search) }}</span>
+</form>
+<wj-pdf-viewer #viewer src="sample.pdf" />

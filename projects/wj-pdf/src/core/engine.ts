@@ -7,6 +7,8 @@ import { Download } from './download';
 import { DrawScale } from './draw-scale';
 import { withoutSecrets, type WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
+import { Follower } from './follower';
+import { HitMarks } from './hit-marks';
 import {
   clampScale,
   documentHeight,
@@ -21,7 +23,6 @@ import {
   type PageRange,
   type Size,
 } from './layout';
-import { LinkFollower } from './link-follower';
 import {
   Loader,
   type LoadState,
@@ -32,12 +33,15 @@ import {
 } from './loader';
 import { mountPage } from './mounted-page';
 import { PageExchange } from './page-exchange';
-import { pageSize } from './page-viewport';
+import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
+import { pageSize, pageViewport } from './page-viewport';
 import { Place } from './place';
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
+import { Search, type WjPdfHit } from './search';
 import { NO_PAGES } from './selected-pages';
 import { dropSelection, followSelection } from './selection';
+import { SideScroll } from './side-scroll';
 import { batch, computed, signal, untracked, type Signal } from './signals';
 import { copyOf, isSameSource } from './source';
 import type { Watch } from './watch';
@@ -93,6 +97,9 @@ export interface MountedPage {
   readonly height: number;
 }
 
+/** How long the search waits for the drawings before each page that it reads, in milliseconds. */
+const DRAWING_WAIT = 500;
+
 const NO_SIZES: readonly Size[] = [];
 const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
 
@@ -143,6 +150,8 @@ export class Engine {
   private scroller: HTMLElement | null = null;
   private focus: FocusKeeper | null = null;
   private closeDocument: () => void = () => undefined;
+  /** Where the last hit is, from 0. */
+  private hitPage = 0;
 
   private readonly ready: Signal<ReadyState | null> = computed(() => {
     const state = this.loader.state();
@@ -212,9 +221,10 @@ export class Engine {
     pageOffsets(this.sizes(), this.effectiveZoom()),
   );
   private readonly place: Place = new Place(this.offsets, this.windowHeight);
-  private readonly links = new LinkFollower(this.place, (target, page) =>
-    untracked(() => batch(() => this.goToTarget(target, page))),
-  );
+  /** Who is brought somewhere by a link or by the search. */
+  private readonly follower = new Follower(this.place);
+  private readonly side = new SideScroll(this.place);
+  private readonly marks = new HitMarks();
   private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
 
   private readonly range = computed(
@@ -252,6 +262,9 @@ export class Engine {
     return pages;
   });
 
+  /** The search in the whole document, which the app drives. */
+  readonly search: Search;
+
   private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
   /** The zoom to draw for, or 0 for a viewer that was never seen. */
   private readonly zoomToDraw = computed(() => (this.windowWidth() > 0 ? this.effectiveZoom() : 0));
@@ -264,6 +277,13 @@ export class Engine {
   ) {
     this.loader = new Loader(config);
     this.progress = this.loader.progress;
+    this.search = new Search({
+      document: this.document,
+      place: this.place,
+      show: (hit, shown) => this.showHit(hit, shown),
+      drawn: () => this.queue.rest(DRAWING_WAIT),
+      warn: config.warn,
+    });
   }
 
   /** Starts everything, in a scroller that is in the DOM. Returns what stops everything. */
@@ -329,6 +349,7 @@ export class Engine {
         // Only the height: a new width would make a layout that is not in the DOM.
         this.windowHeight.set(this.scroller.clientHeight);
         this.restore(this.scroller);
+        this.scrollAside(this.scroller);
         this.focus?.check();
       }
     });
@@ -399,7 +420,7 @@ export class Engine {
   }
 
   private close(): void {
-    this.links.forget();
+    this.forgetMoves();
     this.closeDocument();
     this.closeDocument = () => undefined;
     this.lateSizes.set(NO_LATE_SIZES);
@@ -421,9 +442,79 @@ export class Engine {
   }
 
   private go(page: number, position = 0): void {
-    this.links.forget();
+    this.forgetMoves();
     this.place.goTo(page, position);
     this.settle();
+  }
+
+  /** The reader goes somewhere else: what is on its way must not bring them back. */
+  private forgetMoves(): void {
+    this.follower.forget();
+    this.search.forgetMove();
+    this.side.forget();
+  }
+
+  private followLink(document: PDFDocumentProxy, target: Target): void {
+    this.forgetMoves();
+    // Only the page tells where the numbers of the file are.
+    this.follower.follow(document.getPage(target.index + 1), (page) =>
+      untracked(() => batch(() => this.goToTarget(target, page))),
+    );
+  }
+
+  /** Reads the page of the hit again: it may never have been in the DOM. Returns what stops it. */
+  private showHit(hit: WjPdfHit, shown: () => void): () => void {
+    const document = untracked(this.document);
+    if (!document) {
+      return () => undefined;
+    }
+    const { signal: never } = new AbortController();
+    return this.follower.follow(readPage(document, hit.page - 1, never), (read) =>
+      untracked(() =>
+        batch(() => {
+          this.goToHit(hit, read);
+          shown();
+        }),
+      ),
+    );
+  }
+
+  /** Brings a hit to the middle of the window, if it is not near it already. */
+  private goToHit(hit: WjPdfHit, read: ReadPage | null): void {
+    const index = hit.page - 1;
+    if (read) {
+      this.keepSize(index, pageSize(read.page));
+    }
+    const part = read && placeOf(read, hit, pageViewport(read.page, 1, this.turn()));
+    this.side.forget();
+    if (!part || this.zoom() === 'page-fit') {
+      this.place.goTo(hit.page);
+      this.settle();
+      return;
+    }
+    this.goToPart(index, part);
+    if (this.scroller) {
+      this.hitPage = index;
+      this.side.ask(this.scroller, part);
+      this.scrollAside(this.scroller);
+    }
+  }
+
+  private goToPart(index: number, { top, bottom }: PagePart): void {
+    const offsets = this.offsets();
+    // Of a hidden window, the last height.
+    const height = this.windowHeight() || this.fullHeight();
+    const line = pageTop(offsets, index) + ((top + bottom) / 2) * pageHeight(offsets, index);
+    const inWindow = (line - this.place.top()) / height;
+    if (!(inWindow > 0.25 && inWindow < 0.75)) {
+      this.place.scrollTo(line - height / 2);
+    }
+    this.settle();
+  }
+
+  private scrollAside(scroller: HTMLElement): void {
+    const host = [...this.hosts].find(([, index]) => index === this.hitPage)?.[0];
+    this.side.apply(scroller, host);
   }
 
   /** Goes where a link says, or to the start of its page when that is not known. */
@@ -541,6 +632,8 @@ export class Engine {
     let drawn: PDFDocumentProxy | null = null;
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
+      this.watch(this.search.asked, () => this.search.update()),
+      this.watch(this.search.marks, (marks) => this.marks.update(marks)),
       // A new object each time: the app may give twice the same wrong page.
       this.watch(
         () => ({ known: this.exchange.known(), page: this.place.page() }),
@@ -591,7 +684,8 @@ export class Engine {
         this.config.warn?.(
           `The text of page ${index + 1} cannot be selected: ${String(withoutSecrets(cause))}`,
         ),
-      follow: (target) => this.links.follow(document, target),
+      textShown: (text) => this.marks.add(index, text),
+      follow: (target) => this.followLink(document, target),
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),
     });
@@ -612,6 +706,7 @@ export class Engine {
     untracked(() =>
       batch(() => {
         this.close();
+        this.search.update();
         this.exchange.forget();
         this.applied = null;
         this.scroller = null;

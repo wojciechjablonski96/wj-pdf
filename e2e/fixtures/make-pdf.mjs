@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
+import { NEEDLES, SEARCH_LINES } from './search-source.mjs';
 
 const FOLDER = new URL('./generated/', import.meta.url);
 
@@ -245,10 +246,34 @@ export async function linkPages() {
   return document.save();
 }
 
+/**
+ * 40 pages, whose texts are in search-source.mjs. The needles are at the edges of their pages, and far
+ * from each other: the page of the next one is not in the DOM.
+ */
+export async function searchPages() {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.TimesRoman);
+  const pages = Array.from({ length: 40 }, (_, index) =>
+    document.addPage(index + 1 === NEEDLES.landscape ? [842, 595] : A4),
+  );
+  const write = (page, text, x, y, more) => page.drawText(text, { x, y, size: 12, font, ...more });
+  pages.forEach((page, index) => write(page, `Page ${index + 1}`, 40, page.getHeight() / 2));
+  SEARCH_LINES.forEach((line, index) => write(pages[0], line, 40, 780 - index * 15));
+  const needle = (page, x, y, more) => write(pages[page - 1], 'the needle', x, y, more);
+  needle(NEEDLES.top, 40, 830);
+  needle(NEEDLES.right, 480, 300);
+  needle(NEEDLES.end, 40, 4);
+  needle(NEEDLES.landscape, 700, 100);
+  pages[NEEDLES.turned - 1].setRotation(degrees(90));
+  needle(NEEDLES.turned, 300, 500, { rotate: degrees(90) });
+  return document.save();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
   writeFileSync(new URL('mixed.pdf', FOLDER), await mixedPages());
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
   writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
+  writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
 }

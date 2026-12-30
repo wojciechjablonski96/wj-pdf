@@ -241,6 +241,21 @@
 }
 
 /*
+ * What the search finds. The names are those of the engine. The letters are those of the drawing, dark
+ * under any colour. The line tells the current one to who does not tell the two colours apart.
+ */
+.wj-pdf-text ::highlight(wj-pdf-hit) {
+  color: transparent;
+  background-color: var(--global--wj-pdf-hit-background, rgb(255 205 60 / 65%));
+}
+
+.wj-pdf-text ::highlight(wj-pdf-current-hit) {
+  color: transparent;
+  background-color: var(--global--wj-pdf-current-hit-background, rgb(255 140 0 / 80%));
+  text-decoration: underline 2px var(--global--wj-pdf-current-hit-underline-color, rgb(140 50 0));
+}
+
+/*
  * The links, over the text. The file has already drawn them: here are the areas that take the pointer,
  * one for each line of a link.
  */
@@ -295,6 +310,15 @@
 
   .wj-pdf-text ::selection {
     background: color-mix(in srgb, Highlight 50%, transparent);
+  }
+
+  .wj-pdf-text ::highlight(wj-pdf-hit) {
+    background-color: color-mix(in srgb, Mark 50%, transparent);
+  }
+
+  .wj-pdf-text ::highlight(wj-pdf-current-hit) {
+    background-color: color-mix(in srgb, Highlight 50%, transparent);
+    text-decoration-color: Highlight;
   }
 
   .wj-pdf-links > a:focus-visible > span {

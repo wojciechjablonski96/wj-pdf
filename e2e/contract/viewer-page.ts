@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { HostCommands, HostInputs, HostRotation, HostState } from './host-api';
+import type { HostCommands, HostInputs, HostRotation, HostSearch, HostState } from './host-api';
 
 export const MIXED = '/fixtures/mixed.pdf';
 export const SMALL = '/fixtures/small.pdf';
@@ -11,6 +11,7 @@ export const ENCRYPTED = '/fixtures/encrypted.pdf';
 export const TEXT = '/fixtures/text.pdf';
 export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
+export const SEARCH = '/fixtures/search.pdf';
 export const HEAVY = '/fixtures/heavy.pdf';
 
 /** The bytes of a document, as they are on the disk. */
@@ -78,6 +79,17 @@ export interface InkUnderText {
   readonly covered: number;
 }
 
+/** The current hit of the search. The numbers are pixels of the window of the viewer. */
+export interface CurrentHit {
+  readonly text: string;
+  /** Its middle. */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly isInside: boolean;
+}
+
 /** The app of a framework, open in a browser. It knows the names of `viewer.css`, which all share. */
 export class ViewerPage {
   /** Errors of the console and of the page. */
@@ -134,6 +146,72 @@ export class ViewerPage {
 
   download(fileName?: string): Promise<boolean> {
     return this.page.evaluate((given) => window.host.download(given), fileName);
+  }
+
+  search(asked: HostSearch): Promise<void> {
+    return this.page.evaluate((given) => window.host.search(given), asked);
+  }
+
+  /** Looks for a text in the whole document. Returns how many hits there are. */
+  async find(asked: HostSearch): Promise<number> {
+    await this.search(asked);
+    await expect.poll(async () => (await this.get()).search.status).toBe('done');
+    return (await this.get()).search.hits;
+  }
+
+  /** The texts that are marked: the current hit, or the others. */
+  marks(name: 'wj-pdf-hit' | 'wj-pdf-current-hit'): Promise<string[]> {
+    return this.page.evaluate((which) => {
+      const texts = ([...(CSS.highlights.get(which) ?? [])] as StaticRange[]).map((range) => {
+        const live = document.createRange();
+        live.setStart(range.startContainer, range.startOffset);
+        live.setEnd(range.endContainer, range.endOffset);
+        return live.toString();
+      });
+      return texts;
+    }, name);
+  }
+
+  /** Goes to the next hit, and waits until the reader sees it. */
+  async nextHit(move: 'next' | 'previous' = 'next'): Promise<CurrentHit> {
+    const before = await this.currentHit();
+    await this.search({ move });
+    const isNew = async () => {
+      const hit = await this.currentHit();
+      return hit !== null && hit.isInside && JSON.stringify(hit) !== JSON.stringify(before);
+    };
+    await expect.poll(isNew, { timeout: 10_000 }).toBe(true);
+    return (await this.currentHit())!;
+  }
+
+  currentHit(): Promise<CurrentHit | null> {
+    return this.page.evaluate(() => {
+      const [range] = [...(CSS.highlights.get('wj-pdf-current-hit') ?? [])] as StaticRange[];
+      const scroller = document.querySelector('.wj-pdf-scroller');
+      if (!range?.startContainer.isConnected || !scroller) return null;
+      const live = document.createRange();
+      live.setStart(range.startContainer, range.startOffset);
+      live.setEnd(range.endContainer, range.endOffset);
+      const box = live.getBoundingClientRect();
+      const edges = scroller.getBoundingClientRect();
+      const [left, top] = [box.left - edges.left, box.top - edges.top];
+      // WebKit cuts the scroll to a whole pixel.
+      const isInside =
+        left >= -1 &&
+        top >= -1 &&
+        left + box.width <= scroller.clientWidth + 1 &&
+        top + box.height <= scroller.clientHeight + 1;
+      const middle = { x: left + box.width / 2, y: top + box.height / 2 };
+      return { text: live.toString(), ...middle, width: box.width, height: box.height, isInside };
+    });
+  }
+
+  /** The colours where the current hit is. */
+  async coloursOfHit(): Promise<{ paper: Colour; darkest: Colour }> {
+    const { x, y, width, height } = (await this.currentHit())!;
+    const edges = (await this.page.locator('.wj-pdf-scroller').boundingBox())!;
+    const [left, top] = [edges.x + x - width / 2, edges.y + y - height / 2];
+    return this.coloursAt({ x: left, y: top, width, height });
   }
 
   submit(password: string): Promise<void> {

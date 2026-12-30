@@ -44,6 +44,12 @@ Signals to read:
 | `effectiveZoom()` | `number`             | The zoom in use, where 1 is 100 %, also when `zoom` is a word                     |
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 
+What is not a signal:
+
+| Member   | Type          | What it is                                                     |
+| :------- | :------------ | :------------------------------------------------------------- |
+| `search` | `WjPdfSearch` | Looks for a text in the document. See [Search](../reading/search/) |
+
 Methods:
 
 | Method                  | Gives                         | What it does                                                                                         |
@@ -180,6 +186,50 @@ A number, where 1 is 100 %, or one of these:
 ### `WjPdfRotation`
 
 `0 | 90 | 180 | 270`: degrees, clockwise.
+
+## Search
+
+### `WjPdfSearch`
+
+Signals to write, which are not inputs of the viewer:
+
+| Signal         | Type      | At the start | What it is                                              |
+| :------------- | :-------- | :----------- | :------------------------------------------------------ |
+| `query`        | `string`  | `''`         | What to look for, up to 200 characters                  |
+| `matchCase`    | `boolean` | `false`      | Whether `a` and `A` are different                       |
+| `matchAccents` | `boolean` | `false`      | Whether `e` and `é` are different                       |
+| `wholeWord`    | `boolean` | `false`      | Whether a hit inside a longer word does not count       |
+| `highlightAll` | `boolean` | `true`       | Marks every hit, and not only the current one           |
+
+Signals to read:
+
+| Signal      | Type                  | What it is                                                                             |
+| :---------- | :-------------------- | :------------------------------------------------------------------------------------- |
+| `hits()`    | `readonly WjPdfHit[]` | In the order of the document. While the search goes on, those found until now          |
+| `current()` | `number \| null`      | The place in `hits()` of the current one, from 0                                       |
+| `status()`  | `WjPdfSearchStatus`   | Whether the search goes on                                                             |
+| `missing()` | `number`              | How many pages could not be searched, or not whole: they may have more hits            |
+
+| Method       | What it does                                                                              |
+| :----------- | :---------------------------------------------------------------------------------------- |
+| `next()`     | Goes to the next hit, or from the last one to the first. The first time, from the current page |
+| `previous()` | Goes to the hit before, or from the first one to the last                                 |
+
+### `WjPdfHit`
+
+| Property | Type     | What it is                                                                                             |
+| :------- | :------- | :----------------------------------------------------------------------------------------------------- |
+| `page`   | `number` | From 1                                                                                                 |
+| `start`  | `number` | Where it begins, in characters of the text of the page as pdf.js reads it: another version may count differently |
+| `end`    | `number` | After the last character                                                                               |
+
+### `WjPdfSearchStatus`
+
+| Value         | What it is                                        |
+| :------------ | :------------------------------------------------ |
+| `'idle'`      | There is no query, or no open document            |
+| `'searching'` | Not all pages are searched yet                    |
+| `'done'`      | All pages are searched, but for those `missing()`. Also of a query that is too long, with no hits |
 
 ## Errors
 

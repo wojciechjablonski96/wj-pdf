@@ -124,7 +124,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   ends at the 50th page, and the docs say so.
 - **D11. Search keeps the text by page in the engine.** Hits are page and character range, so they exist for pages that are
   not mounted. A mounted page paints its own hits with the CSS Custom Highlight API. The highlight is one for the whole
-  browser page, and each viewer adds and removes its own ranges.
+  browser page, and each viewer adds and removes its own ranges. The search reads the text out of the queue of the drawings, but waits for them, at most half a second
+  for each page, unless the reader is going to a hit.
 - **D12. Toolbar, outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), and
   use only its public members. An app that does not use them does not download them.
 - **D13. One package per framework.** `@wojciechjablonski/pdf-viewer-angular`, then `pdf-viewer-react`
@@ -424,7 +425,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 10: Rotation and page fit
 
 - **Depends on:** 8, 9.
-- **Files:** `core/layout.ts`, `core/place.ts`, `core/engine.ts`, `core/mounted-page.ts`, `core/destinations.ts`, `core/link-follower.ts`,
+- **Files:** `core/layout.ts`, `core/place.ts`, `core/engine.ts`, `core/mounted-page.ts`, `core/destinations.ts`, `core/link-follower.ts` (now `core/follower.ts`),
   `core/viewer.css`, `ng/viewer.ts`, `public-api.ts`, `e2e/contract/rotation.spec.ts`.
 - **Do:** D16, as in [the analysis](analysis/10-rotation.md). `rotation`, added to the rotation written in the page, and `zoom="page-fit"`, which shows the whole current page.
 - **Fixtures:** the pages rotated in the file of step 8; in the document of step 9, a word at the place of each target.
@@ -454,16 +455,18 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 12: Search
 
 - **Depends on:** 11, its first three parts.
-- **Files:** `core/search.ts`, `core/engine.ts`, `core/viewer.css`, `ng/viewer.ts`, `public-api.ts`, `e2e/contract/search.spec.ts`.
+- **Files:** in [the analysis](analysis/12-search.md). Two pull requests: the engine with `viewer.search`, then the bar.
 - **Do:** D11. `viewer.search` with the writable signals `query: string`, `matchCase: boolean`, `matchAccents: boolean`, `wholeWord: boolean`,
   `highlightAll: boolean`, the readable ones
-  `hits: readonly { page, start, end }[]`, `current: number | null`, `status: 'idle' | 'searching' | 'done'`, and `next()` and `previous()`.
-  `cafe` finds `café` unless `matchAccents` is on. With `highlightAll` off only the current hit is marked. The toolbar gets its button.
+  `hits: readonly { page, start, end }[]`, `current: number | null`, `status: 'idle' | 'searching' | 'done'`, `missing: number`, and `next()` and `previous()`.
+  `query` marks, and only `next()` and `previous()` move the document.
+  `cafe` finds `café` unless `matchAccents` is on. `highlightAll` is on by default; off, only the current hit is marked. The toolbar gets its button and its bar, with the command `search`,
+  `searchOpen` and `openSearch()`.
 - **Fixtures:** accents, hits across lines and hyphens.
 - **Test:** each fixture; each switch alone; a new query cancels the old one; next wraps around; a hit on a page not mounted is shown after `next()`; two viewers
   on one page do not touch each other's hits.
-- **Done when:** the contract tests pass, and in Chromium on CI a search over the 500 pages takes less than 5 s with no gap between frames over
-  100 ms.
+- **Done when:** the contract tests pass, and in the bench (`npm run bench -- search`) ten hits in 500 pages take less than 5 s, with no gap between frames over
+  100 ms, and the first ink while the search reads is within 10 % of that without. The times are not in the contract tests: the machine of CI is shared.
 
 ### Step 13: Outline
 

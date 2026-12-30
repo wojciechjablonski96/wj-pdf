@@ -15,7 +15,7 @@ test('the list opens each example, with its title', async ({ example, page }) =>
   // An address that does not exist goes to the list.
   await example.page.goto('#/nothing');
   const links = page.getByRole('link');
-  await expect(links).toHaveCount(8);
+  await expect(links).toHaveCount(9);
 
   for (const title of await links.allTextContents()) {
     await page.getByRole('link', { name: title }).click();
@@ -113,6 +113,23 @@ test('own toolbar: every button works', async ({ example, page }) => {
   const download = page.waitForEvent('download');
   await example.button('Download').click();
   expect((await download).suggestedFilename()).toBe('Numbers and shapes.pdf');
+});
+
+test('search: finds, goes on, and says how many', async ({ example, page }) => {
+  await example.open('search');
+  await example.expectPage(COVER);
+  const found = page.getByRole('status');
+  await page.getByLabel('Find').fill('two waves');
+  await expect(found).toHaveText(/^1 of \d+, page \d+$/);
+  await page.keyboard.press('Enter');
+  await expect(found).toHaveText(/^2 of/);
+  await example.button('Previous').click();
+  await expect(found).toHaveText(/^1 of/);
+
+  await page.getByLabel('Match case').check();
+  await expect(found).toHaveText('Not found');
+  await page.getByLabel('Find').fill('');
+  await expect(found).toHaveText('');
 });
 
 test('password: asks again after a wrong one', async ({ example, page }) => {

@@ -95,6 +95,22 @@ export class Place {
   }
 
   /**
+   * Goes to a scroll position of the newest layout, as if the reader had scrolled there. When it is there
+   * already, as with a document that is all in the window, the page stays.
+   */
+  scrollTo(top: number): void {
+    untracked(() => {
+      const offsets = this.offsets();
+      const position = clamp(top, 0, this.endOf(offsets));
+      if (Math.abs(position - this.top()) <= ROUNDING) {
+        return;
+      }
+      this.awaitingRestore = true;
+      this.anchor.set(this.anchorAt(position, offsets));
+    });
+  }
+
+  /**
    * The newest layout is in the DOM. Returns the scroll position to set, which is the given one
    * when the place is already right. Moves the anchor when the reader has scrolled, with the event
    * still on its way.
@@ -134,8 +150,7 @@ export class Place {
     if (isSeen || this.awaitingRestore || this.isHidden()) {
       return;
     }
-    const isLast = this.endOf(this.rendered) - top <= ROUNDING;
-    this.anchor.set(isLast ? this.lastAnchor() : this.anchorAt(top));
+    this.anchor.set(this.anchorAt(top, this.rendered));
     this.seenTop = top;
   }
 
@@ -160,19 +175,18 @@ export class Place {
     return Math.max(0, documentHeight(offsets) - this.windowHeight());
   }
 
-  private anchorAt(top: number): Anchor {
-    const index = pageAt(this.rendered, top);
-    const above = top - this.rendered[index];
+  private anchorAt(top: number, offsets: Float64Array): Anchor {
+    if (this.endOf(offsets) - top <= ROUNDING) {
+      // At the end the page is the last one, also when it is shorter than the window.
+      return { index: Math.max(0, pageCount(offsets) - 1), part: 1, before: GAP };
+    }
+    const index = pageAt(offsets, top);
+    const above = top - offsets[index];
     const before = Math.min(above, GAP);
     return {
       index,
-      part: clamp((above - before) / pageHeight(this.rendered, index), 0, 1),
+      part: clamp((above - before) / pageHeight(offsets, index), 0, 1),
       before,
     };
-  }
-
-  /** At the end of the scroll the page is the last one, also when it is shorter than the window. */
-  private lastAnchor(): Anchor {
-    return { index: pageCount(this.rendered) - 1, part: 1, before: GAP };
   }
 }

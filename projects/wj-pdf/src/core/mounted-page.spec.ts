@@ -111,6 +111,26 @@ it('mountPage draws the page, and tells its size', async () => {
   expect(failed).not.toHaveBeenCalled();
 });
 
+it('mountPage lets the queue rest only after the first drawing', async () => {
+  const queue = new RenderQueue(() => 0);
+  // A framework tells of the changes later.
+  let tellFirst: () => void = () => undefined;
+  const lateWatch: Watch = (read, act) => {
+    tellFirst = () => act(read());
+    return () => undefined;
+  };
+  mount({ queue, watch: lateWatch });
+  const rested = vi.fn();
+  void queue.rest(60_000).then(rested);
+  await vi.waitFor(() => expect(sized).toHaveBeenCalled(), 10_000);
+  await pause(20);
+  expect(rested).not.toHaveBeenCalled();
+  expect(canvas()).toBeNull();
+  tellFirst();
+  await vi.waitFor(() => expect(rested).toHaveBeenCalled(), 20_000);
+  expect(canvas()?.width).toBe(793);
+});
+
 it('mountPage puts everything in one sheet, which knows the sides that the file gives', async () => {
   const page = await pdf.getPage(2);
   const dest = [2, { name: 'Fit' }];

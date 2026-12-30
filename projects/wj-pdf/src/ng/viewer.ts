@@ -28,6 +28,7 @@ import {
 import type { WjPdfError } from '../core/errors';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
 import type { WjPdfRotation } from '../core/rotation';
+import type { WjPdfSearch } from '../core/search';
 import { PageHost } from './page-host';
 import { warnWhen, WJ_PDF_CONFIG } from './provide';
 import { watchIn } from './watch';
@@ -103,6 +104,8 @@ export class WjPdfViewer {
   readonly effectiveZoom: Signal<number> = this.engine.effectiveZoom;
   /** A download is on its way: the file is given to the reader when all of it has arrived. */
   readonly downloading: Signal<boolean> = this.engine.downloading;
+  /** The search in the document: what to look for, what is found, and how to go from one to the next. */
+  readonly search: WjPdfSearch = this.engine.search;
 
   constructor() {
     const { engine } = this;

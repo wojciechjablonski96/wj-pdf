@@ -28,7 +28,12 @@ export default defineConfig({
         },
         {
           label: 'Reading',
-          items: ['reading/page-and-zoom', 'reading/links-and-text', 'reading/place'],
+          items: [
+            'reading/page-and-zoom',
+            'reading/search',
+            'reading/links-and-text',
+            'reading/place',
+          ],
         },
         { label: 'Toolbar', items: ['toolbar/ready', 'toolbar/own'] },
         { label: 'Look', items: ['look/colours', 'look/material'] },

@@ -32,6 +32,17 @@ export interface HostInputs {
   readonly fullscreen?: boolean;
 }
 
+/** What the app asks to the search of the viewer. Those not named stay as they are. */
+export interface HostSearch {
+  readonly query?: string;
+  readonly matchCase?: boolean;
+  readonly matchAccents?: boolean;
+  readonly wholeWord?: boolean;
+  readonly highlightAll?: boolean;
+  /** Goes to another hit, after the rest. */
+  readonly move?: 'next' | 'previous';
+}
+
 /** Only plain data: it goes from the page to the test. */
 export interface HostState {
   /** The models, as the app sees them. */
@@ -45,6 +56,14 @@ export interface HostState {
   readonly progress: number | null;
   readonly effectiveZoom: number;
   readonly downloading: boolean;
+  /** How many hits there are, and which one is the current one. */
+  readonly search: {
+    readonly status: string;
+    readonly hits: number;
+    readonly current: number | null;
+    readonly page: number | null;
+    readonly missing: number;
+  };
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
    * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
@@ -69,6 +88,7 @@ export interface HostApi {
   goTo(page: number, position?: number): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string): Promise<boolean>;
+  search(asked: HostSearch): void;
   /** Answers to the last `passwordRequired`. */
   submit(password: string): void;
   close(): void;

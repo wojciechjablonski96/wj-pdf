@@ -38,6 +38,26 @@ export function emptyPages(
   ]);
 }
 
+/** Pages of 600 by 800 points, each with these lines: what to write, and the `Tm` of its place. */
+export function textPages(pages: readonly (readonly (readonly [string, string])[])[], more = '') {
+  const kids = pages.map((_, index) => `${4 + index * 2} 0 R`).join(' ');
+  return rawPdf([
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Count ${pages.length}/Kids[${kids}]>>`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    ...pages.flatMap((lines, index) => {
+      const draw = lines
+        .map(([text, place]) => `BT /F 1 Tf ${place} Tm (${text}) Tj ET`)
+        .join('\n');
+      return [
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Contents ${5 + index * 2} 0 R` +
+          `/Resources<</Font<</F 3 0 R>>>>${more}>>`,
+        `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`,
+      ];
+    }),
+  ]);
+}
+
 /** A page covered by a black image that declares these pixels, and has the data of a few of them. */
 export function blackImage(width: number, height: number): Uint8Array {
   const [draw, data] = ['600 0 0 450 0 0 cm /I Do', '00>'];

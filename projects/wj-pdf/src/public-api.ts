@@ -4,6 +4,7 @@ export type { WjPdfLoaded, WjPdfPageFailed, WjPdfZoom } from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
 export type { WjPdfRotation } from './core/rotation';
+export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';
 export type { WjPdfTexts } from './core/texts';
 export { WJ_PDF_IT } from './core/texts-it';
 export { provideWjPdf } from './ng/provide';

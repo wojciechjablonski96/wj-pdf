@@ -10,6 +10,7 @@ import { InputSignal } from '@angular/core';
 import { ModelSignal } from '@angular/core';
 import { OutputEmitterRef } from '@angular/core';
 import { Signal } from '@angular/core';
+import { WritableSignal } from '@angular/core';
 
 // @public
 export function provideWjPdf(config: WjPdfConfig): EnvironmentProviders;
@@ -49,6 +50,13 @@ export class WjPdfError extends Error {
 // @public
 export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
 
+// @public
+export interface WjPdfHit {
+    readonly end: number;
+    readonly page: number;
+    readonly start: number;
+}
+
 // @public (undocumented)
 export interface WjPdfLoaded {
     // (undocumented)
@@ -80,6 +88,24 @@ export interface WjPdfRequest {
 
 // @public
 export type WjPdfRotation = 0 | 90 | 180 | 270;
+
+// @public
+export interface WjPdfSearch {
+    readonly current: Signal<number | null>;
+    readonly highlightAll: WritableSignal<boolean>;
+    readonly hits: Signal<readonly WjPdfHit[]>;
+    readonly matchAccents: WritableSignal<boolean>;
+    readonly matchCase: WritableSignal<boolean>;
+    readonly missing: Signal<number>;
+    next(): void;
+    previous(): void;
+    readonly query: WritableSignal<string>;
+    readonly status: Signal<WjPdfSearchStatus>;
+    readonly wholeWord: WritableSignal<boolean>;
+}
+
+// @public
+export type WjPdfSearchStatus = 'idle' | 'searching' | 'done';
 
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
@@ -182,6 +208,7 @@ export class WjPdfViewer {
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly progress: Signal<number | null>;
     readonly rotation: ModelSignal<WjPdfRotation>;
+    readonly search: WjPdfSearch;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;

@@ -129,6 +129,42 @@ describe('RenderQueue', () => {
     expect(started).toEqual(['page 2']);
   });
 
+  it('rests when all is drawn, and at once when there is nothing', async () => {
+    let isResting = false;
+    await queue.rest(10_000);
+    add(0);
+    add(1);
+    const rest = queue.rest(10_000).then(() => (isResting = true));
+    await settle();
+    expect(isResting).toBe(false);
+    await finishAll();
+    await rest;
+    expect(started).toEqual(['page 0', 'page 1']);
+  });
+
+  it('rests after the drawings that are on their way', async () => {
+    const [first, second] = [queue.expect(), queue.expect()];
+    let isResting = false;
+    const rest = queue.rest(10_000).then(() => (isResting = true));
+    first();
+    first();
+    await settle();
+    expect(isResting).toBe(false);
+    add(0);
+    second();
+    await settle();
+    expect(isResting).toBe(false);
+    await finishAll();
+    await rest;
+  });
+
+  it('rests after a while when a job does not end', async () => {
+    add(0);
+    await settle();
+    await queue.rest(5);
+    expect(started).toEqual(['page 0']);
+  });
+
   it('starts again after it was empty', async () => {
     add(0);
     await finishAll();

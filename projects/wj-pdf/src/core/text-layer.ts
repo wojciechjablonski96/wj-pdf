@@ -8,6 +8,8 @@ import { startTimeLimit } from './time-limit';
 export interface TextOptions {
   /** The class of pdf.js, which only the loader imports. */
   readonly TextLayer: typeof TextLayer;
+  /** The text is in the DOM. Returns what to call when it goes away. */
+  readonly shown?: (container: HTMLElement) => () => void;
   /** The text cannot be read. Nothing of it stays. */
   readonly failed: (cause: unknown) => void;
   /** In milliseconds. After it the text counts as failed. */
@@ -25,6 +27,7 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
   const container = document.createElement('div');
   const stop = new AbortController();
   let isRemoved = false;
+  let gone: () => void = () => undefined;
 
   const run = async () => {
     const viewport = pageViewport(page, 1);
@@ -46,6 +49,7 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
     await Promise.race([layer.render(), stopped]);
     if (!isRemoved) {
       host.append(container);
+      gone = options.shown?.(container) ?? gone;
     }
   };
 
@@ -65,6 +69,8 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
     stopTimeLimit();
     // While a text is unfinished, pdf.js keeps a canvas in the `body`.
     stop.abort();
+    gone();
+    gone = () => undefined;
     container.remove();
   };
   return { promise, cancel };

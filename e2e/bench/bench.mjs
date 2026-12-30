@@ -2,7 +2,8 @@
 // `npm run bench`. Not for CI, whose machine is shared: compare only numbers of one run.
 //
 // The limits are for the first ink and for the scroll made by a script (docs/wj-pdf-plan.md, step 7),
-// with the text over the page in both viewers (step 8).
+// with the text over the page in both viewers (step 8). The search has its own, against ours without it
+// (step 12).
 import { spawn } from 'node:child_process';
 import { setTimeout as pause } from 'node:timers/promises';
 import { chromium } from 'playwright';
@@ -11,6 +12,8 @@ import { chromium } from 'playwright';
 const INK_RUNS = 15;
 const SCROLL_RUNS = 5;
 const DOCUMENTS = ['/fixtures/heavy.pdf', '/fixtures/text.pdf'];
+/** In 500 pages, ten have the needle. */
+const SEARCHED = '/fixtures/mixed.pdf';
 const WINDOW = { width: 1000, height: 900 };
 /** What is left by 16 px on each side, and by a scrollbar of 15 px. */
 const PAGE_WIDTH = WINDOW.width - 2 * 16 - 15;
@@ -30,12 +33,23 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
 const p95 = (values) => sorted(values)[Math.floor(values.length * 0.95)];
 const median = (values) => sorted(values)[values.length >> 1];
 
-/** Runs in the page before the app: opens the document at once, and waits for the first dark pixel. */
-function openAndWatch(src) {
+/**
+ * Runs in the page before the app: opens the document at once, looks for the query if there is one, and
+ * waits for the first dark pixel.
+ */
+function openAndWatch({ src, query }) {
+  let app;
   Object.defineProperty(window, 'host', {
     configurable: true,
+    get: () => app,
     set(host) {
+      app = host;
       host.open({ src });
+      // The framework adds the viewer a moment later.
+      const asking = setInterval(() => {
+        if (query) host.search({ query });
+        if (!query || host.get().search.status !== 'idle') clearInterval(asking);
+      }, 1);
     },
   });
   const copy = new OffscreenCanvas(40, 40);
@@ -96,12 +110,12 @@ async function ready(port, src) {
 }
 
 /** Opens the document in a new context, and gives the page to `measure` after the first ink. */
-async function withDocument({ browser, src, renderWorker }, { port }, measure) {
+async function withDocument({ browser, src, renderWorker, query }, { port }, measure) {
   const context = await browser.newContext({ viewport: WINDOW });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  await page.addInitScript(openAndWatch, src);
+  await page.addInitScript(openAndWatch, { src, query });
   await page.goto(`http://localhost:${port}/?renderWorker=${renderWorker}`);
   let result;
   try {
@@ -145,11 +159,63 @@ const measureScroll = (setting, viewer) =>
     return { script: frames, wheel };
   });
 
-/** The runs of each viewer. In turn each one goes first. */
-async function runsOf(count, measure) {
-  const runs = VIEWERS.map(() => []);
+/** Runs in the page: goes to ten hits, one after the other, as soon as each one is on its page. */
+async function goToTenHits() {
+  const start = performance.now();
+  let last = start;
+  let longest = 0;
+  let shown = 0;
+  window.host.search({ query: 'the needle', move: 'next' });
+  while (shown < 10 && last - start < 30_000) {
+    await new Promise(requestAnimationFrame);
+    const now = performance.now();
+    longest = Math.max(longest, now - last);
+    last = now;
+    const [range] = [...(CSS.highlights.get('wj-pdf-current-hit') ?? [])];
+    if (range?.startContainer.isConnected && window.host.get().search.current === shown) {
+      shown++;
+      window.host.search({ move: 'next' });
+    }
+  }
+  if (shown < 10) throw new Error(`${shown} hits`);
+  return { time: last - start, longest };
+}
+
+/** The search against its limits. */
+async function measureSearch(browser) {
+  const [ours] = VIEWERS;
+  for (const src of [...DOCUMENTS, SEARCHED]) {
+    const settings = [{ query: 'the needle' }, {}].map((more) => ({
+      ...{ browser, src, renderWorker: true },
+      ...more,
+    }));
+    const [searching, still] = await runsOf(INK_RUNS, settings, (setting) =>
+      measureInk(setting, ours),
+    );
+    const ratio = median(searching) / median(still);
+    console.log(
+      `${src}, first ink: ${median(searching).toFixed(1)} ms searching, ${median(still).toFixed(1)} ms`,
+      `without, ratio ${ratio.toFixed(2)}, limit 1.1${ratio > 1.1 ? ' MISSED' : ''}`,
+    );
+  }
+  const setting = { browser, src: SEARCHED, renderWorker: true };
+  const hits = [];
+  for (let run = 0; run < SCROLL_RUNS; run++) {
+    hits.push(await withDocument(setting, ours, (page) => page.evaluate(goToTenHits)));
+  }
+  const time = median(hits.map((run) => run.time));
+  const longest = Math.max(...hits.map((run) => run.longest));
+  console.log(
+    `${SEARCHED}, ten hits: ${time.toFixed(0)} ms, limit 5000${time > 5000 ? ' MISSED' : ''};`,
+    `longest frame ${longest.toFixed(1)} ms, limit 100${longest > 100 ? ' MISSED' : ''}`,
+  );
+}
+
+/** The runs of each of two. In turn each one goes first. */
+async function runsOf(count, two, measure) {
+  const runs = two.map(() => []);
   for (let run = 0; run < count; run++) {
-    for (const i of run % 2 ? [1, 0] : [0, 1]) runs[i].push(await measure(VIEWERS[i]));
+    for (const i of run % 2 ? [1, 0] : [0, 1]) runs[i].push(await measure(two[i]));
   }
   return runs;
 }
@@ -177,15 +243,19 @@ const servers = VIEWERS.map(({ folder, port }) =>
 let browser;
 try {
   browser = await chromium.launch();
-  await Promise.all(VIEWERS.flatMap(({ port }) => DOCUMENTS.map((src) => ready(port, src))));
+  await Promise.all(
+    VIEWERS.flatMap(({ port }) => [...DOCUMENTS, SEARCHED].map((src) => ready(port, src))),
+  );
   const settings = DOCUMENTS.flatMap((src) =>
     [true, false].map((renderWorker) => ({ browser, src, renderWorker })),
   );
   // The first run of all is slower, for reasons that are not of a viewer.
   for (const viewer of VIEWERS) await measureInk(settings[0], viewer);
-  for (const setting of settings) {
-    const ink = await runsOf(INK_RUNS, (viewer) => measureInk(setting, viewer));
-    const scroll = await runsOf(SCROLL_RUNS, (viewer) => measureScroll(setting, viewer));
+  await measureSearch(browser);
+  // Only the search: `npm run bench -- search`.
+  for (const setting of process.argv[2] === 'search' ? [] : settings) {
+    const ink = await runsOf(INK_RUNS, VIEWERS, (viewer) => measureInk(setting, viewer));
+    const scroll = await runsOf(SCROLL_RUNS, VIEWERS, (viewer) => measureScroll(setting, viewer));
     const { src, renderWorker } = setting;
     console.log(`\n${src}, render worker ${renderWorker ? 'on' : 'off'}, medians in ms`);
     console.table(Object.fromEntries([...rows(INK, ink), ...rows(SCROLL, scroll)]));
