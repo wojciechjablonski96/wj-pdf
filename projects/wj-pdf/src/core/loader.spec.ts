@@ -1,6 +1,6 @@
 import { GlobalWorkerOptions, version } from 'pdfjs-dist';
 
-import { falseCount } from '../../testing/raw-pdf';
+import { blackImage, falseCount } from '../../testing/raw-pdf';
 import type { LoaderConfig } from './config';
 import { Loader, type LoadState, type WjPdfPasswordRequest, type WjPdfSource } from './loader';
 
@@ -99,6 +99,16 @@ it('Loader opens a document, and says the size of page 1 at 96 pixels an inch', 
   expect(ready.firstPage.width).toBeCloseTo(A4.width, 3);
   expect(ready.firstPage.height).toBeCloseTo(A4.height, 3);
   expect(await draws(ready)).toBe(true);
+});
+
+it.each([
+  ['draws an image', 100, true],
+  // Without a limit, it took some gigabytes.
+  ['leaves out an image of more than 600 million pixels', 24_500, false],
+])('Loader %s', async (_, side, isDrawn) => {
+  const loader = loaderWith();
+  load(loader, blackImage(side, side));
+  expect(await draws(await reach(loader, 'ready'))).toBe(isDrawn);
 });
 
 describe('Loader, source', () => {
@@ -292,6 +302,40 @@ describe('Loader, failure', () => {
   ])('is told: %s', async (_, source, expected) => {
     expect(await failure(source)).toMatchObject(expected);
     await noWorkers();
+  });
+
+  it('opens a document with no headers, as an app without strict types can say', async () => {
+    const loader = loaderWith();
+    load(loader, { url: SMALL, headers: null } as unknown as WjPdfSource);
+    await reach(loader, 'ready');
+  });
+
+  it('does not tell the query of the address, which can be a key', async () => {
+    const error = await failure('/wj-test/private.pdf?token=s3cret#key=s3cret');
+    expect(error.message).toContain('/wj-test/private.pdf"');
+    expect(error.cause).toMatchObject({ name: 'ResponseException', status: 401 });
+    const { message, stack, cause } = error;
+    expect(`${message} ${stack} ${JSON.stringify(cause)} ${cause}`).not.toContain('s3cret');
+  });
+
+  it('does not tell a user name and a password in the address', async () => {
+    const { host } = location;
+    const error = await failure(`http://me:s3cret@${host}/wj-test/small.pdf`);
+    expect(error.message).toContain(`//${host}/wj-test/small.pdf`);
+    expect(`${error.message} ${JSON.stringify(error.cause)}`).not.toContain('s3cret');
+  });
+
+  // The browser would tell what it was given, and each browser in its own words.
+  it.each([
+    ['address', 'https:[bad?token=s3cret'],
+    ['address', { url: '//a.b:99999/?t="s3cret' }],
+    ['headers', { url: SMALL, headers: { Authorization: 'Bearer s3cret\nx' } }],
+  ])('tells only that it is not valid: %s', async (what, source) => {
+    const error = await failure(source);
+    expect(error.message).toMatch(
+      new RegExp(`^The ${what} of the document (is|are) not valid\\.$`),
+    );
+    expect(`${error.stack} ${(error.cause as Error).stack}`).not.toContain('s3cret');
   });
 
   it('is told when the files of pdf.js are of another version', async () => {

@@ -5,7 +5,7 @@ import { positionIn, type Target } from './destinations';
 import { dataOf, fileNameOf } from './document-data';
 import { Download } from './download';
 import { DrawScale } from './draw-scale';
-import type { WjPdfError } from './errors';
+import { withoutSecrets, type WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
 import {
   clampScale,
@@ -585,10 +585,12 @@ export class Engine {
       watch: this.watch,
       isOpen: () => untracked(this.document) === document,
       sized: (size) => this.keepSize(index, size),
-      failed: (cause) => this.events.pageFailed({ page: index + 1, cause }),
+      failed: (cause) => this.events.pageFailed({ page: index + 1, cause: withoutSecrets(cause) }),
       TextLayer,
       textFailed: (cause) =>
-        this.config.warn?.(`The text of page ${index + 1} cannot be selected: ${String(cause)}`),
+        this.config.warn?.(
+          `The text of page ${index + 1} cannot be selected: ${String(withoutSecrets(cause))}`,
+        ),
       follow: (target) => this.links.follow(document, target),
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),

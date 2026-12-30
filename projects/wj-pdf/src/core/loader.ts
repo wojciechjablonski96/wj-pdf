@@ -58,6 +58,12 @@ interface Listener {
  */
 const MAX_PAGES = 100_000;
 
+/**
+ * The pixels of an image, as the file declares them. pdf.js leaves out a larger one, and draws the
+ * rest of the page. A drawing of 841 by 1189 mm, scanned at 600 dots an inch, has 558 million.
+ */
+const MAX_IMAGE_PIXELS = 600_000_000;
+
 const IDLE: LoadState = { status: 'idle' };
 const LOADING: LoadState = { status: 'loading' };
 
@@ -168,6 +174,7 @@ function open(
       ...file,
       password: password ?? undefined,
       worker,
+      maxImageSize: MAX_IMAGE_PIXELS,
       disableWorkerRendering: !drawsInWorker(config),
       cMapUrl: urls.cMaps,
       standardFontDataUrl: urls.fonts,
@@ -217,8 +224,22 @@ function fileOf(source: WjPdfSource) {
     return { data: new Uint8Array(source) };
   }
   if (typeof source === 'string' || source instanceof URL) {
-    return { url: absoluteUrl(source) };
+    return { url: checked('The address of the document is not valid.', () => absoluteUrl(source)) };
   }
   const { url, headers, withCredentials } = source;
-  return { url: absoluteUrl(url), httpHeaders: { ...headers }, withCredentials };
+  checked('The headers of the document are not valid.', () => new Headers(headers ?? {}));
+  return {
+    url: checked('The address of the document is not valid.', () => absoluteUrl(url)),
+    httpHeaders: { ...headers },
+    withCredentials,
+  };
+}
+
+/** The browser's own error is not kept: it can repeat the value, which can have a secret in it. */
+function checked<T>(problem: string, read: () => T): T {
+  try {
+    return read();
+  } catch {
+    throw new Error(problem);
+  }
 }

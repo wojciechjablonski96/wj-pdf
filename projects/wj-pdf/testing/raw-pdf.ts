@@ -37,3 +37,16 @@ export function emptyPages(
     ),
   ]);
 }
+
+/** A page covered by a black image that declares these pixels, and has the data of a few of them. */
+export function blackImage(width: number, height: number): Uint8Array {
+  const [draw, data] = ['600 0 0 450 0 0 cm /I Do', '00>'];
+  return rawPdf([
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 450]/Contents 4 0 R/Resources<</XObject<</I 5 0 R>>>>>>',
+    `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`,
+    `<</Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ColorSpace/DeviceGray` +
+      `/BitsPerComponent 1/Filter/ASCIIHexDecode/Length ${data.length}>>\nstream\n${data}\nendstream`,
+  ]);
+}

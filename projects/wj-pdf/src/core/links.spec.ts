@@ -377,7 +377,7 @@ describe('showLinks, failures and the end', () => {
   });
 
   it.each([
-    ['later', () => Promise.reject(new Error('bad'))],
+    ['later', () => Promise.reject(new Error('bad //a.b/c.pdf?token=1'))],
     [
       'at once',
       () => {
@@ -390,6 +390,7 @@ describe('showLinks, failures and the end', () => {
     await vi.waitFor(() =>
       expect(warned).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('bad')),
     );
+    expect(warned).not.toHaveBeenCalledWith(expect.stringContaining('token'));
     expect(layer()).toBeNull();
   });
 

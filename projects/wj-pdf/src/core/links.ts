@@ -1,6 +1,7 @@
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import { resolveDestination, type Target } from './destinations';
+import { withoutSecrets } from './errors';
 import { TIME_LIMIT } from './page-canvas';
 import { pageViewport } from './page-viewport';
 import { startTimeLimit } from './time-limit';
@@ -124,7 +125,7 @@ export function showLinks(
   };
 
   run()
-    .catch((cause: unknown) => warn(`Its links cannot be read: ${String(cause)}`))
+    .catch((cause: unknown) => warn(`Its links cannot be read: ${String(withoutSecrets(cause))}`))
     .finally(() => stopTimeLimit());
 
   return () => {

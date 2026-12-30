@@ -1,4 +1,4 @@
-import { isWorkerMissing, toError } from './errors';
+import { isWorkerMissing, toError, withoutSecrets } from './errors';
 
 /** An error with the name that pdf.js gives it. */
 function named(name: string, message = '', more: object = {}): Error {
@@ -53,5 +53,84 @@ describe('toError', () => {
 
   it.each([null, undefined, 'text', 7])('accepts what is not an error: %s', (cause) => {
     expect(toError(cause)).toMatchObject({ kind: 'unknown', message: String(cause), cause });
+  });
+
+  it('does not keep the secrets of an address, in the message or in the cause', () => {
+    const message =
+      'Unexpected server response (403) while retrieving PDF "https://a.b/c.pdf?token=s3cret".';
+    const error = toError(named('ResponseException', message, { status: 403, missing: false }));
+    const clean = 'Unexpected server response (403) while retrieving PDF "https://a.b/c.pdf".';
+    expect(error).toMatchObject({ kind: 'network', httpStatus: 403, message: clean });
+    expect(error.cause).toBeInstanceOf(Error);
+    expect(error.cause).toMatchObject({
+      name: 'ResponseException',
+      message: clean,
+      status: 403,
+      missing: false,
+    });
+    expect(`${error.stack} ${(error.cause as Error).stack}`).not.toContain('s3cret');
+  });
+});
+
+describe('withoutSecrets', () => {
+  it.each([
+    ['"https://a.b/c.pdf?token=1&x=2#page=3"', '"https://a.b/c.pdf"'],
+    ['"https://a.b/c.pdf#key=1"', '"https://a.b/c.pdf"'],
+    ['"https://a.b?token=1"', '"https://a.b"'],
+    ["of https://a.b/c.pdf?name='x'&token=1 failed", 'of https://a.b/c.pdf failed'],
+    ['https://me:pass@a.b/c.pdf', 'https://a.b/c.pdf'],
+    ['https://me:p@ss@a.b/c.pdf', 'https://a.b/c.pdf'],
+    ['//[bad?token=1 is not a valid URL.', '//[bad is not a valid URL.'],
+    ['"https://a.b/1?t=1" and "https://a.b/2?t=2"', '"https://a.b/1" and "https://a.b/2"'],
+    ['"https://a.b/me@home.pdf"', '"https://a.b/me@home.pdf"'],
+    ['What is this? #1', 'What is this? #1'],
+  ])('leaves the path of an address: %s', (text, clean) => {
+    expect(withoutSecrets(text)).toBe(clean);
+  });
+
+  it('cleans all the texts of an error, as the details that pdf.js adds', () => {
+    const text = 'TypeError: "https://a.b/c.pdf?token=1"';
+    const error = withoutSecrets(named('UnknownErrorException', text, { details: text }));
+    expect(error).toMatchObject({
+      name: 'UnknownErrorException',
+      message: 'TypeError: "https://a.b/c.pdf"',
+      details: 'TypeError: "https://a.b/c.pdf"',
+    });
+  });
+
+  it('keeps the class and the stack of the error, without the secrets of its message', () => {
+    const cause = new TypeError('Failed: "https://a.b/c.pdf?token=1"');
+    cause.stack = `TypeError: ${cause.message}\n at https://a.b/main.js?v=2:3:4`;
+    const clean = withoutSecrets(cause);
+    expect(clean).toBeInstanceOf(TypeError);
+    expect(clean).toMatchObject({
+      name: 'TypeError',
+      stack: 'TypeError: Failed: "https://a.b/c.pdf"\n at https://a.b/main.js?v=2:3:4',
+    });
+  });
+
+  it('cleans the cause of the error too', () => {
+    const inner = new Error('Failed: "https://a.b/c.pdf?token=1"');
+    expect(withoutSecrets(new Error('No page', { cause: inner }))).toMatchObject({
+      message: 'No page',
+      cause: { message: 'Failed: "https://a.b/c.pdf"' },
+    });
+  });
+
+  it('gives an error that can be read, for one of the browser', () => {
+    const cause = new DOMException('Failed: "https://a.b/c.pdf?token=1"', 'NetworkError');
+    const clean = withoutSecrets(cause) as DOMException;
+    expect(clean).toMatchObject({ name: 'NetworkError', message: 'Failed: "https://a.b/c.pdf"' });
+    expect(() => clean.code).not.toThrow();
+  });
+
+  it.each([new Error('nothing to hide'), null, undefined, 7])('leaves the rest: %s', (cause) => {
+    expect(withoutSecrets(cause)).toBe(cause);
+  });
+
+  it('is quick with a long text', () => {
+    const start = performance.now();
+    withoutSecrets(`${'a'.repeat(100_000)} ${'//a@'.repeat(50_000)}`);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

@@ -1,6 +1,6 @@
 // What the unit tests ask to a server, under /wj-test/: the files of pdf.js, and documents that
 // arrive well, badly or never.
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 import {
@@ -48,10 +48,16 @@ function sendRange(response, file, range, isLost) {
   response.end(part);
 }
 
+/** The address of a file of the pdfjs-dist package, or `null` when its folder has no such file. */
+function pdfjsFile(path) {
+  const file = new URL(path, PDFJS);
+  return file.href.startsWith(PDFJS.href) && existsSync(file) ? file : null;
+}
+
 /** Sends a file of the pdfjs-dist package. */
-function sendPdfjs(response, path) {
-  const type = path.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream';
-  createReadStream(new URL(path, PDFJS))
+function sendPdfjs(response, file) {
+  const type = file.href.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream';
+  createReadStream(file)
     .on('error', () => response.writeHead(404).end())
     .on('open', () => response.setHeader('Content-Type', type))
     .pipe(response);
@@ -115,21 +121,23 @@ const documents = {
 const folders = {
   pdfjs: sendPdfjs,
   /** The app was updated, and the files it serves were not. */
-  'old-pdfjs': (response, path) => {
-    const worker = readFileSync(new URL(path, PDFJS), 'utf8').replaceAll(version, '6.0.0');
+  'old-pdfjs': (response, address) => {
+    const worker = readFileSync(address, 'utf8').replaceAll(version, '6.0.0');
     send(response, Buffer.from(worker), { 'Content-Type': 'text/javascript' });
   },
   /** The render worker sends each slice of a drawing, not only what is ready every half second. */
-  'eager-pdfjs': (response, path) => {
-    const file = readFileSync(new URL(path.replace('.min.', '.'), PDFJS), 'utf8');
+  'eager-pdfjs': (response, address) => {
+    const file = readFileSync(new URL(address.href.replace(/\.min\.mjs$/, '.mjs')), 'utf8');
     const eager = file.replace(/PARTIAL_FRAME_TIME = \d+/, 'PARTIAL_FRAME_TIME = 0');
-    if (path.includes('renderer') && eager === file) {
+    if (address.href.includes('renderer') && eager === file) {
       throw new Error('pdf.js no longer has PARTIAL_FRAME_TIME.');
     }
     send(response, Buffer.from(eager), { 'Content-Type': 'text/javascript' });
   },
-  'no-renderer': (response, path) =>
-    path.includes('renderer') ? response.writeHead(404).end() : sendPdfjs(response, path),
+  'no-renderer': (response, address) =>
+    address.href.includes('renderer')
+      ? response.writeHead(404).end()
+      : sendPdfjs(response, address),
 };
 
 export default defineConfig({
@@ -148,10 +156,11 @@ export default defineConfig({
         middlewares.use('/wj-test/', (request, response) => {
           const path = new URL(request.url, 'http://localhost').pathname.slice(1);
           const [folder] = path.split('/', 1);
+          const file = folders[folder] && pdfjsFile(path.slice(folder.length + 1));
           if (documents[path]) {
             documents[path](response, request);
-          } else if (folders[folder]) {
-            folders[folder](response, path.slice(folder.length + 1));
+          } else if (file) {
+            folders[folder](response, file);
           } else {
             response.writeHead(404).end();
           }

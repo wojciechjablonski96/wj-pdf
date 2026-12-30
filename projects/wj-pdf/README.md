@@ -82,8 +82,12 @@ export class App {
   the last one. `goTo` and `page` still reach it.
 - A turn keeps the page and the place of the reader. `rotation` stays when `src` changes.
 - Pages are drawn in a worker of their own. `provideWjPdf({ assets, renderWorker: false })` draws them on the main thread.
-- The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
-  you log the error.
+- The errors that the viewer gives can be recorded: the addresses in the message and in the `cause` of a `WjPdfError`, and in the `cause` of
+  `(pageFailed)`, have no query, fragment, user name or password. The path stays. What pdf.js and the browser write in the console by
+  themselves can have the whole address.
+- An image that declares more than 600 million pixels is left out, and the rest of the page is drawn. A sheet of 841 by 1189 mm scanned
+  at 600 dots an inch has 558 million. This is not a limit to the memory that a file can take: masks, JPEG images larger than they declare,
+  or many images together can take more.
 
 ## Download
 

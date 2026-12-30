@@ -194,7 +194,7 @@ describe('Engine, text', () => {
       const proxy = await getPage.call(this, page);
       if (page === 2) {
         vi.spyOn(proxy, 'streamTextContent').mockImplementation(() => {
-          throw new Error('no text');
+          throw new Error('no text //a.b/c.pdf?token=1');
         });
       }
       return proxy;
@@ -203,7 +203,7 @@ describe('Engine, text', () => {
     host.mount();
     await host.until(() =>
       expect(warn).toHaveBeenCalledExactlyOnceWith(
-        'The text of page 2 cannot be selected: Error: no text',
+        'The text of page 2 cannot be selected: Error: no text //a.b/c.pdf',
       ),
     );
     expect(host.told('pageFailed')).toEqual([]);
@@ -219,6 +219,20 @@ describe('Engine, pages that fail', () => {
     const host = mounted({ src: THREE });
     await drawn(host, 1, 800);
     expect(host.told('pageFailed')).toEqual([{ page: 2, cause: new Error('no page') }]);
+  });
+
+  it('does not tell the query of the address with the page', async () => {
+    const getPage = anyDocument.getPage;
+    vi.spyOn(anyDocument, 'getPage').mockImplementation(function (this: PDFDocumentProxy, page) {
+      return page === 2
+        ? Promise.reject(new Error('Failed: "https://a.b/c.pdf?token=s3cret"'))
+        : getPage.call(this, page);
+    });
+    const host = mounted({ src: THREE });
+    await drawn(host, 1, 800);
+    expect(host.told('pageFailed')).toMatchObject([
+      { page: 2, cause: { message: 'Failed: "https://a.b/c.pdf"' } },
+    ]);
   });
 
   it('says nothing of the pages that wait when the document is closed', async () => {
