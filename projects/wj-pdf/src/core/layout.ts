@@ -28,6 +28,18 @@ export function pageWidthScale(windowWidth: number, page: Size): number {
   return clampScale((windowWidth - SIDE_MARGIN) / page.width);
 }
 
+/** The scale at which a whole page is in the window, with a space on all sides. */
+export function pageFitScale(window: Size, page: Size): number {
+  const width = (window.width - SIDE_MARGIN) / page.width;
+  const height = (window.height - 2 * GAP) / page.height;
+  return clampScale(Math.min(width, height));
+}
+
+/** The size of a page after a turn of some quarters, in degrees. */
+export function turned(size: Size, rotation: number): Size {
+  return rotation % 180 === 0 ? size : { width: size.height, height: size.width };
+}
+
 /** Where the space above each page begins, then the end of the last page: pages + 1 entries. */
 export function pageOffsets(sizes: readonly Size[], scale: number): Float64Array {
   const offsets = new Float64Array(sizes.length + 1);

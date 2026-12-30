@@ -221,7 +221,7 @@ describe('Engine, life', () => {
     let detach: () => void = () => undefined;
     const calls = [
       () => (detach = engine.attach(scroller)),
-      () => engine.update({ src: FIFTY, password: null, page: 2, zoom: 2 }),
+      () => engine.update({ src: FIFTY, password: null, page: 2, zoom: 2, rotation: 0 }),
       () => engine.goTo(3),
       () => engine.keepPlace(),
     ].map((call) =>

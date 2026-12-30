@@ -161,7 +161,7 @@ test('the light of a page that waits stays inside the page', async ({ page, view
 test('a page waits until its drawing is in view', async ({ page, viewer }) => {
   const hasWaited = await viewer.watchWaiting();
   await viewer.read({ src: SMALL });
-  await expect(page.locator('.wj-pdf-page > canvas').first()).toBeVisible();
+  await expect(page.locator('.wj-pdf-sheet > canvas').first()).toBeVisible();
   await expect(page.locator('.wj-pdf-waiting')).toHaveCount(0);
   expect(await hasWaited()).toBe(true);
 });

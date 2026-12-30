@@ -87,8 +87,37 @@
   background: #fff;
 }
 
+/*
+ * The page as the file gives it: its drawing, its text and its links. It turns about its corner: about
+ * its centre there would be half pixels. The engine writes its sides at a zoom of 1.
+ */
+.wj-pdf-sheet {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+.wj-pdf-turned-90 .wj-pdf-sheet,
+.wj-pdf-turned-270 .wj-pdf-sheet {
+  inset: 0 auto auto 0;
+  width: calc(var(--global--wj-pdf-zoom) * var(--global--wj-pdf-sheet-width) * 1px);
+  height: calc(var(--global--wj-pdf-zoom) * var(--global--wj-pdf-sheet-height) * 1px);
+}
+
+.wj-pdf-turned-90 .wj-pdf-sheet {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.wj-pdf-turned-180 .wj-pdf-sheet {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.wj-pdf-turned-270 .wj-pdf-sheet {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 /* Only the text over it is selected. */
-.wj-pdf-page > canvas {
+.wj-pdf-sheet > canvas {
   user-select: none;
 }
 

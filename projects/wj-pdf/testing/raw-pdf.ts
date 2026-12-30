@@ -23,11 +23,17 @@ export function falseCount(count: number): Uint8Array {
   ]);
 }
 
-/** One page of this width and height, in points. */
-export function onePage(width: string, height: string): Uint8Array {
+/** Empty pages of these widths and heights, in points, and what else the file says of each of them. */
+export function emptyPages(
+  sizes: readonly (readonly [string | number, string | number])[],
+  more = '',
+) {
+  const pages = sizes.map((_, index) => `${index + 3} 0 R`).join(' ');
   return rawPdf([
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Count 1/Kids[3 0 R]>>',
-    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]>>`,
+    `<</Type/Pages/Count ${sizes.length}/Kids[${pages}]>>`,
+    ...sizes.map(
+      ([width, height]) => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]${more}>>`,
+    ),
   ]);
 }

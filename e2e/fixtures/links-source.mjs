@@ -14,6 +14,15 @@ export const SHOWN_LINKS = [
   'a link that begins and that ends here',
 ];
 
+/** The words just below the place where a link goes. The last ones are a line of page 1. */
+export const TARGETS = {
+  'A named place': 'Here is the name',
+  'A page and a place': 'Here is the place',
+  'A rotated page': 'Here is the middle',
+  'A cut page': 'Here is the rectangle',
+  'Lower in this page': 'A file',
+};
+
 /** Those of the same page that must never be there: what each one says, and its action. */
 export const FORBIDDEN = {
   'A script': { S: 'URI', URI: 'javascript:document.title="hacked"' },

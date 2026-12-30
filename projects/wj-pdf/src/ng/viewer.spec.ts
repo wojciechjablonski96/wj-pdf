@@ -6,6 +6,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { frames } from '../../testing/engine-host';
 import type { WjPdfZoom } from '../core/engine';
 import { Loader, type WjPdfPasswordRequest, type WjPdfSource } from '../core/loader';
+import type { WjPdfRotation } from '../core/rotation';
 import { provideWjPdf } from './provide';
 import { WjPdfViewer } from './viewer';
 
@@ -23,6 +24,7 @@ const STYLES = 'wj-pdf-viewer { width: 1000px; height: 700px }';
   imports: [WjPdfViewer],
   template: `<wj-pdf-viewer
     [password]="password()"
+    [rotation]="rotation()"
     [src]="src()"
     [(page)]="page"
     [(zoom)]="zoom"
@@ -39,6 +41,7 @@ class App {
   readonly password = signal<string | null>(null);
   readonly page = signal(1);
   readonly zoom = signal<WjPdfZoom>(1);
+  readonly rotation = signal<WjPdfRotation>(0);
   readonly viewer = viewChild.required(WjPdfViewer);
   readonly outputs: [name: string, value: unknown][] = [];
   readonly requests: WjPdfPasswordRequest[] = [];
@@ -116,6 +119,17 @@ async function anyDocument(): Promise<PDFDocumentProxy> {
 
 afterEach(() => vi.restoreAllMocks());
 
+/** An app with these inputs from the start, when the document is open. */
+async function opened(prepare: (app: App) => void = () => undefined) {
+  const fixture = TestBed.createComponent(App);
+  const app = fixture.componentInstance;
+  app.src.set(FIFTY);
+  prepare(app);
+  await until(() => expect(app.viewer().status()).toBe('ready'));
+  await frames(5);
+  return { app, fixture, viewer: app.viewer() };
+}
+
 describe('WjPdfViewer', () => {
   it('says what is missing without provideWjPdf()', () => {
     expect(() => TestBed.createComponent(WjPdfViewer)).toThrow(
@@ -127,17 +141,6 @@ describe('WjPdfViewer', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({ providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' })] });
     });
-
-    /** An app with these inputs from the start, when the document is open. */
-    async function opened(prepare: (app: App) => void = () => undefined) {
-      const fixture = TestBed.createComponent(App);
-      const app = fixture.componentInstance;
-      app.src.set(FIFTY);
-      prepare(app);
-      await until(() => expect(app.viewer().status()).toBe('ready'));
-      await frames(5);
-      return { app, fixture, viewer: app.viewer() };
-    }
 
     it('shows the pages of a document', async () => {
       const { app, fixture, viewer } = await opened((app) => app.src.set(THREE));
@@ -332,6 +335,41 @@ describe('WjPdfViewer', () => {
       expect(viewer && getComputedStyle(viewer).position).toBe('fixed');
       style.remove();
     });
+  });
+});
+
+describe('WjPdfViewer, its rotation', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' })] });
+  });
+
+  it('turns the pages, and shows a whole one', async () => {
+    const { app, fixture } = await opened((app) => app.src.set(SMALL));
+    const pageOne = () => elementOf(fixture).querySelector('.wj-pdf-page')!.getBoundingClientRect();
+    await until(() => expect(elementOf(fixture).querySelector('canvas')).not.toBeNull());
+    const canvas = elementOf(fixture).querySelector('canvas')!;
+    const { width, height } = pageOne();
+    expect(height).toBeGreaterThan(width);
+
+    app.rotation.set(90);
+    await fixture.whenStable();
+    expect(pageOne().width).toBeCloseTo(height, 1);
+    expect(pageOne().height).toBeCloseTo(width, 1);
+    const box = canvas.getBoundingClientRect();
+    expect(box.width).toBeCloseTo(height, 0);
+    expect(box.height).toBeCloseTo(width, 0);
+
+    app.zoom.set('page-fit');
+    await fixture.whenStable();
+    expect(pageOne().height).toBeCloseTo(700 - 32, 0);
+    // The height does not change at 180, but the class does.
+    app.rotation.set(0);
+    await fixture.whenStable();
+    app.rotation.set(180);
+    await fixture.whenStable();
+    expect(elementOf(fixture).querySelector('.wj-pdf-content')!.className).toBe(
+      'wj-pdf-content wj-pdf-turned-180',
+    );
   });
 });
 

@@ -90,7 +90,7 @@ test.describe('the keyboard', () => {
 test('Tab reaches a document without links', async ({ browserName, page, viewer }) => {
   test.skip(browserName === 'webkit', 'WebKit never gives the focus to what scrolls');
   await viewer.read({ src: SMALL, zoom: 1 });
-  await expect(page.locator('.wj-pdf-page > canvas').first()).toBeVisible();
+  await expect(page.locator('.wj-pdf-sheet > canvas').first()).toBeVisible();
   await page.keyboard.press('Tab');
   expect(await isOnScroller(page)).toBe(true);
 });

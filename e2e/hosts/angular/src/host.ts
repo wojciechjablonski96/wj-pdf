@@ -3,6 +3,7 @@ import {
   WjPdfViewer,
   type WjPdfError,
   type WjPdfPasswordRequest,
+  type WjPdfRotation,
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
@@ -22,6 +23,7 @@ export class Host implements HostApi {
   protected readonly password = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly zoom = signal<WjPdfZoom>('page-width');
+  protected readonly rotation = signal<WjPdfRotation>(0);
 
   private readonly viewer = viewChild(WjPdfViewer);
   private outputs: HostState['outputs'] = [];
@@ -33,15 +35,16 @@ export class Host implements HostApi {
 
   open(inputs: HostInputs): void {
     this.outputs = [];
-    this.set({ src: null, password: null, page: 1, zoom: 'page-width', ...inputs });
+    this.set({ src: null, password: null, page: 1, zoom: 'page-width', rotation: 0, ...inputs });
     this.isOpen.set(true);
   }
 
-  set({ src, password, page, zoom }: HostInputs): void {
+  set({ src, password, page, zoom, rotation }: HostInputs): void {
     if (src !== undefined) this.src.set(src);
     if (password !== undefined) this.password.set(password);
     if (page !== undefined) this.page.set(page);
     if (zoom !== undefined) this.zoom.set(zoom);
+    if (rotation !== undefined) this.rotation.set(rotation);
   }
 
   get(): HostState {

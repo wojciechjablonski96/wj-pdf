@@ -1,16 +1,20 @@
+export type HostZoom = number | 'page-width' | 'page-fit';
+export type HostRotation = 0 | 90 | 180 | 270;
+
 /** What the app gives to the viewer. */
 export interface HostInputs {
   readonly src?: string | null;
   readonly password?: string | null;
   readonly page?: number;
-  readonly zoom?: number | 'page-width';
+  readonly zoom?: HostZoom;
+  readonly rotation?: HostRotation;
 }
 
 /** Only plain data: it goes from the page to the test. */
 export interface HostState {
   /** The models, as the app sees them. */
   readonly page: number;
-  readonly zoom: number | 'page-width';
+  readonly zoom: HostZoom;
   /** The readable signals. */
   readonly status: string;
   readonly error: { readonly kind: string; readonly httpStatus?: number } | null;

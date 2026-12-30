@@ -132,6 +132,11 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   a new tab nor changes the address of the app. Named actions, such as "next page", are not shown, and the borders that a file asks for are not
   drawn. There is no output for external links: the app can stop them with `preventDefault()`. When what has the focus leaves the DOM with its page, the scroller
   gets the focus. The reasons are in [the analysis](analysis/9-links.md).
+- **D16. The browser turns the pages, and page fit follows the current page.** A turn draws nothing by itself: the pages are drawn again
+  only when it also changes the zoom (D6). It keeps the page and the part of its height. With `'page-fit'` the zoom always follows the current page, also while
+  the reader scrolls, so near the end of a document of mixed sizes `page` can stop before the last one. Choosing `'page-fit'` goes to the start of the page. At
+  180 and 270 the target of a link goes near the bottom edge of the window, because its text goes on upwards. The reasons are in
+  [the analysis](analysis/10-rotation.md).
 
 ### Public API of 0.1
 
@@ -144,7 +149,7 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 | Readable signals | `status: 'idle' \| 'loading' \| 'password' \| 'ready' \| 'failed'`, `error`, `pageCount`, `progress` (0 to 1, or `null` when the size is unknown), `effectiveZoom: number` |
 | Method           | `goTo(page, position?)`; the position is a part of the height, 0 to 1                                                                                                      |
 
-The public types start with `WjPdf`: `WjPdfConfig`, `WjPdfSource`, `WjPdfRequest`, `WjPdfZoom`, `WjPdfStatus`, `WjPdfLoaded`,
+The public types start with `WjPdf`: `WjPdfConfig`, `WjPdfSource`, `WjPdfRequest`, `WjPdfZoom`, `WjPdfRotation`, `WjPdfStatus`, `WjPdfLoaded`,
 `WjPdfPageFailed`, `WjPdfPasswordRequest`, `WjPdfError`, `WjPdfErrorKind`.
 
 `WjPdfError` has `kind: 'network' | 'invalid' | 'version' | 'unknown'`, `httpStatus?` and `cause`.
@@ -156,6 +161,11 @@ Rules:
   of a trackpad: the top edge of the window stays where it is, not the point under the pointer. `effectiveZoom` gives the number
   in use, from which a "+" button starts. As for `page`, a value is a request only when it changes, so an app that does not update
   it does not undo the zoom of the reader. An app with zoom controls must bind it both ways.
+- **`'page-fit'`**: the current page always has the largest size at which it is seen whole. When `zoom` becomes `'page-fit'`, the reader goes to
+  the start of the current page. No other value of `zoom` moves the reader (D16).
+- **`rotation`**: clockwise, for every page, added to the rotation that the file gives to each page. Another multiple of 90 is brought into the
+  range, and anything else counts as 0. Only the app changes it, and it stays when `src` changes. The position of `goTo` is a part of the height of the page
+  as the reader sees it.
 - **Size**: the app gives the height of the component, which fills it. Without a height nothing is seen.
 - **`page`**: starts from 1. A value is a request only when it changes, so a value the component itself announced is not a
   new request, and an app that does not update it does not pull the view back. A page asked for before loading is kept, then
@@ -392,10 +402,10 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 10: Rotation and page fit
 
 - **Depends on:** 8, 9.
-- **Files:** `core/layout.ts`, `core/page-canvas.ts`, `core/text-layer.ts`, `core/links.ts`, `core/viewer.css`, `ng/viewer.ts`,
-  `e2e/contract/rotation.spec.ts`.
-- **Do:** `rotation`, added to the rotation written in the page, and `zoom="page-fit"`, which shows the whole current page.
-- **Fixtures:** the pages rotated in the file of step 8.
+- **Files:** `core/layout.ts`, `core/place.ts`, `core/engine.ts`, `core/mounted-page.ts`, `core/destinations.ts`, `core/link-follower.ts`,
+  `core/viewer.css`, `ng/viewer.ts`, `public-api.ts`, `e2e/contract/rotation.spec.ts`.
+- **Do:** D16, as in [the analysis](analysis/10-rotation.md). `rotation`, added to the rotation written in the page, and `zoom="page-fit"`, which shows the whole current page.
+- **Fixtures:** the pages rotated in the file of step 8; in the document of step 9, a word at the place of each target.
 - **Test:** the measure of step 8 at the four rotations; a link lands on its text; `page-fit` in a wide and in a tall window; a rotation
   keeps the current page.
 - **Done when:** the contract tests pass.
@@ -437,7 +447,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 11.
 - **Files:** `core/thumbnails.ts`, `core/render-queue.ts`, `ng/thumbnails.ts`, `public-api.ts`, `e2e/contract/thumbnails.spec.ts`.
-- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5.
+- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16).
 - **Test:** 500 pages with a limited number of thumbnails mounted; the current page is marked and scrolled into view; pages are drawn first.
 - **Done when:** the contract tests pass, and in the bench the median first ink of the viewer is within 10 % of that without thumbnails.
 

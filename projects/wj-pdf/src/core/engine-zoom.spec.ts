@@ -1,9 +1,12 @@
 import { addStyles, EngineHost, frames } from '../../testing/engine-host';
+import { emptyPages } from '../../testing/raw-pdf';
 import type { EngineInputs } from './engine';
 
 /** Pages of 800 by 600, with 16 pixels above each. */
 const THREE = '/wj-test/three.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
+/** Three pages, A4: the second one is landscape. */
+const SMALL = '/wj-test/small.pdf';
 const STEP = Math.exp(0.1);
 
 const hosts: EngineHost[] = [];
@@ -16,6 +19,7 @@ beforeAll(async () => {
 afterAll(() => removeStyles());
 
 afterEach(() => {
+  vi.restoreAllMocks();
   hosts.splice(0).forEach((host) => host.unmount());
 });
 
@@ -132,6 +136,15 @@ describe('Engine, Ctrl and the wheel', () => {
 });
 
 describe('Engine, zoom of the app', () => {
+  it.each([
+    ['2', 2],
+    ['page-with', 1],
+    [undefined, 1],
+  ])('takes %j from an app without types', async (zoom, expected) => {
+    const host = await opened({ zoom: zoom as unknown as number });
+    expect(host.engine.effectiveZoom()).toBe(expected);
+  });
+
   it.each([1, NaN])('is not undone by an app that never updates it: %s', async (zoom) => {
     const host = await opened({ zoom });
     wheel(host);
@@ -198,5 +211,160 @@ describe('Engine, zoom of the app', () => {
     const host = await opened({ zoom: 50 });
     expect(host.engine.effectiveZoom()).toBe(10);
     expect(host.told('zoomChanged')).toEqual([]);
+  });
+});
+
+describe('Engine, page fit', () => {
+  /** What is around a page: 16 pixels on each side. */
+  const AROUND = 32;
+  /** An A4 page in CSS pixels, and in points. */
+  const SHORT = (595 * 96) / 72;
+  const LONG = (842 * 96) / 72;
+  const PORTRAIT = [595, 842] as const;
+  const LANDSCAPE = [842, 595] as const;
+  /** Beside the vertical scrollbar, where the browser gives it a width. */
+  const fitOf = ({ scroller }: EngineHost, width: number, height: number) =>
+    Math.min((scroller.clientWidth - AROUND) / width, (scroller.offsetHeight - AROUND) / height);
+  /** The page is in the window with all of its height, and the space around it. */
+  const isWhole = (host: EngineHost, page: number) => {
+    const box = host.host(page)!.getBoundingClientRect();
+    const window = host.scroller.getBoundingClientRect();
+    expect(box.top - window.top).toBeGreaterThan(15);
+    expect(window.bottom - box.bottom).toBeGreaterThan(15);
+    expect(box.left - window.left).toBeGreaterThan(15);
+    expect(window.right - box.right).toBeGreaterThan(15);
+  };
+
+  it.each([
+    [1400, 700],
+    [500, 900],
+  ])('shows each page whole, also of another size, in a window of %i by %i', async (...size) => {
+    const host = mounted({ src: SMALL, zoom: 'page-fit' });
+    host.resize(...size);
+    await ready(host);
+    for (const [page, width, height] of [
+      [1, SHORT, LONG],
+      [2, LONG, SHORT],
+      [3, SHORT, LONG],
+    ]) {
+      host.engine.goTo(page);
+      await host.until(() =>
+        expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, width, height), 5),
+      );
+      await settled(host);
+      isWhole(host, page);
+    }
+    expect(host.told('pageChanged')).toEqual([2, 3]);
+  });
+
+  it('follows the page of the reader, who is not moved by it', async () => {
+    const host = await opened({ src: SMALL, zoom: 'page-fit' });
+    await host.until(() => expect(host.engine.contentHeight()).toBeLessThan(3 * 700));
+    host.scroller.scrollTop = 702;
+    await settled(host);
+    const { scrollTop } = host.scroller;
+    expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, LONG, SHORT), 5);
+    await settled(host);
+    expect(host.scroller.scrollTop).toBe(scrollTop);
+    expect(host.told('pageChanged')).toEqual([2]);
+  });
+
+  it('shows a turned page whole', async () => {
+    const host = await opened({ src: SMALL, zoom: 'page-fit', rotation: 90 });
+    expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, LONG, SHORT), 5);
+    isWhole(host, 1);
+    host.give({ rotation: 180 });
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, SHORT, LONG), 5);
+    isWhole(host, 1);
+  });
+
+  it('is 1 until there is a document', () => {
+    expect(mounted({ zoom: 'page-fit' }).engine.effectiveZoom()).toBe(1);
+  });
+
+  it('keeps its zoom and its place while the viewer is hidden', async () => {
+    const host = await opened({ zoom: 'page-fit' });
+    host.engine.goTo(20, 0.5);
+    await settled(host);
+    const { scrollTop } = host.scroller;
+    const zoom = host.engine.effectiveZoom();
+    host.scroller.style.display = 'none';
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBe(zoom);
+    host.scroller.style.display = '';
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBe(zoom);
+    expect(host.scroller.scrollTop).toBe(scrollTop);
+  });
+
+  it('is not changed by a horizontal scrollbar', async () => {
+    const host = await opened({ src: SMALL, zoom: 'page-fit' });
+    const zoom = host.engine.effectiveZoom();
+    vi.spyOn(host.scroller, 'clientHeight', 'get').mockReturnValue(685);
+    host.scroller.dispatchEvent(new Event('scroll'));
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBe(zoom);
+  });
+
+  it('goes to the start of the page when it is chosen, and not at a resize', async () => {
+    const host = await opened();
+    host.engine.goTo(20, 0.5);
+    await settled(host);
+    host.give({ zoom: 'page-fit' });
+    await settled(host);
+    isWhole(host, 20);
+
+    host.engine.goTo(20, 0.5);
+    host.resize(1000, 500);
+    await settled(host);
+    const height = 600 * host.engine.effectiveZoom();
+    expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, 800, 600), 5);
+    const top = 19 * (height + 16) + height / 2;
+    expect(Math.abs(host.scroller.scrollTop - top)).toBeLessThan(2);
+    expect(host.told('pageChanged')).toEqual([20]);
+  });
+
+  it('goes to the page that comes with it, the first time and later', async () => {
+    const host = mounted({ src: FIFTY, zoom: 'page-fit', page: 7 });
+    host.engine.goTo(7, 0.5);
+    await ready(host);
+    await settled(host);
+    const step = 600 * host.engine.effectiveZoom() + 16;
+    expect(Math.abs(host.scroller.scrollTop - 6 * step - (step - 16) / 2)).toBeLessThan(2);
+    host.give({ zoom: 1 });
+    host.give({ zoom: 'page-fit', page: 9 });
+    await settled(host);
+    expect(Math.abs(host.scroller.scrollTop - 8 * step)).toBeLessThan(2);
+    expect(host.told('pageChanged')).toEqual([]);
+  });
+
+  it('gives a number to Ctrl and the wheel', async () => {
+    const host = await opened({ zoom: 'page-fit' });
+    const before = host.engine.effectiveZoom();
+    wheel(host);
+    expect(host.engine.effectiveZoom()).toBeCloseTo(before * STEP, 10);
+    expect(host.told('zoomChanged')).toEqual([host.engine.effectiveZoom()]);
+  });
+
+  /** Two landscape pages at the end, in a tall window: both of them are seen whole together. */
+  it('reaches the last page only when it is asked, if the end shows two pages', async () => {
+    const pages = [...Array.from({ length: 8 }, () => PORTRAIT), LANDSCAPE, LANDSCAPE];
+    const host = mounted({ src: emptyPages(pages), zoom: 'page-fit' });
+    host.resize(500, 900);
+    await ready(host);
+    host.engine.goTo(8);
+    await settled(host);
+    for (let step = 0; step < 20; step++) {
+      host.scroller.scrollTop += 100;
+      await settled(host);
+    }
+    // A known limit (D16).
+    expect(host.told('pageChanged')).toEqual([8, 9]);
+    host.engine.goTo(10);
+    await settled(host);
+    await settled(host);
+    expect(host.told('pageChanged')).toEqual([8, 9, 10]);
+    expect(host.engine.effectiveZoom()).toBeCloseTo(fitOf(host, LONG, SHORT), 5);
   });
 });

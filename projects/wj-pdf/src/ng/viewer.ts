@@ -27,6 +27,7 @@ import {
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
+import type { WjPdfRotation } from '../core/rotation';
 import { PageHost } from './page-host';
 import { warnWhen, WJ_PDF_CONFIG } from './provide';
 import { watchIn } from './watch';
@@ -63,6 +64,8 @@ export class WjPdfViewer {
   readonly page = model(1);
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
   readonly zoom = model<WjPdfZoom>('page-width');
+  /** Turns every page, clockwise, on top of the rotation written in the file. */
+  readonly rotation = input<WjPdfRotation>(0);
 
   /** The document is open. */
   readonly loaded = output<WjPdfLoaded>();
@@ -106,6 +109,7 @@ export class WjPdfViewer {
         password: this.password(),
         page: this.page(),
         zoom: this.zoom(),
+        rotation: this.rotation(),
       }),
     );
     // Neither of these runs on the server.

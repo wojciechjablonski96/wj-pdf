@@ -3,8 +3,8 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls, zooms, follows links, and lets the reader select and copy the text. Search, rotation, the outline and the
-thumbnails are not there yet: see the [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
+It shows a document, scrolls, zooms, turns the pages, follows links, and lets the reader select and copy the text. Search, the outline and
+the thumbnails are not there yet: see the [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
 
 ## Install
 
@@ -60,7 +60,8 @@ export class App {
 | `src`                                                       | An address, the bytes, or `{ url, headers?, withCredentials? }`; `null` closes the document |
 | `password`                                                  | The password, when the app knows it                                                         |
 | `[(page)]`                                                  | The page at the top of the window, from 1                                                   |
-| `[(zoom)]`                                                  | `'page-width'`, the default, or a number: 1 is 100 %                                        |
+| `[(zoom)]`                                                  | `'page-width'`, the default, `'page-fit'`, or a number: 1 is 100 %                          |
+| `rotation`                                                  | 0, 90, 180 or 270 degrees clockwise, for every page, on top of the rotation in the file     |
 | `(loaded)`, `(failed)`                                      | `{ pageCount }`; a `WjPdfError`, with its `kind`                                            |
 | `(passwordRequired)`                                        | `{ reason, submit(password) }`, again after a wrong password                                |
 | `(pageFailed)`                                              | `{ page, cause }`: a page that could not be drawn. The others go on                         |
@@ -68,7 +69,13 @@ export class App {
 | `goTo(page, position?)`                                     | Goes to a page, and to a part of its height, from 0 to 1                                    |
 
 - The reader zooms with Ctrl and the wheel, or with a pinch on a trackpad. An app with zoom buttons binds `zoom` both ways, and
-  starts from `effectiveZoom()`, which is a number also when `zoom` is `'page-width'`.
+  starts from `effectiveZoom()`, which is a number also when `zoom` is a word.
+- `'page-width'` fills the width of the window with page 1. `'page-fit'` shows the whole current page, and follows the reader from one
+  page to the next: where the pages have several sizes, the zoom changes with them. When it is chosen, the reader goes to the start of
+  the page.
+- With `'page-fit'`, when several short pages at the end of a document are in the window together, the scroll can stop with `page` before
+  the last one. `goTo` and `page` still reach it.
+- A turn keeps the page and the place of the reader. `rotation` stays when `src` changes.
 - Pages are drawn in a worker of their own. `provideWjPdf({ assets, renderWorker: false })` draws them on the main thread.
 - The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
   you log the error.

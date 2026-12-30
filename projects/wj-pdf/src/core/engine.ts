@@ -1,16 +1,21 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import type { LoaderConfig } from './config';
+import { positionIn, type Target } from './destinations';
 import { DrawScale } from './draw-scale';
 import type { WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
 import {
   clampScale,
   documentHeight,
+  GAP,
   mountedPages,
+  pageFitScale,
+  pageHeight,
   pageOffsets,
   pageTop,
   pageWidthScale,
+  turned,
   type PageRange,
   type Size,
 } from './layout';
@@ -25,8 +30,10 @@ import {
 } from './loader';
 import { mountPage } from './mounted-page';
 import { PageExchange } from './page-exchange';
+import { pageSize } from './page-viewport';
 import { Place } from './place';
 import { RenderQueue } from './render-queue';
+import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
 import { NO_PAGES } from './selected-pages';
 import { dropSelection, followSelection } from './selection';
 import { batch, computed, signal, untracked, type Signal } from './signals';
@@ -34,8 +41,11 @@ import { copyOf, isSameSource } from './source';
 import type { Watch } from './watch';
 import { wheelZoom } from './wheel-zoom';
 
-/** 1 is 100 %. `'page-width'` fills the width of the window with page 1. */
-export type WjPdfZoom = number | 'page-width';
+/**
+ * 1 is 100 %. `'page-width'` fills the width of the window with page 1. `'page-fit'` shows the whole
+ * current page.
+ */
+export type WjPdfZoom = number | 'page-width' | 'page-fit';
 
 export interface WjPdfLoaded {
   readonly pageCount: number;
@@ -55,6 +65,7 @@ export interface EngineInputs {
   /** From 1. */
   readonly page: number;
   readonly zoom: WjPdfZoom;
+  readonly rotation: WjPdfRotation;
 }
 
 /** What the component gives back to the app. */
@@ -92,7 +103,8 @@ function isIn({ first, end }: PageRange, index: number): boolean {
 /**
  * One viewer, without a framework (D2). What a component does with it:
  * - in the scroller it puts one element as high as `contentHeight`, with `effectiveZoom` in
- *   `--wj-pdf-zoom`, and in that one host for each of `pages`, by `index`;
+ *   `--wj-pdf-zoom` and the class `wj-pdf-turned-` with `rotation`, and in that one host for each of
+ *   `pages`, by `index`;
  * - it calls `attach` when the scroller is in the DOM, and what that returned when it goes away;
  * - it calls `update` with all the inputs when one of them changes;
  * - it calls `paint` when a host is created, and what that returned when the host goes away;
@@ -105,6 +117,9 @@ export class Engine {
   /** The inside of the scroller. The width stays when the viewer is hidden, the height is then 0. */
   private readonly windowWidth = signal(0);
   private readonly windowHeight = signal(0);
+  /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
+  private readonly fullHeight = signal(0);
+  private readonly turn = signal<WjPdfRotation>(0);
   /** The sizes that differ from that of page 1, known when each page arrives. */
   private readonly lateSizes = signal(NO_LATE_SIZES);
   private readonly drawScale = signal<DrawScale | null>(null);
@@ -141,18 +156,11 @@ export class Engine {
   /** How much of the file has arrived, from 0 to 1, or `null` when it is unknown. */
   readonly progress: Signal<number | null>;
 
-  /** The zoom in use, where 1 is 100 %. */
-  readonly effectiveZoom: Signal<number> = computed(() => {
-    const zoom = this.zoom();
-    if (zoom !== 'page-width') {
-      return Number.isNaN(zoom) ? 1 : clampScale(zoom);
-    }
-    const state = this.loader.state();
-    const width = this.windowWidth();
-    return state.status === 'ready' && width > 0 ? pageWidthScale(width, state.firstPage) : 1;
-  });
+  /** What the app gave, and 0 for what is not a rotation. */
+  readonly rotation: Signal<WjPdfRotation> = this.turn;
 
-  private readonly sizes: Signal<readonly Size[]> = computed(() => {
+  /** As the file gives them. */
+  private readonly fileSizes: Signal<readonly Size[]> = computed(() => {
     const state = this.loader.state();
     if (state.status !== 'ready') {
       return NO_SIZES;
@@ -164,10 +172,40 @@ export class Engine {
     );
   });
 
-  private readonly offsets = computed(() => pageOffsets(this.sizes(), this.effectiveZoom()));
-  private readonly place = new Place(this.offsets, this.windowHeight);
-  private readonly links = new LinkFollower(this.place, (page, position) =>
-    untracked(() => this.go(page, position)),
+  /** As the reader sees them. */
+  private readonly sizes: Signal<readonly Size[]> = computed(() => {
+    const rotation = this.turn();
+    return this.fileSizes().map((size) => turned(size, rotation));
+  });
+
+  /** The zoom in use, where 1 is 100 %. */
+  readonly effectiveZoom: Signal<number> = computed(() => {
+    const zoom = this.zoom();
+    if (zoom !== 'page-width' && zoom !== 'page-fit') {
+      // An app without types can give a text.
+      const scale = Number(zoom);
+      return Number.isNaN(scale) ? 1 : clampScale(scale);
+    }
+    const sizes = this.sizes();
+    const width = this.windowWidth();
+    if (!sizes.length || width <= 0) {
+      return 1;
+    }
+    if (zoom === 'page-width') {
+      return pageWidthScale(width, sizes[0]);
+    }
+    const height = this.fullHeight();
+    // Not `place.page`, which needs the layout, which needs this zoom.
+    const page = sizes[Math.min(this.place.index(), sizes.length - 1)];
+    return height > 0 ? pageFitScale({ width, height }, page) : 1;
+  });
+
+  private readonly offsets: Signal<Float64Array> = computed(() =>
+    pageOffsets(this.sizes(), this.effectiveZoom()),
+  );
+  private readonly place: Place = new Place(this.offsets, this.windowHeight);
+  private readonly links = new LinkFollower(this.place, (target, page) =>
+    untracked(() => batch(() => this.goToTarget(target, page))),
   );
   private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
 
@@ -306,7 +344,12 @@ export class Engine {
     this.applied = inputs;
     if (!applied || !Object.is(inputs.zoom, applied.zoom)) {
       this.zoom.set(inputs.zoom);
+      if (applied && inputs.zoom === 'page-fit') {
+        // To see the whole page. What else comes with it is applied after, and wins.
+        this.go(this.place.index() + 1);
+      }
     }
+    this.turn.set(toRotation(inputs.rotation));
     const oldSource = applied?.src ?? null;
     if (!isSameSource(inputs.src, oldSource)) {
       this.open(inputs);
@@ -359,6 +402,25 @@ export class Engine {
     this.settle();
   }
 
+  /** Goes where a link says, or to the start of its page when that is not known. */
+  private goToTarget(target: Target, page: PDFPageProxy | null): void {
+    const { index } = target;
+    const rotation = this.turn();
+    if (page) {
+      this.keepSize(index, pageSize(page));
+    }
+    let position = (page && positionIn(page, target, rotation)) ?? 0;
+    if (isUpwards(rotation)) {
+      // What there is to read is above the target, which goes near the lower edge of the window. The
+      // zoom of the page fit is known only on its page, and the height of a hidden window is the last.
+      this.place.goTo(index + 1);
+      const height = this.windowHeight() || this.fullHeight();
+      const seen = Math.max(0, height - 2 * GAP);
+      position -= seen / pageHeight(this.offsets(), index);
+    }
+    this.go(index + 1, position);
+  }
+
   /**
    * Sets the scroll position, if the DOM has the newest layout: there may be no render to wait for.
    * If not, a render is on its way, and until then the content may be too short.
@@ -379,8 +441,11 @@ export class Engine {
 
   private measure(): void {
     if (this.scroller) {
-      const { clientWidth, clientHeight } = this.scroller;
+      const { clientWidth, clientHeight, offsetHeight } = this.scroller;
       this.windowHeight.set(clientHeight);
+      if (offsetHeight > 0) {
+        this.fullHeight.set(offsetHeight);
+      }
       if (clientWidth > 0) {
         this.windowWidth.set(clientWidth);
       }
@@ -502,10 +567,10 @@ export class Engine {
     });
   }
 
-  /** A new layout only when the size is not the one in use. */
+  /** A new layout only when the size, as the file gives it, is not the one in use. */
   private keepSize(index: number, size: Size): void {
     untracked(() => {
-      const { width, height } = this.sizes()[index];
+      const { width, height } = this.fileSizes()[index];
       if (width !== size.width || height !== size.height) {
         this.lateSizes.set(new Map(this.lateSizes()).set(index, size));
       }

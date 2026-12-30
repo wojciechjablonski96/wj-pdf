@@ -34,7 +34,13 @@ export class EngineHost {
   /** What the app does at each zoom announced. */
   onZoom: (zoom: number) => void = () => undefined;
 
-  private inputs: EngineInputs = { src: null, password: null, page: 1, zoom: 1 };
+  private inputs: EngineInputs = {
+    src: null,
+    password: null,
+    page: 1,
+    zoom: 1,
+    rotation: 0,
+  };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();
   private rendered: { readonly height: number; readonly pages: unknown } | null = null;
@@ -143,6 +149,7 @@ export class EngineHost {
       return false;
     }
     this.rendered = { height, pages };
+    this.content.className = `wj-pdf-content wj-pdf-turned-${this.engine.rotation()}`;
     this.content.style.height = `${height}px`;
     this.content.style.setProperty('--wj-pdf-zoom', String(this.engine.effectiveZoom()));
     this.removeHosts(new Set(pages.map(({ index }) => index)));

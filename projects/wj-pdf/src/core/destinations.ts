@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import { pageViewport } from './page-viewport';
+import { isUpwards, type WjPdfRotation } from './rotation';
 
 /** As the file writes it: a page, `{ name: kind }`, and the numbers of that kind. Nobody has checked it. */
 export type Destination = readonly unknown[];
@@ -60,17 +61,23 @@ function kindOf([, kind]: Destination): string {
 }
 
 /**
- * Which part of the height of its page a target is at, from 0 to 1. The page is as the reader sees it,
- * cut and rotated by the file. Its place across the page and its zoom are ignored (D15).
+ * Which part of the height of its page a target is at, from 0 to 1, or `null` when it does not say.
+ * The page is as the reader sees it: cut and rotated by the file, then turned by the reader. Of a
+ * rectangle it is the side where its text begins (D16). The place across the page and the zoom of the
+ * target are ignored (D15).
  */
-export function positionIn(page: PDFPageProxy, { destination }: Target): number {
-  const viewport = pageViewport(page, 1);
+export function positionIn(
+  page: PDFPageProxy,
+  { destination }: Target,
+  rotation: WjPdfRotation,
+): number | null {
+  const viewport = pageViewport(page, 1, rotation);
   const isUpright = viewport.rotation % 180 === 0;
   const kind = kindOf(destination);
   const places = Object.hasOwn(PLACES, kind) ? PLACES[kind] : NO_PLACES;
   const numbers = (isUpright ? places.top : places.left).map((place) => destination[place]);
   if (!numbers.length || !numbers.every((number) => Number.isFinite(number))) {
-    return 0;
+    return null;
   }
   const heights = (numbers as number[]).map(
     (number) =>
@@ -78,5 +85,6 @@ export function positionIn(page: PDFPageProxy, { destination }: Target): number 
         ? viewport.convertToViewportPoint(0, number)
         : viewport.convertToViewportPoint(number, 0))[1],
   );
-  return Math.min(1, Math.max(0, Math.min(...heights) / viewport.height));
+  const start = isUpwards(rotation) ? Math.max(...heights) : Math.min(...heights);
+  return Math.min(1, Math.max(0, start / viewport.height));
 }

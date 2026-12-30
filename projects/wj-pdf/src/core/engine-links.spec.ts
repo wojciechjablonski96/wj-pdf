@@ -52,8 +52,7 @@ const linksOf = (host: EngineHost, page = 1) => [
 ];
 const linkOf = (host: EngineHost, name: string, page = 1) =>
   linksOf(host, page).find((link) => link.ariaLabel === name)!;
-const topOf = (page: number, position = 0) =>
-  (page - 1) * (HEIGHT + SPACE) + (position ? SPACE + position * HEIGHT : 0);
+const topOf = (page: number, position = 0) => (page - 1) * (HEIGHT + SPACE) + position * HEIGHT;
 
 /** The pages do not come any more, except when the test wants. */
 function heldPages(host: EngineHost) {
@@ -72,7 +71,7 @@ describe('Engine, following a link', () => {
     const host = await opened();
     linkOf(host, name).click();
     await host.until(() =>
-      expect(Math.abs(host.scroller.scrollTop - topOf(page, position))).toBeLessThan(40),
+      expect(Math.abs(host.scroller.scrollTop - topOf(page, position))).toBeLessThan(2),
     );
     await settled(host);
     expect(host.engine.effectiveZoom()).toBe(1);
@@ -166,6 +165,94 @@ describe('Engine, following a link', () => {
   });
 });
 
+describe('Engine, following a link on turned pages', () => {
+  /** The place where the target is on its page, from 0 to 1, near the lower edge of the window. */
+  async function isNearTheEnd(host: EngineHost, page: number, position: number): Promise<void> {
+    await host.until(() => {
+      const box = host.host(page)!.getBoundingClientRect();
+      const window = host.scroller.getBoundingClientRect();
+      const isAbove = position * box.height <= window.height - 2 * SPACE;
+      // The page is always the current one: a target too high on it shows its start.
+      const seen = isAbove
+        ? box.top - window.top - SPACE
+        : box.top + position * box.height - (window.bottom - SPACE);
+      expect(Math.abs(seen)).toBeLessThan(2);
+    });
+    await settled(host);
+    expect(host.told('pageChanged')).toEqual(page === 1 ? [] : [page]);
+  }
+
+  it.each([
+    [180, 'A named place', 30, 0.5],
+    [180, 'A page and a place', 20, 0.75],
+    [180, 'Lower in this page', 1, 0.5],
+    [270, 'A named place', 30, 1],
+    [270, 'A page and a place', 20, 1 - 40 / 595],
+    // Pages of another size, that nobody has seen yet.
+    [180, 'A rotated page', 5, 0.5],
+    [180, 'A cut page', 6, 321 / 642],
+    [270, 'A cut page', 6, 485 / 495],
+  ] as const)('at %i shows what is above the target of %j', async (rotation, name, page, place) => {
+    const host = await opened({ rotation, zoom: 1.5 });
+    linkOf(host, name).click();
+    await isNearTheEnd(host, page, place);
+  });
+
+  it('at 90 goes where the target is, as on a page that is not turned', async () => {
+    const host = await opened({ rotation: 90 });
+    linkOf(host, 'A page and a place').click();
+    await host.until(() => expect(host.told('pageChanged')).toEqual([20]));
+    await settled(host);
+    const width = (595 * 96) / 72;
+    const top = 19 * (width + SPACE) + (40 / 595) * width;
+    expect(Math.abs(host.scroller.scrollTop - top)).toBeLessThan(2);
+  });
+
+  it.each([90, 270] as const)('at %i goes to the start without a height', async (rotation) => {
+    const host = await opened({ rotation });
+    host.scroller.scrollTop = 300;
+    await settled(host);
+    linkOf(host, 'Lower in this page').click();
+    await host.until(() => expect(host.scroller.scrollTop).toBe(0));
+  });
+
+  it.each([
+    ['A page and a place', 20],
+    ['A rotated page', 5],
+    ['A cut page', 6],
+  ])('shows the whole page of %j with page fit', async (name, page) => {
+    const host = await opened({ rotation: 180, zoom: 'page-fit' });
+    linkOf(host, name).click();
+    await isNearTheEnd(host, page, 0);
+    const box = host.host(page)!.getBoundingClientRect();
+    expect(Math.min(700 - box.height, host.scroller.clientWidth - box.width)).toBeCloseTo(32, 0);
+  });
+
+  it('counts with the rotation of when the page arrives', async () => {
+    const host = await opened({ zoom: 1.5 });
+    const page = await documentOf(host).getPage(20);
+    const { resolve } = heldPages(host);
+    linkOf(host, 'A page and a place').click();
+    host.give({ rotation: 180 });
+    await settled(host);
+    resolve(page);
+    await isNearTheEnd(host, 20, 0.75);
+  });
+
+  it('is at the right place when the page arrives while the viewer is hidden', async () => {
+    const host = await opened({ rotation: 180 });
+    const page = await documentOf(host).getPage(20);
+    const { resolve } = heldPages(host);
+    linkOf(host, 'A page and a place').click();
+    host.scroller.style.display = 'none';
+    await settled(host);
+    resolve(page);
+    await settled(host);
+    host.scroller.style.display = '';
+    await isNearTheEnd(host, 20, 0.75);
+  });
+});
+
 describe('Engine, the focus', () => {
   const focusLink = (host: EngineHost, name = 'A named place') => {
     linkOf(host, name).focus();
@@ -182,7 +269,7 @@ describe('Engine, the focus', () => {
     linkOf(host, 'A named place').click();
     await host.until(() => expect(host.host(1)).toBeUndefined());
     expect(document.activeElement).toBe(host.scroller);
-    expect(Math.abs(host.scroller.scrollTop - topOf(30, 0.5))).toBeLessThan(40);
+    expect(Math.abs(host.scroller.scrollTop - topOf(30, 0.5))).toBeLessThan(2);
     // Only once: then the reader may take it away.
     host.scroller.blur();
     await leave(host);

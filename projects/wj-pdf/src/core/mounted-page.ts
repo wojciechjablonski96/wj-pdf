@@ -47,6 +47,19 @@ export interface MountOptions {
 }
 
 /**
+ * What holds the drawing, the text and the links: the page as the file gives it. The styles turn it
+ * inside its host, which has the size of the turned page, so a turn draws nothing by itself (D16).
+ */
+function addSheet(host: HTMLElement, { width, height }: Size): HTMLElement {
+  const sheet = host.ownerDocument.createElement('div');
+  sheet.className = 'wj-pdf-sheet';
+  sheet.style.setProperty('--wj-pdf-sheet-width', String(width));
+  sheet.style.setProperty('--wj-pdf-sheet-height', String(height));
+  host.append(sheet);
+  return sheet;
+}
+
+/**
  * Draws a page of a document in its host, with its text and its links over it. `index` is from 0.
  * Returns what unmounts the page.
  */
@@ -83,14 +96,16 @@ export function mountPage(
     if (!isOpen()) {
       return;
     }
-    options.sized(pageSize(page));
+    const size = pageSize(page);
+    options.sized(size);
     if (!isMounted) {
       return;
     }
+    const sheet = addSheet(host, size);
     let isTextStarted = false;
     const startText = () => {
       isTextStarted = true;
-      return showText(page, host, {
+      return showText(page, sheet, {
         TextLayer: options.TextLayer,
         failed: (cause) => {
           if (isOpen()) {
@@ -103,7 +118,7 @@ export function mountPage(
     let removeText: (() => void) | null = null;
     let removeLinks: (() => void) | null = null;
     const startLinks = () =>
-      showLinks(document, page, host, {
+      showLinks(document, page, sheet, {
         follow: options.follow,
         warn: options.linksWarn,
         isOpen,
@@ -122,7 +137,7 @@ export function mountPage(
       removeLinks ??= startLinks();
     };
     const inView = (isInView: boolean) => change({ isInView });
-    const canvas = new PageCanvas(host, page, queue, {
+    const canvas = new PageCanvas(sheet, page, queue, {
       kind: 'page',
       failed,
       ended,
@@ -153,6 +168,7 @@ export function mountPage(
       removeText?.();
       removeLinks?.();
       canvas.destroy();
+      sheet.remove();
     };
   };
 

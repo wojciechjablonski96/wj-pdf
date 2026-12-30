@@ -4,10 +4,12 @@ import {
   mountedPages,
   pageAt,
   pageCount,
+  pageFitScale,
   pageHeight,
   pageOffsets,
   pageTop,
   pageWidthScale,
+  turned,
   type Size,
 } from './layout';
 
@@ -81,8 +83,27 @@ describe('layout', () => {
     expect(pageWidthScale(1232, PORTRAIT)).toBe(2);
   });
 
+  it.each([
+    ['its height in a wide window', { width: 2000, height: 432 }, PORTRAIT, 0.5],
+    ['its width in a tall window', { width: 332, height: 2000 }, PORTRAIT, 0.5],
+    ['its width, when it is landscape', { width: 832, height: 832 }, LANDSCAPE, 1],
+  ])('shows a whole page, less 32 px: the limit is %s', (_, window, page, scale) => {
+    expect(pageFitScale(window, page)).toBe(scale);
+  });
+
+  it.each([
+    [0, PORTRAIT],
+    [90, LANDSCAPE],
+    [180, PORTRAIT],
+    [270, LANDSCAPE],
+  ])('gives the size of a page turned by %i', (rotation, size) => {
+    expect(turned(PORTRAIT, rotation)).toEqual(size);
+  });
+
   it('keeps the scale between 0.1 and 10', () => {
     expect(pageWidthScale(0, PORTRAIT)).toBe(0.1);
+    expect(pageFitScale({ width: 1000, height: 10 }, PORTRAIT)).toBe(0.1);
+    expect(pageFitScale({ width: 1000, height: 1000 }, { width: 5, height: 5 })).toBe(10);
     expect([0, 1.5, 50].map(clampScale)).toEqual([0.1, 1.5, 10]);
   });
 });

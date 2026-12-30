@@ -61,6 +61,12 @@ export class Place {
   /** The scroll position of the anchor in the newest layout. */
   readonly top: Signal<number> = computed(() => this.topIn(this.offsets()));
 
+  /**
+   * The page of the anchor, from 0. For who computes the layout: `page` and `top` read it. It is not
+   * limited to the pages that there are.
+   */
+  readonly index: Signal<number> = computed(() => this.anchor().index);
+
   constructor(
     private readonly offsets: Signal<Float64Array>,
     private readonly windowHeight: Signal<number>,
@@ -99,6 +105,10 @@ export class Place {
       // The scroll was in the old layout. A position limited by a shorter content is not a scroll.
       this.followScroll(scrollTop, Math.min(this.endOf(this.rendered), this.endOf(newest)));
       this.rendered = newest;
+      if (this.offsets() !== newest) {
+        // The scroll went to a page that changes the layout, as with the page fit: a render follows.
+        return scrollTop;
+      }
       this.awaitingRestore = this.isHidden();
       const top = this.top();
       this.seenTop = top;

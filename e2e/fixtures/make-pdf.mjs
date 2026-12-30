@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 
-import { FORBIDDEN, SHOWN_LINKS } from './links-source.mjs';
+import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
 
 const FOLDER = new URL('./generated/', import.meta.url);
 
@@ -124,7 +124,7 @@ const LINK_LINE = 20;
 /**
  * 40 pages with links, where the page that a link goes to is far from its own:
  * - page 1 has the good and the bad ones. Those with a place inside a page go to its middle, but
- *   `A page and a place` goes to a quarter, and asks for a zoom;
+ *   `A page and a place` goes to a quarter, and asks for a zoom. A word begins there;
  * - page 2 is a table of contents: its links cover all the text, and go to pages 11 to 40;
  * - page 5 is rotated by 90, page 6 is cut. Each has a link to page 1.
  */
@@ -184,6 +184,14 @@ export async function linkPages() {
   pages[5].setCropBox(50, 100, 495, 642);
   const names = [PDFString.of('chapter'), context.obj([pages[29].ref, name('XYZ'), 0, 421, 0])];
   catalog.set(name('Names'), context.obj({ Dests: { Names: names } }));
+
+  write(pages[29], TARGETS['A named place'], 40, 405);
+  write(pages[19], TARGETS['A page and a place'], 40, 615);
+  // Lower than the link of that page, which would take it in its name.
+  write(pages[5], TARGETS['A cut page'], 60, 380);
+  // Upright for the reader, on a page that the file turns.
+  const turned = { x: 314, y: 40, size: LINK_SIZE, font: fonts.text, rotate: degrees(90) };
+  pages[4].drawText(TARGETS['A rotated page'], turned);
 
   const targets = [
     actionOf({ S: 'GoTo', D: 'chapter' }),

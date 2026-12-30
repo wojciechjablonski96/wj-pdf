@@ -1,6 +1,6 @@
 import { documentHeight, pageOffsets, type Size } from './layout';
 import { Place } from './place';
-import { computed, signal } from './signals';
+import { computed, signal, type Signal } from './signals';
 
 const PORTRAIT: Size = { width: 600, height: 800 };
 const LANDSCAPE: Size = { width: 800, height: 600 };
@@ -184,6 +184,24 @@ describe('Place', () => {
     expect(reader.place.page()).toBe(21);
     reader.render();
     expect(reader.place.page()).toBe(21);
+  });
+
+  it('stays in the layout that is in the DOM, when a scroll that it finds there changes it', () => {
+    const sizes = pages(9, PORTRAIT, LANDSCAPE);
+    const height = signal(700);
+    /** Each page is shown whole, so the page of the reader decides the layout. */
+    const offsets: Signal<Float64Array> = computed(() =>
+      pageOffsets(sizes, 600 / sizes[place.index()].height),
+    );
+    const place: Place = new Place(offsets, height);
+    place.restore(0);
+    const old = offsets();
+    // The start of page 4, with the event still on its way.
+    expect(place.restore(old[3])).toBe(old[3]);
+    expect(offsets()).not.toBe(old);
+    expect(place.isRendered()).toBe(false);
+    // After the render.
+    expect(place.restore(old[3])).toBe(offsets()[3]);
   });
 
   it('is not moved when the browser limits the scroll before the resize is rendered', () => {

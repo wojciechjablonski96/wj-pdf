@@ -1,6 +1,6 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
-import { positionIn, type Target } from './destinations';
+import type { Target } from './destinations';
 import type { Place } from './place';
 
 /** How long the reader waits for the page of a link, in milliseconds. A choice, not a measure (D15). */
@@ -11,10 +11,10 @@ export class LinkFollower {
   /** Forgets the click that waits. */
   private forgetClick: () => void = () => undefined;
 
-  /** `go` goes to a page, from 1, and to a part of its height, from 0 to 1. */
+  /** `go` goes to a target. Its page is `null` when it does not come. */
   constructor(
     private readonly place: Place,
-    private readonly go: (page: number, position: number) => void,
+    private readonly go: (target: Target, page: PDFPageProxy | null) => void,
   ) {}
 
   /**
@@ -25,24 +25,24 @@ export class LinkFollower {
     this.forget();
     const before = this.place.mark();
     let isWaiting = true;
-    const arrive = (position: number) => {
+    const arrive = (page: PDFPageProxy | null) => {
       if (!isWaiting) {
         return;
       }
       this.forget();
       // The reader may have scrolled somewhere else.
       if (this.place.mark() === before) {
-        this.go(target.index + 1, position);
+        this.go(target, page);
       }
     };
-    const timer = setTimeout(() => arrive(0), PATIENCE);
+    const timer = setTimeout(() => arrive(null), PATIENCE);
     this.forgetClick = () => {
       isWaiting = false;
       clearTimeout(timer);
     };
-    const position = async () => positionIn(await document.getPage(target.index + 1), target);
-    void position()
-      .catch(() => 0)
+    void document
+      .getPage(target.index + 1)
+      .catch(() => null)
       .then(arrive);
   }
 

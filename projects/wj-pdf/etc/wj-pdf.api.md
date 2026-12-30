@@ -63,6 +63,9 @@ export interface WjPdfRequest {
     readonly withCredentials?: boolean;
 }
 
+// @public
+export type WjPdfRotation = 0 | 90 | 180 | 270;
+
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 
@@ -83,6 +86,7 @@ export class WjPdfViewer {
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly progress: Signal<number | null>;
+    readonly rotation: InputSignal<WjPdfRotation>;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;
@@ -109,6 +113,11 @@ export class WjPdfViewer {
             "required": false;
             "isSignal": true;
         };
+        "rotation": {
+            "alias": "rotation";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
         "page": "pageChange";
         "zoom": "zoomChange";
@@ -122,7 +131,7 @@ export class WjPdfViewer {
 }
 
 // @public
-export type WjPdfZoom = number | 'page-width';
+export type WjPdfZoom = number | 'page-width' | 'page-fit';
 
 // (No @packageDocumentation comment for this package)
 

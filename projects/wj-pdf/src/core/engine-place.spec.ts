@@ -1,5 +1,5 @@
 import { addStyles, EngineHost, frames } from '../../testing/engine-host';
-import { onePage } from '../../testing/raw-pdf';
+import { emptyPages } from '../../testing/raw-pdf';
 import type { EngineInputs } from './engine';
 
 /** Pages of 800 by 600, with 16 pixels above each. */
@@ -63,7 +63,7 @@ it.each([
   ['endless', '9'.repeat(400), '9'.repeat(400), 100_000],
   ['almost nothing', '0.0001', '0.0001', 1],
 ])('Engine gives a possible size to a page that is %s', async (_, width, height, side) => {
-  const host = await opened({ src: onePage(width, height) });
+  const host = await opened({ src: emptyPages([[width, height]]) });
   expect(host.engine.pages()).toEqual([{ index: 0, top: SPACE, width: side, height: side }]);
   expect(host.engine.contentHeight()).toBeCloseTo(side + 2 * SPACE, 0);
 });

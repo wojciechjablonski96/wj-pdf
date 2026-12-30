@@ -1,6 +1,7 @@
 <div #scroller class="wj-pdf-scroller">
   <div
     class="wj-pdf-content"
+    [class]="`wj-pdf-turned-${engine.rotation()}`"
     [style.--global--wj-pdf-zoom]="engine.effectiveZoom()"
     [style.height.px]="engine.contentHeight()"
   >

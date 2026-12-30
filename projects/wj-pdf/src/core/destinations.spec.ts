@@ -84,8 +84,12 @@ describe('positionIn', () => {
     vi.spyOn(page, 'rotate', 'get').mockReturnValue(rotation);
     return page;
   }
+  const targetOf = (kind: string, ...numbers: unknown[]) => ({
+    index: 0,
+    destination: [0, { name: kind }, ...numbers] as Destination,
+  });
   const at = (page: PDFPageProxy, kind: string, ...numbers: unknown[]) =>
-    positionIn(page, { index: 0, destination: [0, { name: kind }, ...numbers] as Destination });
+    positionIn(page, targetOf(kind, ...numbers), 0);
 
   it.each([
     // The first number is from the left, the second from the bottom.
@@ -99,17 +103,17 @@ describe('positionIn', () => {
   });
 
   it.each([
-    [0, 0.25, 0],
-    [90, 0, 0.2],
-    [180, 0.75, 0],
-    [270, 0, 0.8],
+    [0, 0.25, null],
+    [90, null, 0.2],
+    [180, 0.75, null],
+    [270, null, 0.8],
   ])('finds a line on a page turned by %i', async (rotation, across, down) => {
     const page = await pageTurnedBy(rotation);
     for (const kind of ['FitH', 'FitBH']) {
-      expect(at(page, kind, 631.5)).toBeCloseTo(across, 5);
+      expect(at(page, kind, 631.5)).toEqual(across && expect.closeTo(across, 5));
     }
     for (const kind of ['FitV', 'FitBV']) {
-      expect(at(page, kind, 119)).toBeCloseTo(down, 5);
+      expect(at(page, kind, 119)).toEqual(down && expect.closeTo(down, 5));
     }
   });
 
@@ -136,8 +140,36 @@ describe('positionIn', () => {
     ['XYZ', [100, '400']],
     ['FitH', [null]],
     ['FitR', [100, 200, 300]],
-  ])('is the start of the page for %s %j', async (kind, numbers) => {
-    expect(at(await pageTurnedBy(0), kind, ...numbers)).toBe(0);
+  ])('is unknown for %s %j', async (kind, numbers) => {
+    expect(at(await pageTurnedBy(0), kind, ...numbers)).toBeNull();
+  });
+
+  /** Where they are on a page seen at 0, 90, 180 and 270. A rectangle has an upper and a lower side. */
+  const SEEN = {
+    point: [0.25, 0.2, 0.75, 0.8],
+    across: [0.25, null, 0.75, null],
+    down: [null, 0.2, null, 0.8],
+    upper: [0.25, 0.2, 0.5, 0.4],
+    lower: [0.5, 0.6, 0.75, 0.8],
+  };
+
+  it.each(
+    [0, 90, 180, 270].flatMap((file) =>
+      ([0, 90, 180, 270] as const).map((reader) => [file, reader] as const),
+    ),
+  )('counts on a page turned by %i in the file and by %i by the reader', async (file, reader) => {
+    const page = await pageTurnedBy(file);
+    const seen = ((file + reader) % 360) / 90;
+    for (const [target, places] of [
+      [targetOf('XYZ', 119, 631.5), SEEN.point],
+      [targetOf('FitH', 631.5), SEEN.across],
+      [targetOf('FitV', 119), SEEN.down],
+      [targetOf('FitR', 119, 421, 357, 631.5), reader < 180 ? SEEN.upper : SEEN.lower],
+      [targetOf('Fit'), [null, null, null, null]],
+    ] as const) {
+      const place = places[seen];
+      expect(positionIn(page, target, reader)).toEqual(place && expect.closeTo(place, 5));
+    }
   });
 
   it('needs only the number that decides', async () => {
@@ -151,19 +183,19 @@ describe('positionIn', () => {
     expect(at(page, 'XYZ', 0, -5000)).toBe(1);
   });
 
-  it('is the start of the page when the destination has no kind', async () => {
+  it('is unknown when the destination has no kind', async () => {
     const page = await pageTurnedBy(0);
-    expect(positionIn(page, { index: 0, destination: [0] })).toBe(0);
-    expect(positionIn(page, { index: 0, destination: [0, null, 1, 2] })).toBe(0);
+    expect(positionIn(page, { index: 0, destination: [0] }, 0)).toBeNull();
+    expect(positionIn(page, { index: 0, destination: [0, null, 1, 2] }, 0)).toBeNull();
   });
 
   it('counts from the edge of a page that is cut', async () => {
     const cut = await resolveDestination(pdf, await destinationOf('A cut page'));
-    expect(positionIn(await pdf.getPage(6), cut!)).toBeCloseTo(0.5, 5);
+    expect(positionIn(await pdf.getPage(6), cut!, 0)).toBeCloseTo(0.5, 5);
   });
 
   it('counts on a page that the file turns', async () => {
     const turned = await resolveDestination(pdf, await destinationOf('A rotated page'));
-    expect(positionIn(await pdf.getPage(5), turned!)).toBeCloseTo(0.5, 5);
+    expect(positionIn(await pdf.getPage(5), turned!, 0)).toBeCloseTo(0.5, 5);
   });
 });

@@ -85,6 +85,7 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
 }
 
 const canvas = () => host.querySelector('canvas');
+const sheet = () => host.querySelector<HTMLElement>('.wj-pdf-sheet')!;
 const text = () => host.querySelector('.wj-pdf-text')?.textContent;
 const drawn = (width: number) =>
   vi.waitFor(() => expect(canvas()?.width).toBe(width), { timeout: 20_000 });
@@ -105,9 +106,31 @@ it('mountPage draws the page, and tells its size', async () => {
     height: expect.closeTo((595 * 96) / 72, 2),
   });
   unmount();
-  expect(canvas()).toBeNull();
+  expect(host.childElementCount).toBe(0);
   expect(watches.size).toBe(0);
   expect(failed).not.toHaveBeenCalled();
+});
+
+it('mountPage puts everything in one sheet, which knows the sides that the file gives', async () => {
+  const page = await pdf.getPage(2);
+  const dest = [2, { name: 'Fit' }];
+  vi.spyOn(page, 'getAnnotations').mockResolvedValue([
+    { subtype: 'Link', dest, rect: [0, 0, 100, 100] },
+  ]);
+  const unmount = mount({}, 1);
+  await vi.waitFor(() => expect(sheet()?.childElementCount).toBe(3), 20_000);
+  expect([...host.children]).toEqual([sheet()]);
+  expect([...sheet().children].map(({ className }) => className).sort()).toEqual([
+    '',
+    'wj-pdf-links',
+    'wj-pdf-text',
+  ]);
+  expect(canvas()?.parentElement).toBe(sheet());
+  const side = (name: string) => Number(sheet().style.getPropertyValue(`--wj-pdf-sheet-${name}`));
+  expect(side('width')).toBeCloseTo((842 * 96) / 72, 2);
+  expect(side('height')).toBeCloseTo((595 * 96) / 72, 2);
+  unmount();
+  expect(host.childElementCount).toBe(0);
 });
 
 it('mountPage draws when the scale is known, and again when it changes', async () => {
@@ -146,7 +169,7 @@ describe('mountPage, text', () => {
     await drawn(1586);
     await pause(50);
     expect(drawings).toEqual([793]);
-    expect([...host.children]).toEqual([canvas(), layer]);
+    expect([...sheet().children]).toEqual([canvas(), layer]);
     unmount();
     expect(host.childElementCount).toBe(0);
     expect(textFailed).not.toHaveBeenCalled();
@@ -327,7 +350,7 @@ describe('mountPage, a page that is only kept', () => {
     const layer = host.querySelector('.wj-pdf-text');
     move(true);
     await drawn(793);
-    expect([...host.children]).toEqual([canvas(), layer]);
+    expect([...sheet().children]).toEqual([canvas(), layer]);
     unmount();
     expect(host.childElementCount).toBe(0);
   });
@@ -339,10 +362,10 @@ describe('mountPage, a page that is only kept', () => {
     const first = canvas()!;
     move(false);
     expect(first.width).toBe(0);
-    expect([...host.children]).toEqual([layer]);
+    expect([...sheet().children]).toEqual([layer]);
     move(true);
     await drawn(793);
-    expect([...host.children]).toEqual([canvas(), layer]);
+    expect([...sheet().children]).toEqual([canvas(), layer]);
   });
 
   it('has its text also when it goes away before its first drawing', async () => {
