@@ -359,6 +359,22 @@ describe('PageCanvas', () => {
   });
 });
 
+describe('PageCanvas, in view', () => {
+  it('tells when it has a drawing in view, from its first frame, and when it has none', async () => {
+    const page = await (await open(HEAVY)).getPage(1);
+    const tasks = spyOnRender(page);
+    const told: { isInView: boolean; isThere: boolean }[] = [];
+    const inView = (isInView: boolean) => told.push({ isInView, isThere: shown() !== null });
+    const canvas = canvasOf(page, { inView });
+    canvas.draw(0.5);
+    await until(() => expect(told).toEqual([{ isInView: true, isThere: true }]));
+    expect(tasks[0].ended).toBe(false);
+    await drawn(561);
+    canvas.destroy();
+    expect(told.at(-1)).toEqual({ isInView: false, isThere: false });
+  });
+});
+
 describe('PageCanvas, failure', () => {
   it.each([
     ['', false, 1],

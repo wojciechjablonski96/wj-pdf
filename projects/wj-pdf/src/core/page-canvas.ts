@@ -23,6 +23,8 @@ export interface PageCanvasOptions {
   readonly failed: (cause: unknown) => void;
   /** A drawing is in view, or failed: after `failed`. Not when another one took its place. */
   readonly ended?: () => void;
+  /** A drawing came into view, the first frame of one included, or there is none any more. */
+  readonly inView?: (isInView: boolean) => void;
   readonly maxPixels?: number;
   /** In milliseconds. After it the page counts as failed. */
   readonly timeLimit?: number;
@@ -179,6 +181,7 @@ export class PageCanvas {
     if (canvas) {
       this.host.prepend(canvas);
     }
+    this.options.inView?.(canvas !== null);
   }
 
   private discard(canvas: HTMLCanvasElement | null): void {

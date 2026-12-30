@@ -1,3 +1,13 @@
+/*
+ * The look. The app changes it with the `--wj-pdf-*` properties: they are only read here, each in one
+ * place, so a value on the viewer or on any parent of it wins. Light or dark is the `color-scheme` of
+ * the app.
+ *
+ * Angular may put a namespace in the names of the variables, for the app that asks for it. `--global--`
+ * keeps it away from ours and from those that pdf.js sets, and Angular removes it. Without Angular it
+ * must be removed by hand.
+ */
+
 /* The app decides the size and the place: `:where()` lets any rule of its own win. */
 :where(.wj-pdf-viewer) {
   position: relative;
@@ -15,12 +25,27 @@
 
   /* Without the space of the scrollbar, a page as wide as the window can show and hide it for ever. */
   scrollbar-gutter: stable;
+  scrollbar-color: var(--global--wj-pdf-scrollbar-color, light-dark(#80808a, #70707a) transparent);
+  background: var(--global--wj-pdf-background, light-dark(#e9e9ee, #1b1b1f));
+
+  /* It would be under the pages: the ring is below. */
+  outline: none;
 }
 
 /* Not `height: 100%`, which needs a height on each parent. */
 .wj-pdf-viewer > .wj-pdf-scroller {
   position: absolute;
   inset: 0;
+}
+
+/* A browser may give the focus of the keyboard to what scrolls. */
+.wj-pdf-viewer:has(> .wj-pdf-scroller:focus-visible)::after {
+  position: absolute;
+  inset: 0;
+  outline: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  outline-offset: -2px;
+  pointer-events: none;
+  content: '';
 }
 
 /* As wide as the window, and not as the widest page: a wide page does not move the others. */
@@ -34,6 +59,22 @@
   right: 0;
   left: 0;
   margin-inline: auto;
+
+  /* What multiplies its colours stays inside, and the drawing follows the round corners. */
+  isolation: isolate;
+  overflow: clip;
+
+  /* An outline takes no room from the drawing, and stays when the system forces its colours. */
+  outline: 1px solid var(--global--wj-pdf-page-border-color, light-dark(#0000001a, #ffffff1f));
+  border-radius: var(--global--wj-pdf-page-border-radius, 2px);
+  box-shadow: var(
+    --global--wj-pdf-page-shadow,
+    0 1px 2px light-dark(#0000001f, #0009),
+    0 6px 16px light-dark(#00000014, #0006)
+  );
+
+  /* Paper is white for everybody. */
+  forced-color-adjust: none;
 }
 
 /* Paper, before its drawing. */
@@ -47,12 +88,47 @@
 }
 
 /*
+ * A soft light on a page that waits for its drawing: the engine says which. A page that comes quickly
+ * never blinks. `transform` does not paint again at each frame, while pdf.js works.
+ */
+.wj-pdf-waiting::before {
+  --light: var(--global--wj-pdf-page-waiting-color, #e4e4ea);
+
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, var(--light) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: wj-pdf-waiting 1.6s linear 400ms infinite;
+  pointer-events: none;
+  content: '';
+
+  /* On the paper, which is white in any scheme. */
+  color-scheme: light;
+}
+
+@keyframes wj-pdf-waiting {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wj-pdf-waiting::before {
+    background: var(--light);
+    transform: none;
+    animation: wj-pdf-waiting-still 1ms 400ms backwards;
+  }
+}
+
+@keyframes wj-pdf-waiting-still {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
  * The text over the drawing. pdf.js gives each piece its place, in parts of the page, and variables
  * for its size: the rules that use them are here. All follow `--wj-pdf-zoom`, set on the content.
- *
- * Angular may put a namespace in the names of the variables, for the app that asks for it. `--global--`
- * keeps it away from those that pdf.js and the engine set, and Angular removes it. Without Angular it
- * must be removed by hand.
  */
 .wj-pdf-text {
   --global--scale-round-x: 0.01px;
@@ -79,8 +155,11 @@
   word-spacing: normal;
   -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 0;
-  forced-color-adjust: none;
   transform-origin: 0 0;
+
+  /* The colour of the selection goes on the paper, and leaves the letters dark. */
+  color-scheme: light;
+  mix-blend-mode: multiply;
 }
 
 .wj-pdf-text[data-main-rotation='90'] {
@@ -122,11 +201,21 @@
   user-select: none;
 }
 
-/* The drawing is read through the colour. `Highlight` is for a browser without `AccentColor`. */
 .wj-pdf-text ::selection {
   color: transparent;
-  background: color-mix(in srgb, Highlight 50%, transparent);
-  background: color-mix(in srgb, AccentColor 50%, transparent);
+  background: var(--global--wj-pdf-selection-background, rgb(59 91 169 / 30%));
+}
+
+/* The colours of the system, which here also win over those of the app. */
+@media (forced-colors: active) {
+  .wj-pdf-page {
+    outline-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .wj-pdf-text ::selection {
+    background: color-mix(in srgb, Highlight 50%, transparent);
+  }
 }
 
 .wj-pdf-text > br::selection {

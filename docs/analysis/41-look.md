@@ -216,9 +216,9 @@ seen. The heavy file was not tried.
 ## Tests
 
 - Unit: `layout` and `Place` with the space above: each row of the table of L6, a document without pages, a zoom with the edge in
-  the space and in the page. Each row of the table of L7.
-- Contract, in the three browsers: each property set by the app is what the element has, and one of them with a namespace; light
-  and dark after `color-scheme`, edge and shadow included; a selected letter stays dark; forced colours, in Chromium.
+  the space and in the page. Each row of the table of L7. Each property set by the app, with a namespace and without.
+- Contract, in the three browsers: each property set by the app is what the element has; light and dark after `color-scheme`, edge and
+  shadow included; a selected letter stays dark; forced colours, in Chromium.
 - The theme: the host loads the file from the packed library with `--mat-sys-*` values of its own, and follows them in light and
   dark. Angular Material is not needed.
 - A script test compares the properties of the README with those of `viewer.css`, without `--global--`, and of the theme.

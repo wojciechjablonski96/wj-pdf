@@ -35,6 +35,20 @@ export interface TopPage {
   readonly hasInk: boolean;
 }
 
+/** Each property of the look but the selection, as the browser computed it. */
+export interface Look {
+  readonly background: string;
+  readonly border: string;
+  readonly shadow: string;
+  readonly radius: string;
+  readonly waiting: string;
+  readonly scrollbar: string;
+  readonly focusRing: string;
+}
+
+/** Red, green and blue, from 0 to 255. */
+export type Colour = readonly number[];
+
 /** Parts from 0 to 1. A letter is a dark pixel of the drawing. */
 export interface InkUnderText {
   readonly dark: number;
@@ -95,6 +109,22 @@ export class ViewerPage {
 
   close(): Promise<void> {
     return this.page.evaluate(() => window.host.close());
+  }
+
+  /** Whether a page has waited for its drawing, however shortly, from now to when the answer is asked. */
+  async watchWaiting(): Promise<() => Promise<boolean>> {
+    const seen = await this.page.evaluateHandle(() => {
+      const found = { waiting: false };
+      new MutationObserver((records) => {
+        found.waiting ||= records.some(
+          ({ oldValue, target }) =>
+            oldValue?.includes('wj-pdf-waiting') ||
+            (target as Element).classList.contains('wj-pdf-waiting'),
+        );
+      }).observe(document, { subtree: true, attributeFilter: ['class'], attributeOldValue: true });
+      return found;
+    });
+    return () => seen.evaluate(({ waiting }) => waiting);
   }
 
   /** The values of an output, in order. */
@@ -230,6 +260,68 @@ export class ViewerPage {
         covered: counts.covered / (width * height),
       };
     }, HALF_LINE);
+  }
+
+  /** The look of the viewer and of its first page. */
+  async look(): Promise<Look> {
+    await expect(this.page.locator('.wj-pdf-page').first()).toBeAttached();
+    return this.page.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>('.wj-pdf-scroller')!;
+      const page = document.querySelector('.wj-pdf-page')!;
+      const { backgroundColor, scrollbarColor } = getComputedStyle(scroller);
+      const { boxShadow, borderTopLeftRadius, outlineColor } = getComputedStyle(page);
+      // As the engine does while there is no drawing, and as the browser does with the keyboard.
+      const isWaiting = page.classList.contains('wj-pdf-waiting');
+      page.classList.add('wj-pdf-waiting');
+      const light = getComputedStyle(page, '::before').backgroundImage;
+      page.classList.toggle('wj-pdf-waiting', isWaiting);
+      scroller.tabIndex = 0;
+      scroller.focus();
+      const ring = getComputedStyle(scroller.parentElement!, '::after');
+      return {
+        background: backgroundColor,
+        border: outlineColor,
+        shadow: boxShadow,
+        radius: borderTopLeftRadius,
+        waiting: /, (rgb\([^)]*\)) 50%/.exec(light)?.[1] ?? light,
+        scrollbar: scrollbarColor,
+        focusRing: ring.outlineColor,
+      };
+    });
+  }
+
+  /** Selects the title of the first page of text.pdf. Returns what the reader sees there. */
+  async selectTitle(): Promise<{ paper: Colour; darkest: Colour }> {
+    const title = this.text(1).locator('span').first();
+    const box = (await title.boundingBox())!;
+    const before = await this.coloursAt(box);
+    await title.evaluate((element) => getSelection()?.selectAllChildren(element));
+    // WebKit paints the selection some frames later.
+    const paper = async () => (await this.coloursAt(box)).paper;
+    await expect.poll(paper).not.toEqual(before.paper);
+    return this.coloursAt(box);
+  }
+
+  /** The most common colour in a part of the window, and the darkest one. */
+  private async coloursAt(clip: { x: number; y: number; width: number; height: number }) {
+    const png = (await this.page.screenshot({ clip })).toString('base64');
+    return this.page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const counts = new Map<string, number>();
+      let darkest = [255, 255, 255];
+      const sum = (colour: readonly number[]) => colour.reduce((all, part) => all + part);
+      for (let i = 0; i < data.length; i += 4) {
+        const colour = [...data.slice(i, i + 3)];
+        counts.set(colour.join(' '), (counts.get(colour.join(' ')) ?? 0) + 1);
+        darkest = sum(colour) < sum(darkest) ? colour : darkest;
+      }
+      const [paper] = [...counts].reduce((most, next) => (next[1] > most[1] ? next : most));
+      return { paper: paper.split(' ').map(Number), darkest };
+    }, png);
   }
 
   top(): Promise<TopPage | null> {

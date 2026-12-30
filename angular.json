@@ -47,6 +47,13 @@
           "options": {
             "browser": "e2e/hosts/angular/src/main.ts",
             "index": "e2e/hosts/angular/src/index.html",
+            "styles": [
+              {
+                "input": "e2e/hosts/angular/src/material.scss",
+                "bundleName": "material",
+                "inject": false
+              }
+            ],
             "outputPath": {
               "base": "dist/host-angular",
               "browser": ""

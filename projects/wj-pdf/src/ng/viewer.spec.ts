@@ -67,6 +67,29 @@ class PlainApp {
   zoom: WjPdfZoom = 1;
 }
 
+/** An app with a look of its own. `--global--` is for an app with a namespace, and harmless without. */
+@Component({
+  imports: [WjPdfViewer],
+  template: `<wj-pdf-viewer src="${SMALL}" />`,
+  styles: [
+    STYLES,
+    `
+      wj-pdf-viewer {
+        --global--wj-pdf-background: rgb(1 0 0);
+        --global--wj-pdf-page-border-color: rgb(2 0 0);
+        --global--wj-pdf-page-shadow: 0 3px 0 rgb(3 0 0);
+        --global--wj-pdf-page-border-radius: 4px;
+        --global--wj-pdf-page-waiting-color: rgb(5 0 0);
+        --global--wj-pdf-selection-background: rgb(6 0 0);
+        --global--wj-pdf-scrollbar-color: rgb(7 0 0) rgb(7 0 0);
+        --global--wj-pdf-focus-ring-color: rgb(8 0 0);
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StyledApp {}
+
 const elementOf = (fixture: ComponentFixture<unknown>) => fixture.nativeElement as HTMLElement;
 const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 10 });
 
@@ -310,4 +333,35 @@ describe('WjPdfViewer', () => {
       style.remove();
     });
   });
+});
+
+describe('WjPdfViewer, its look', () => {
+  it.each([[], [provideCssVarNamespacing('app')]])(
+    'takes its look from the app, whatever the app calls its CSS variables: %#',
+    async (...providers) => {
+      TestBed.configureTestingModule({
+        providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' }), ...providers],
+      });
+      const fixture = TestBed.createComponent(StyledApp);
+      const find = (name: string) => elementOf(fixture).querySelector<HTMLElement>(name)!;
+      await until(() => expect(find('.wj-pdf-text > span')).not.toBeNull());
+      const scroller = getComputedStyle(find('.wj-pdf-scroller'));
+      expect(scroller.backgroundColor).toBe('rgb(1, 0, 0)');
+      expect(scroller.scrollbarColor).toBe('rgb(7, 0, 0) rgb(7, 0, 0)');
+      const page = getComputedStyle(find('.wj-pdf-page'));
+      expect(page.outlineColor).toBe('rgb(2, 0, 0)');
+      expect(page.boxShadow).toBe('rgb(3, 0, 0) 0px 3px 0px 0px');
+      expect(page.borderRadius).toBe('4px');
+      find('.wj-pdf-page').classList.add('wj-pdf-waiting');
+      const light = getComputedStyle(find('.wj-pdf-page'), '::before');
+      expect(light.backgroundImage).toContain('rgb(5, 0, 0)');
+      // A variable of ours without `--global--` has another name with a namespace.
+      expect(light.getPropertyValue('--light')).toBe(providers.length > 0 ? '' : 'rgb(5 0 0)');
+      const selection = getComputedStyle(find('.wj-pdf-text > span'), '::selection');
+      expect(selection.backgroundColor).toBe('rgb(6, 0, 0)');
+      find('.wj-pdf-scroller').tabIndex = 0;
+      find('.wj-pdf-scroller').focus();
+      expect(getComputedStyle(find('wj-pdf-viewer'), '::after').outlineColor).toBe('rgb(8, 0, 0)');
+    },
+  );
 });

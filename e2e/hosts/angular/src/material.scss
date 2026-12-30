@@ -1,0 +1,12 @@
+// An app with Material 3, for the contract tests that load this file: the theme of the package, and
+// colours that no look of ours has. Angular Material is not needed: it only sets these variables.
+@use '@wojciechjablonski/pdf-viewer-angular/theme/material';
+
+html {
+  color-scheme: light;
+
+  --mat-sys-surface-container: light-dark(rgb(10 0 0), rgb(11 0 0));
+  --mat-sys-outline-variant: light-dark(rgb(20 0 0), rgb(21 0 0));
+  --mat-sys-outline: light-dark(rgb(30 0 0), rgb(31 0 0));
+  --mat-sys-primary: light-dark(rgb(0 0 200), rgb(200 200 255));
+}

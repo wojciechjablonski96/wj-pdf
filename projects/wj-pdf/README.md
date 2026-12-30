@@ -73,6 +73,45 @@ export class App {
 - The message and the `cause` of a `WjPdfError` can contain the whole address of the document. If yours has a token, remove it before
   you log the error.
 
+## The look
+
+It is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest
+with CSS properties, on the viewer or on any parent of it:
+
+```css
+wj-pdf-viewer {
+  --wj-pdf-background: #fafafa;
+  --wj-pdf-page-shadow: none;
+}
+```
+
+| Property                        | What it changes                                           | Default, light and dark                      |
+| :------------------------------ | :-------------------------------------------------------- | :------------------------------------------- |
+| `--wj-pdf-background`           | What is around the pages                                  | `#e9e9ee`, `#1b1b1f`                         |
+| `--wj-pdf-page-border-color`    | The edge of a page                                        | `#0000001a`, `#ffffff1f`                     |
+| `--wj-pdf-page-shadow`          | The shadow of a page, a `box-shadow`                      | Two soft shadows, stronger in dark           |
+| `--wj-pdf-page-border-radius`   | The corners of a page                                     | `2px`                                        |
+| `--wj-pdf-page-waiting-color`   | The light on a page that waits for its drawing            | `#e4e4ea`                                    |
+| `--wj-pdf-selection-background` | The selected text. The letters stay dark under any colour | `rgb(59 91 169 / 30%)`                       |
+| `--wj-pdf-scrollbar-color`      | The scrollbar, a `scrollbar-color`: thumb, then track     | `#80808a`, `#70707a`, on a transparent track |
+| `--wj-pdf-focus-ring-color`     | The ring when the keyboard is in the viewer               | `#3b5ba9`, `#a9c0f5`                         |
+
+When the system forces its colours, they win over these. Only the paper, its corners and the light of a page that waits stay.
+
+**Angular Material 3.** Load the theme file once, in the global styles, not in those of a component. The viewer then has the colours of
+the app, and follows them from light to dark:
+
+```scss
+@use '@wojciechjablonski/pdf-viewer-angular/theme/material';
+```
+
+- The theme sets the properties on the viewer. So with the theme, set yours on the viewer too: a value on a parent does not arrive,
+  for those that the theme sets.
+- The theme is in `@layer wj-pdf`, and what is outside a layer wins over it. If your styles are in a layer, put it after:
+  `@layer wj-pdf, app;`.
+- With `provideCssVarNamespacing()`, write `--global--wj-pdf-background` in the styles and the templates of a component. In the global
+  styles the names do not change.
+
 ## Selecting and copying
 
 - A selection can go over many pages. The first 50 are copied, counted from where the reader began; the browser may colour the text of

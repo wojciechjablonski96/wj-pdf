@@ -9,6 +9,12 @@ import { showText } from './text-layer';
 import { startTimeLimit } from './time-limit';
 import type { Watch } from './watch';
 
+/**
+ * On the host of a page that waits: it is near, no drawing is in view, and the page or a drawing may
+ * still come. The styles cannot know it: a page that failed has no drawing either.
+ */
+const WAITING = 'wj-pdf-waiting';
+
 export interface MountOptions {
   readonly queue: RenderQueue;
   /** The scale to draw for, or 0 while it is unknown. */
@@ -44,7 +50,16 @@ export function mountPage(
   let isTold = false;
   let release: () => void = () => undefined;
 
+  const state = { isNear: false, isExpected: true, isInView: false };
+  const change = (changed: Partial<typeof state>) => {
+    // The host may already have another page.
+    if (isMounted) {
+      Object.assign(state, changed);
+      host.classList.toggle(WAITING, state.isNear && state.isExpected && !state.isInView);
+    }
+  };
   const failed = (cause: unknown) => {
+    change({ isExpected: false });
     if (isMounted && isOpen() && !isTold) {
       isTold = true;
       options.failed(cause);
@@ -83,13 +98,24 @@ export function mountPage(
         removeText = startText().cancel;
       }
     };
-    const canvas = new PageCanvas(host, page, queue, { kind: 'page', failed, ended, timeLimit });
-    const change = () => ({ isNear: isNear(), scale: scale() });
-    const stopWatch = watch(change, (now) => {
+    const inView = (isInView: boolean) => change({ isInView });
+    const canvas = new PageCanvas(host, page, queue, {
+      kind: 'page',
+      failed,
+      ended,
+      inView,
+      timeLimit,
+    });
+    const wanted = () => ({ isNear: isNear(), scale: scale() });
+    const stopWatch = watch(wanted, (now) => {
       if (!now.isNear) {
         canvas.destroy();
         removeText ??= queue.add({ kind: 'text', index, start: startText });
-      } else if (now.scale > 0) {
+        return;
+      }
+      // Again after a failure: of a drawing, or of a page that came after its time limit.
+      change({ isExpected: true });
+      if (now.scale > 0) {
         canvas.draw(now.scale);
       }
     });
@@ -100,6 +126,7 @@ export function mountPage(
     };
   };
 
+  const stopNear = watch(isNear, (now) => change({ isNear: now }));
   document
     .getPage(index + 1)
     .finally(stopTimeLimit)
@@ -108,6 +135,8 @@ export function mountPage(
 
   return () => {
     isMounted = false;
+    host.classList.remove(WAITING);
+    stopNear();
     stopTimeLimit();
     release();
     release = () => undefined;

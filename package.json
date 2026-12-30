@@ -12,8 +12,8 @@
     "test:contract": "playwright test",
     "bench": "npm run build:host && ng build bench-ng2 && node e2e/bench/bench.mjs",
     "lint": "eslint . --max-warnings 0 && stylelint --allow-empty-input \"projects/**/*.css\" && tsc -p e2e/tsconfig.json",
-    "format": "prettier --write \"{projects,e2e,scripts}/**/*.{ts,html,css,js,mjs,json}\" \"*.{ts,js,json}\"",
-    "format:check": "prettier --check \"{projects,e2e,scripts}/**/*.{ts,html,css,js,mjs,json}\" \"*.{ts,js,json}\"",
+    "format": "prettier --write \"{projects,e2e,scripts}/**/*.{ts,html,css,scss,js,mjs,json}\" \"*.{ts,js,json}\"",
+    "format:check": "prettier --check \"{projects,e2e,scripts}/**/*.{ts,html,css,scss,js,mjs,json}\" \"*.{ts,js,json}\"",
     "prepare": "husky"
   },
   "private": true,

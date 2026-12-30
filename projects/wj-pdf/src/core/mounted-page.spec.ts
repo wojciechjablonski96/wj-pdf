@@ -1,4 +1,4 @@
-import { TextLayer, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
+import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
 import { Loader } from './loader';
@@ -18,13 +18,17 @@ const textFailed = vi.fn<(cause: unknown) => void>();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
 
-/** Tells of the scale, and of a page that is near or not, by hand. */
-let tellChange: (() => void) | null;
+/** One for the page that is near or not, and one more when the page has arrived. */
+const watches = new Set<() => void>();
 const watch: Watch = (read, act) => {
-  tellChange = () => act(read());
-  queueMicrotask(() => tellChange?.());
-  return () => (tellChange = null);
+  const tell = () => act(read());
+  watches.add(tell);
+  queueMicrotask(() => watches.has(tell) && tell());
+  return () => watches.delete(tell);
 };
+/** Tells of the scale, and of a page that is near or not, by hand. */
+const tellChange = () => watches.forEach((tell) => tell());
+const arrived = () => vi.waitFor(() => expect(watches.size).toBe(2));
 
 beforeAll(async () => {
   const loader = new Loader({ assets: '/wj-test/pdfjs/' });
@@ -41,7 +45,6 @@ afterAll(() => close());
 beforeEach(() => {
   host = document.body.appendChild(document.createElement('div'));
   isOpen = true;
-  tellChange = null;
   scale.set(1);
   isNear.set(true);
 });
@@ -94,21 +97,21 @@ it('mountPage draws the page, and tells its size', async () => {
   });
   unmount();
   expect(canvas()).toBeNull();
-  expect(tellChange).toBeNull();
+  expect(watches.size).toBe(0);
   expect(failed).not.toHaveBeenCalled();
 });
 
 it('mountPage draws when the scale is known, and again when it changes', async () => {
   scale.set(0);
   mount();
-  await vi.waitFor(() => expect(tellChange).not.toBeNull());
+  await arrived();
   await pause(50);
   expect(canvas()).toBeNull();
   scale.set(1);
-  tellChange!();
+  tellChange();
   await drawn(793);
   scale.set(2);
-  tellChange!();
+  tellChange();
   await drawn(1586);
 });
 
@@ -130,7 +133,7 @@ describe('mountPage, text', () => {
     await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
     const layer = host.querySelector('.wj-pdf-text');
     scale.set(2);
-    tellChange!();
+    tellChange();
     await drawn(1586);
     await pause(50);
     expect(drawings).toEqual([793]);
@@ -150,7 +153,7 @@ describe('mountPage, text', () => {
       const task = page.render(parameters);
       queueMicrotask(() => {
         scale.set(2);
-        tellChange!();
+        tellChange();
       });
       return task;
     });
@@ -210,7 +213,7 @@ describe('mountPage, text', () => {
 describe('mountPage, a page that is only kept', () => {
   const move = (near: boolean) => {
     isNear.set(near);
-    tellChange!();
+    tellChange();
   };
 
   it('has its text, and no drawing until it is near', async () => {
@@ -278,7 +281,7 @@ describe('mountPage, a page that is only kept', () => {
       queue.add({ kind: 'page', index, start: () => ({ promise, cancel: () => undefined }) });
     hold(0, held.promise);
     mount({ queue });
-    await vi.waitFor(() => expect(tellChange).not.toBeNull());
+    await arrived();
     await pause(20);
     move(true);
     // Another page, whose drawing never ends: a text in the queue would wait for it.
@@ -301,7 +304,7 @@ describe('mountPage, a page that is only kept', () => {
       start: () => ({ promise: held.promise, cancel: () => undefined }),
     });
     const unmount = mount({ queue });
-    await vi.waitFor(() => expect(tellChange).not.toBeNull());
+    await arrived();
     await pause(20);
     unmount();
     held.resolve();
@@ -359,7 +362,7 @@ describe('mountPage, failures', () => {
     mount();
     await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     scale.set(2);
-    tellChange!();
+    tellChange();
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
     await pause(20);
     expect(failed).toHaveBeenCalledOnce();
@@ -372,6 +375,134 @@ describe('mountPage, failures', () => {
     await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
     mount();
     await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('mountPage, a page that waits', () => {
+  const isWaiting = () => host.classList.contains('wj-pdf-waiting');
+  const move = (near: boolean) => {
+    isNear.set(near);
+    tellChange();
+  };
+  /** A page whose drawings cannot be made. */
+  async function brokenPage() {
+    const page = await pdf.getPage(1);
+    return vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+  }
+
+  it('waits from the start until its drawing is in view', async () => {
+    const page = await pdf.getPage(1);
+    const answer = heldPage();
+    mount();
+    await pause(0);
+    expect(isWaiting()).toBe(true);
+    // Neither the page alone nor a scale that is unknown is enough.
+    scale.set(0);
+    answer.resolve(page);
+    await arrived();
+    await pause(20);
+    expect(isWaiting()).toBe(true);
+    scale.set(1);
+    tellChange();
+    expect(isWaiting()).toBe(true);
+    await drawn(793);
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('waits no more when the first frame is in view', async () => {
+    const page = await pdf.getPage(1);
+    const task = { promise: new Promise(() => undefined), cancel: () => undefined };
+    const render = vi.spyOn(page, 'render').mockReturnValue(task as unknown as RenderTask);
+    mount();
+    await vi.waitFor(() => expect(render).toHaveBeenCalled());
+    expect(isWaiting()).toBe(true);
+    (task as unknown as { onFrame: () => void }).onFrame();
+    expect(canvas()).not.toBeNull();
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('does not wait for another drawing while one is in view', async () => {
+    mount();
+    await drawn(793);
+    scale.set(2);
+    tellChange();
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('does not wait for a page that failed', async () => {
+    vi.spyOn(pdf, 'getPage').mockRejectedValue(new Error('no page'));
+    mount();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('waits again when a page arrives after its time limit', async () => {
+    const page = await pdf.getPage(1);
+    const answer = heldPage();
+    mount({ timeLimit: 100 });
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(isWaiting()).toBe(false);
+    scale.set(0);
+    answer.resolve(page);
+    await arrived();
+    expect(isWaiting()).toBe(true);
+  });
+
+  it('waits at each new try of a drawing that failed', async () => {
+    const render = await brokenPage();
+    mount();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(isWaiting()).toBe(false);
+    scale.set(2);
+    tellChange();
+    expect(isWaiting()).toBe(true);
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+    // The failure is told only once, but the page waits no more.
+    await vi.waitFor(() => expect(isWaiting()).toBe(false));
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('waits only while it is near', async () => {
+    isNear.set(false);
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    expect(isWaiting()).toBe(false);
+    move(true);
+    expect(isWaiting()).toBe(true);
+    await drawn(793);
+    move(false);
+    expect(isWaiting()).toBe(false);
+    move(true);
+    expect(isWaiting()).toBe(true);
+  });
+
+  it('waits when it comes near before the page arrives', async () => {
+    isNear.set(false);
+    heldPage();
+    mount();
+    await pause(0);
+    expect(isWaiting()).toBe(false);
+    move(true);
+    expect(isWaiting()).toBe(true);
+    move(false);
+    expect(isWaiting()).toBe(false);
+  });
+
+  it('leaves nothing on a host, and does not touch the next page in it', async () => {
+    const first = heldPage();
+    const unmount = mount();
+    await pause(0);
+    expect(isWaiting()).toBe(true);
+    unmount();
+    expect(isWaiting()).toBe(false);
+    heldPage();
+    mount();
+    await pause(0);
+    first.reject(new Error('no page'));
+    await pause(20);
+    expect(isWaiting()).toBe(true);
   });
 });
 
@@ -405,7 +536,7 @@ describe('mountPage, after the end', () => {
     answer.resolve(page);
     await pause(50);
     expect(sized).not.toHaveBeenCalled();
-    expect(tellChange).toBeNull();
+    expect(watches.size).toBe(1);
   });
 
   it('tells the size also when the page is unmounted, and draws nothing', async () => {
@@ -415,7 +546,7 @@ describe('mountPage, after the end', () => {
     answer.resolve(page);
     await pause(50);
     expect(sized).toHaveBeenCalledOnce();
-    expect(tellChange).toBeNull();
+    expect(watches.size).toBe(0);
     expect(canvas()).toBeNull();
   });
 });
