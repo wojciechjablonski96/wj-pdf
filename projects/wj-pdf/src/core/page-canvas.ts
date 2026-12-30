@@ -25,6 +25,8 @@ export interface PageCanvasOptions {
   readonly ended?: () => void;
   /** A drawing came into view, the first frame of one included, or there is none any more. */
   readonly inView?: (isInView: boolean) => void;
+  /** Whether somebody else has the page too, and then pdf.js must keep what it knows of it. */
+  readonly isShared?: () => boolean;
   readonly maxPixels?: number;
   /** In milliseconds. After it the page counts as failed. */
   readonly timeLimit?: number;
@@ -69,10 +71,13 @@ export class PageCanvas {
   destroy(): void {
     this.cancel();
     this.show(null);
-    this.page.cleanup();
+    if (!this.options.isShared?.()) {
+      this.page.cleanup();
+    }
   }
 
-  private cancel(): void {
+  /** Asks for nothing more. The drawing there is stays. */
+  cancel(): void {
     this.pending?.cancel();
     this.pending = null;
   }
@@ -141,6 +146,8 @@ export class PageCanvas {
       } finally {
         stopTimeLimit();
       }
+      // For the queue: one that was interrupted is drawn again.
+      return !isCancelled;
     };
 
     const cancel = () => {
@@ -156,13 +163,14 @@ export class PageCanvas {
 
   private render(canvas: HTMLCanvasElement): RenderTask {
     const { width } = pageViewport(this.page, 1);
-    const isFirst = !this.shown;
+    // An unfinished thumbnail would be a white paper, and a page may interrupt it.
+    const isInFrames = !this.shown && this.options.kind === 'page';
     const task = this.page.render({
       canvas,
       viewport: pageViewport(this.page, canvas.width / width),
-      partialFrames: isFirst,
+      partialFrames: isInFrames,
     });
-    if (isFirst) {
+    if (isInFrames) {
       // Only the render worker sends frames. On the main thread each slice of an unfinished
       // drawing would also be painted by the browser, so there it is shown when finished (D5).
       task.onFrame = () => this.show(canvas);

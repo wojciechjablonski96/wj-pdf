@@ -36,6 +36,8 @@ export interface HostInputs {
   readonly searchOpen?: boolean;
   /** Whether the app has the outline beside the viewer. The button of the toolbar changes it too. */
   readonly sidePanelOpen?: boolean;
+  /** How many thumbnails the app has beside the viewer, from page 1, in elements of its own. */
+  readonly thumbnails?: number;
 }
 
 /** What the app asks to the search of the viewer. Those not named stay as they are. */
@@ -59,6 +61,8 @@ export interface HostState {
   readonly status: string;
   readonly error: { readonly kind: string; readonly httpStatus?: number } | null;
   readonly pageCount: number;
+  /** Of the current page. */
+  readonly pageSize: { readonly width: number; readonly height: number } | null;
   readonly progress: number | null;
   readonly effectiveZoom: number;
   readonly downloading: boolean;

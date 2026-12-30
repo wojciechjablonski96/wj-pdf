@@ -14,3 +14,17 @@ wj-pdf-viewer {
   flex: 1;
   min-width: 0;
 }
+
+/* 156 px wide in all. */
+.column {
+  flex: none;
+  overflow: hidden;
+  width: 156px;
+}
+
+.column > div {
+  width: 110px;
+  height: 156px;
+  margin: 8px 23px;
+  background: white;
+}

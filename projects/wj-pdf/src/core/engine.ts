@@ -45,6 +45,7 @@ import { dropSelection, followSelection } from './selection';
 import { SideScroll } from './side-scroll';
 import { batch, computed, signal, untracked, type Signal } from './signals';
 import { copyOf, isSameSource } from './source';
+import { Thumbnails } from './thumbnails';
 import type { Watch } from './watch';
 import { wheelZoom } from './wheel-zoom';
 
@@ -63,6 +64,12 @@ export interface WjPdfPageFailed {
   /** From 1. */
   readonly page: number;
   readonly cause: unknown;
+}
+
+/** In CSS pixels, at 100 %, as the reader sees the page. */
+export interface WjPdfPageSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 /** What the app gives to the component. */
@@ -267,6 +274,7 @@ export class Engine {
   readonly search: Search;
   /** The table of contents of the document, which the app reads and drives. */
   readonly outline: Outline;
+  private readonly thumbnails: Thumbnails;
 
   private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
   /** The zoom to draw for, or 0 for a viewer that was never seen. */
@@ -293,6 +301,14 @@ export class Engine {
       place: this.place,
       leave: () => this.forgetMoves(),
       follow: (document, target, arrived) => this.followLink(document, target, arrived),
+      warn: config.warn,
+    });
+    this.thumbnails = new Thumbnails({
+      document: () => untracked(this.document),
+      rotation: () => untracked(this.turn),
+      queue: this.queue,
+      isRead: (index) => this.isRead(index),
+      sized: (index, size) => this.keepSize(index, size),
       warn: config.warn,
     });
   }
@@ -351,6 +367,16 @@ export class Engine {
       unmount();
       this.hosts.delete(host);
     };
+  }
+
+  /** The size of a page, from 1, that of page 1 until it is known. `null` when there is no such page. */
+  pageSize(page: number): WjPdfPageSize | null {
+    return this.sizes()[page - 1] ?? null;
+  }
+
+  /** Keeps a small drawing of a page, from 1, in an element of the app. Returns what takes it away. */
+  drawThumbnail(page: number, host: HTMLElement): () => void {
+    return this.thumbnails.add(page - 1, host);
   }
 
   /** The newest `contentHeight` and `pages` are in the DOM. */
@@ -653,6 +679,15 @@ export class Engine {
       this.watch(this.outline.asked, () => this.outline.update()),
       this.watch(this.place.page, () => this.outline.pageChanged()),
       this.watch(this.search.marks, (marks) => this.marks.update(marks)),
+      // A new object when one of them changes.
+      this.watch(
+        computed(() => ({
+          document: this.document(),
+          rotation: this.turn(),
+          ratio: drawScale.ratio(),
+        })),
+        () => this.thumbnails.update(),
+      ),
       // A new object each time: the app may give twice the same wrong page.
       this.watch(
         () => ({ known: this.exchange.known(), page: this.place.page() }),
@@ -710,6 +745,11 @@ export class Engine {
     });
   }
 
+  /** Whether a page, from 0, is in the DOM to be drawn. */
+  private isRead(index: number): boolean {
+    return isIn(untracked(this.range), index) && [...this.hosts.values()].includes(index);
+  }
+
   /** A new layout only when the size, as the file gives it, is not the one in use. */
   private keepSize(index: number, size: Size): void {
     untracked(() => {
@@ -727,6 +767,7 @@ export class Engine {
         this.close();
         this.search.update();
         this.outline.update();
+        this.thumbnails.update();
         this.exchange.forget();
         this.applied = null;
         this.scroller = null;

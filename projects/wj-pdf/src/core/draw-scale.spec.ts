@@ -42,6 +42,12 @@ describe('DrawScale', () => {
     expect(scale.value()).toBe(1.5);
   });
 
+  it('tells the pixel ratio of the screen', () => {
+    expect(scale.ratio()).toBe(1);
+    moveToScreen(2);
+    expect(scale.ratio()).toBe(2);
+  });
+
   it('waits until the zoom stays still for 150 ms', () => {
     scale.follow(1);
     scale.follow(2);

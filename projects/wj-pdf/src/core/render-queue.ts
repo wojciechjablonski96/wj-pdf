@@ -1,4 +1,7 @@
-/** Something being drawn, or a text being read. After `cancel`, `promise` settles soon. */
+/**
+ * Something being drawn, or a text being read. After `cancel`, `promise` settles soon: with `false` or
+ * an error, unless it was already finished.
+ */
 export interface Drawing {
   readonly promise: Promise<unknown>;
   cancel(): void;
@@ -13,16 +16,25 @@ export interface RenderJob {
   start(): Drawing;
 }
 
+/** A job, from when it is added. */
+interface Turn extends RenderJob {
+  drawing: Drawing | null;
+  /** A page took its place: it goes back among those that wait. */
+  isInterrupted: boolean;
+  isRemoved: boolean;
+}
+
 const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail'];
 
 /**
  * The drawings of one viewer, one at a time (D5): by kind, then the nearest to the
  * current page, and the next one before the previous one. The order is decided at each turn,
  * because the reader moves while the jobs wait. A job tells of its own errors: here they only end it.
+ * A thumbnail gives its place to what comes before it, also when that is still on its way.
  */
 export class RenderQueue {
-  private readonly waiting = new Set<RenderJob>();
-  private isBusy = false;
+  private readonly waiting = new Set<Turn>();
+  private running: Turn | null = null;
   /** The pages on their way, whose drawings are not here yet. */
   private readonly expected = new Set<symbol>();
   private readonly resting = new Set<() => void>();
@@ -32,28 +44,33 @@ export class RenderQueue {
 
   /** Returns what cancels the job, whether it waits or is being drawn. */
   add(job: RenderJob): () => void {
-    let drawing: Drawing | null = null;
-    const turn: RenderJob = { ...job, start: () => (drawing = job.start()) };
+    const turn: Turn = { ...job, drawing: null, isInterrupted: false, isRemoved: false };
     this.waiting.add(turn);
     // Later, so that the jobs added together are ordered before the first one begins.
     queueMicrotask(() => this.next());
     return () => {
       this.waiting.delete(turn);
-      drawing?.cancel();
+      turn.isRemoved = true;
+      turn.drawing?.cancel();
     };
   }
 
-  /** A drawing will come: `rest` waits for it too. Returns what to call when it is here, or never comes. */
+  /**
+   * A page will be drawn: `rest` waits for it, and the thumbnails too. Returns what to call when its job
+   * is here, or never comes.
+   */
   expect(): () => void {
     const one = Symbol();
     this.expected.add(one);
+    queueMicrotask(() => this.next());
     return () => {
       this.expected.delete(one);
-      this.endRest();
+      // Later, as in `add`: the other pages may be about to add their jobs.
+      queueMicrotask(() => this.next());
     };
   }
 
-  /** Settles when there is nothing to draw, or after `limit` milliseconds. */
+  /** Settles when there is nothing to draw but thumbnails, or after `limit` milliseconds. */
   rest(limit: number): Promise<void> {
     if (this.isIdle()) {
       return Promise.resolve();
@@ -70,27 +87,44 @@ export class RenderQueue {
   }
 
   private async next(): Promise<void> {
-    const job = this.first();
-    if (this.isBusy) {
+    this.endRest();
+    if (this.running) {
+      this.interrupt(this.running);
       return;
     }
-    if (!job) {
-      this.endRest();
+    const turn = this.first();
+    if (!turn) {
       return;
     }
-    this.waiting.delete(job);
-    this.isBusy = true;
+    this.waiting.delete(turn);
+    this.running = turn;
+    turn.isInterrupted = false;
+    let isOver = false;
     try {
-      await job.start().promise;
+      turn.drawing = turn.start();
+      isOver = (await turn.drawing.promise) !== false;
     } catch {
       // The next one is drawn all the same.
     }
-    this.isBusy = false;
+    this.running = null;
+    if (turn.isInterrupted && !isOver && !turn.isRemoved) {
+      this.waiting.add(turn);
+    }
     void this.next();
   }
 
+  private interrupt(turn: Turn): void {
+    if (turn.kind === 'thumbnail' && !turn.isInterrupted && !this.isIdle()) {
+      turn.isInterrupted = true;
+      turn.drawing?.cancel();
+    }
+  }
+
+  /** Whether there are only thumbnails, or nothing. */
   private isIdle(): boolean {
-    return !this.isBusy && this.waiting.size === 0 && this.expected.size === 0;
+    const isPage = ({ kind }: Turn) => kind !== 'thumbnail';
+    const isDrawing = !!this.running && isPage(this.running);
+    return !isDrawing && this.expected.size === 0 && ![...this.waiting].some(isPage);
   }
 
   private endRest(): void {
@@ -99,15 +133,15 @@ export class RenderQueue {
     }
   }
 
-  private first(): RenderJob | undefined {
+  private first(): Turn | undefined {
     const current = this.current();
-    let best: RenderJob | undefined;
-    for (const job of this.waiting) {
-      if (!best || compare(job, best, current) < 0) {
-        best = job;
+    let best: Turn | undefined;
+    for (const turn of this.waiting) {
+      if (!best || compare(turn, best, current) < 0) {
+        best = turn;
       }
     }
-    return best;
+    return best?.kind === 'thumbnail' && this.expected.size > 0 ? undefined : best;
   }
 }
 

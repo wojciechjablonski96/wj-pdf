@@ -116,6 +116,33 @@
   transform: rotate(270deg) translateX(-100%);
 }
 
+/*
+ * A small drawing in an element of the app, which has its own paper and its own place: any rule of the
+ * app wins. The engine writes the size.
+ */
+:where(.wj-pdf-thumbnail) {
+  position: relative;
+}
+
+.wj-pdf-thumbnail > div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+/* A page that cannot be drawn is not one that waits: a line goes across it. */
+.wj-pdf-thumbnail-failed::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top left,
+    #ececf0 calc(50% - 1px),
+    #a0a0aa calc(50% - 1px) calc(50% + 1px),
+    #ececf0 calc(50% + 1px)
+  );
+  content: '';
+}
+
 /* Only the text over it is selected. */
 .wj-pdf-sheet > canvas {
   user-select: none;

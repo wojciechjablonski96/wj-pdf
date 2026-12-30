@@ -49,6 +49,7 @@ First pull request, the engine:
 | Part                                        | Does                                                                                    |
 | :------------------------------------------ | :-------------------------------------------------------------------------------------- |
 | `core/thumbnail.ts`                         | One thumbnail in its host: when to ask for the page, when to draw                        |
+| `core/thumbnails.ts`                        | All of them, and the pages that cannot be drawn                                         |
 | `core/render-queue.ts`                      | A page interrupts a thumbnail (N3)                                                      |
 | `core/page-canvas.ts`                       | `cleanup()` only when nobody else has the page                                          |
 | `core/engine.ts`, `ng/viewer.ts`            | `pageSize()` and `drawThumbnail()`                                                      |
@@ -102,7 +103,7 @@ drawThumbnail(page: number, host: HTMLElement): () => void;
 
 ### N3. A page interrupts a thumbnail
 
-- When a job of another kind arrives and a thumbnail is being drawn, the thumbnail is cancelled, and goes back among those that wait. The queue knows for each job if it was interrupted, removed or finished: only one that was interrupted, and is neither of the others, goes back.
+- When a job of another kind arrives, or a page is on its way (`expect()`), and a thumbnail is being drawn, the thumbnail is cancelled, and goes back among those that wait. The queue knows for each job if it was interrupted, removed or finished: only one that was interrupted, and is neither of the others, goes back.
 - **No thumbnail begins while a page is on its way** (`expect()`). The end of an expectation calls `next()`, because no job may follow it.
 - `rest()`, with which the search waits for the pages, ends when no page and no text is waiting, being drawn or expected. Thumbnails do not count.
 - A thumbnail that is always interrupted comes when the reader stops: this is what we want. The limit of 30 seconds begins again each time.
@@ -218,6 +219,19 @@ readonly openEntries = model<ReadonlySet<WjPdfOutlineEntry> | null>(null);
 - **Contract, `thumbnails.spec.ts`.** 500 pages with less than 20 rows; the mark follows the scroll; a click and `Enter`; the picture is that of its page, and turns; the focus after `End` and after a new document; the tabs with the keyboard; forced colours; the bundle. The tests of the outline open the panel on its tab.
 - **Bench, `npm run bench -- thumbnails`.** First ink of the viewer, looked for in `.wj-pdf-page`, with and without a column of thumbnails that is there from the start, in a window wider by that column: 15 runs each, in turn, on three documents, with and without the render worker. The limit is 10 %. Reported without a limit: a jump to a far page while thumbnails are drawn, the text of the first page, the frames of the scroll.
 - **By hand, in step 15:** NVDA and VoiceOver on the list, with those of the document. If they contradict N6, it changes there, before 0.2.
+
+Measured on 30 December 2026 in Chromium on Windows, medians of 15 runs, six thumbnails of 110 px beside the viewer. The ratio is with the thumbnails against without:
+
+| Document    | Render worker | First ink | Text of the first page | Jump to a far page | Frame p95 of a scroll |
+| :---------- | :------------ | :-------- | :--------------------- | :----------------- | :-------------------- |
+| `heavy.pdf` | on            | 1.02      | 1.00                   | 0.95               | 0.99                  |
+| `heavy.pdf` | off           | 1.06      | 1.07                   | 1.06               | 1.00                  |
+| `text.pdf`  | on            | 0.95      | 0.99                   | 1.08               | 1.00                  |
+| `text.pdf`  | off           | 1.00      | 1.00                   | 0.97               | 0.99                  |
+| `mixed.pdf` | on            | 0.92      | 0.93                   | 0.95               | 0.99                  |
+| `mixed.pdf` | off           | 1.05      | 1.05                   | 1.00               | 1.00                  |
+
+The first ink is within its limit of 1.10 everywhere. The other three have no limit.
 
 ## Order of the work
 

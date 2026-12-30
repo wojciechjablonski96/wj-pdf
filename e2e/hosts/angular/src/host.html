@@ -13,6 +13,13 @@
     />
   }
   <div class="row">
+    @if (thumbnails().length > 0) {
+      <div class="column">
+        @for (page of thumbnails(); track page) {
+          <div #paper></div>
+        }
+      </div>
+    }
     @if (sidePanelOpen()) {
       <wj-pdf-outline [viewer]="viewer" />
     }

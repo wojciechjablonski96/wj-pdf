@@ -9,11 +9,14 @@ const SETTLE_MS = 150;
  */
 export class DrawScale {
   private readonly current = signal(0);
+  private readonly screen = signal(devicePixelRatio);
   private zoom = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private forgetScreen: () => void;
 
   readonly value: Signal<number> = this.current;
+  /** The pixel ratio of the screen. */
+  readonly ratio: Signal<number> = this.screen;
 
   constructor() {
     this.forgetScreen = this.watchScreen();
@@ -52,6 +55,7 @@ export class DrawScale {
     const changed = () => {
       // The query is about one ratio: a new one is needed for the next change.
       this.forgetScreen = this.watchScreen();
+      this.screen.set(devicePixelRatio);
       this.follow(this.zoom);
     };
     query.addEventListener('change', changed, { once: true });

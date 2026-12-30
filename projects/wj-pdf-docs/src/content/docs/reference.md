@@ -58,6 +58,8 @@ Methods:
 | `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
 | `download(fileName?)`   | `Promise<boolean>`            | Gives the file to the reader, and says whether it did. See [Download](../document/download/)         |
 | `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
+| `pageSize(page)`        | `WjPdfPageSize \| null`      | The size of a page, from 1. That of page 1 until it has arrived; `null` when there is no such page    |
+| `drawThumbnail(page, host)` | `() => void`             | Keeps a small drawing of a page in an element of yours. Call what it gives to take it away. See [Thumbnails](../reading/thumbnails/) |
 
 `download()` and `getData()` wait for the whole file, and fail with a `WjPdfError` when nothing more arrives.
 
@@ -209,6 +211,15 @@ The Italian texts: a whole `WjPdfTexts`.
 | `submit(password)` | Nothing               | Answers. Only the first answer to a request counts                 |
 
 ## Page and zoom
+
+### `WjPdfPageSize`
+
+In CSS pixels at 100 %, as the reader sees the page: turned, when it is.
+
+| Property | Type     | What it is |
+| :------- | :------- | :--------- |
+| `width`  | `number` | The width  |
+| `height` | `number` | The height |
 
 ### `WjPdfZoom`
 

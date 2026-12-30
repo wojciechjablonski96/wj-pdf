@@ -1,6 +1,6 @@
 export type { WjPdfCommands } from './core/commands';
 export type { WjPdfConfig } from './core/config';
-export type { WjPdfLoaded, WjPdfPageFailed, WjPdfZoom } from './core/engine';
+export type { WjPdfLoaded, WjPdfPageFailed, WjPdfPageSize, WjPdfZoom } from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
 export type { WjPdfDocumentOutline, WjPdfOutlineEntry, WjPdfOutlineStatus } from './core/outline';

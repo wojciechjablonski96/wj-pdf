@@ -32,6 +32,7 @@ export default defineConfig({
             'reading/page-and-zoom',
             'reading/search',
             'reading/outline',
+            'reading/thumbnails',
             'reading/links-and-text',
             'reading/place',
           ],

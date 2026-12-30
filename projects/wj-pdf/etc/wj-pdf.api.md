@@ -124,6 +124,14 @@ export interface WjPdfPageFailed {
 }
 
 // @public
+export interface WjPdfPageSize {
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly width: number;
+}
+
+// @public
 export interface WjPdfPasswordRequest {
     // (undocumented)
     readonly reason: 'needed' | 'wrong';
@@ -291,6 +299,7 @@ export class WjPdfViewer {
     constructor();
     download(fileName?: string): Promise<boolean>;
     readonly downloading: Signal<boolean>;
+    drawThumbnail(page: number, host: HTMLElement): () => void;
     readonly effectiveZoom: Signal<number>;
     readonly error: Signal<WjPdfError | null>;
     readonly failed: OutputEmitterRef<WjPdfError>;
@@ -301,6 +310,7 @@ export class WjPdfViewer {
     readonly page: ModelSignal<number>;
     readonly pageCount: Signal<number>;
     readonly pageFailed: OutputEmitterRef<WjPdfPageFailed>;
+    pageSize(page: number): WjPdfPageSize | null;
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly progress: Signal<number | null>;

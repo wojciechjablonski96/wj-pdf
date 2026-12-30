@@ -3,56 +3,56 @@ import { RenderQueue, type RenderJob } from './render-queue';
 /** Lets everything that is ready run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-describe('RenderQueue', () => {
-  let current: number;
-  let queue: RenderQueue;
-  /** What was drawn, or was being drawn, in order. */
-  let started: string[];
-  let cancelled: string[];
-  let end: Map<string, () => void>;
+let current: number;
+let queue: RenderQueue;
+/** What was drawn, or was being drawn, in order. */
+let started: string[];
+let cancelled: string[];
+let end: Map<string, () => void>;
 
-  beforeEach(() => {
-    current = 0;
-    queue = new RenderQueue(() => current);
-    started = [];
-    cancelled = [];
-    end = new Map();
+beforeEach(() => {
+  current = 0;
+  queue = new RenderQueue(() => current);
+  started = [];
+  cancelled = [];
+  end = new Map();
+});
+
+function add(index: number, kind: RenderJob['kind'] = 'page'): () => void {
+  const name = `${kind} ${index}`;
+  return queue.add({
+    kind,
+    index,
+    start: () => {
+      started.push(name);
+      let fail: (cause: Error) => void;
+      const promise = new Promise<void>((resolve, reject) => {
+        end.set(name, resolve);
+        fail = reject;
+      });
+      const cancel = () => {
+        cancelled.push(name);
+        fail(new Error('cancelled'));
+      };
+      return { promise, cancel };
+    },
   });
+}
 
-  function add(index: number, kind: RenderJob['kind'] = 'page'): () => void {
-    const name = `${kind} ${index}`;
-    return queue.add({
-      kind,
-      index,
-      start: () => {
-        started.push(name);
-        let fail: (cause: Error) => void;
-        const promise = new Promise<void>((resolve, reject) => {
-          end.set(name, resolve);
-          fail = reject;
-        });
-        const cancel = () => {
-          cancelled.push(name);
-          fail(new Error('cancelled'));
-        };
-        return { promise, cancel };
-      },
-    });
+async function finish(name: string): Promise<void> {
+  end.get(name)!();
+  await settle();
+}
+
+async function finishAll(): Promise<void> {
+  await settle();
+  // It grows while it is read.
+  for (const name of started) {
+    await finish(name);
   }
+}
 
-  async function finish(name: string): Promise<void> {
-    end.get(name)!();
-    await settle();
-  }
-
-  async function finishAll(): Promise<void> {
-    await settle();
-    // It grows while it is read.
-    for (const name of started) {
-      await finish(name);
-    }
-  }
-
+describe('RenderQueue', () => {
   it('draws the nearest to the current page, and the next before the previous', async () => {
     current = 5;
     [3, 4, 5, 6, 7].forEach((index) => add(index));
@@ -142,6 +142,17 @@ describe('RenderQueue', () => {
     expect(started).toEqual(['page 0', 'page 1']);
   });
 
+  it('orders the pages that arrive together before the first one begins', async () => {
+    current = 5;
+    const [first, second] = [queue.expect(), queue.expect()];
+    add(3);
+    first();
+    add(5);
+    second();
+    await finishAll();
+    expect(started).toEqual(['page 5', 'page 3']);
+  });
+
   it('rests after the drawings that are on their way', async () => {
     const [first, second] = [queue.expect(), queue.expect()];
     let isResting = false;
@@ -171,5 +182,101 @@ describe('RenderQueue', () => {
     add(1);
     await finishAll();
     expect(started).toEqual(['page 0', 'page 1']);
+  });
+
+  it('knows a drawing that was cancelled without an error', async () => {
+    let starts = 0;
+    let settleIt: (isOver: boolean) => void;
+    queue.add({
+      kind: 'thumbnail',
+      index: 0,
+      start: () => {
+        starts++;
+        const promise = new Promise<boolean>((resolve) => (settleIt = resolve));
+        return { promise, cancel: () => settleIt(false) };
+      },
+    });
+    await settle();
+    add(1);
+    await settle();
+    await finish('page 1');
+    expect(starts).toBe(2);
+  });
+});
+
+describe('RenderQueue, with a thumbnail being drawn', () => {
+  let remove: () => void;
+
+  beforeEach(async () => {
+    remove = add(0, 'thumbnail');
+    await settle();
+  });
+
+  it('interrupts it for a page, and draws it again after', async () => {
+    add(7);
+    await settle();
+    expect(cancelled).toEqual(['thumbnail 0']);
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'page 7', 'thumbnail 0']);
+  });
+
+  it('interrupts it for a text, and not for another thumbnail', async () => {
+    add(1, 'thumbnail');
+    await settle();
+    expect(cancelled).toEqual([]);
+    add(9, 'text');
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'text 9', 'thumbnail 0', 'thumbnail 1']);
+  });
+
+  it('interrupts it for a page on its way, and begins none until it is here', async () => {
+    const here = queue.expect();
+    add(1, 'thumbnail');
+    await settle();
+    expect(cancelled).toEqual(['thumbnail 0']);
+    expect(started).toEqual(['thumbnail 0']);
+    add(7);
+    here();
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'page 7', 'thumbnail 0', 'thumbnail 1']);
+  });
+
+  it('goes on when no page follows the expectation', async () => {
+    queue.expect()();
+    await finishAll();
+    const never = queue.expect();
+    add(1, 'thumbnail');
+    await settle();
+    expect(started).not.toContain('thumbnail 1');
+    never();
+    await finishAll();
+    expect(started.at(-1)).toBe('thumbnail 1');
+  });
+
+  it('does not draw again one that was removed while it was interrupted', async () => {
+    add(7);
+    remove();
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'page 7']);
+  });
+
+  it('does not draw again one that finished in the same moment', async () => {
+    add(7);
+    end.get('thumbnail 0')!();
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'page 7']);
+  });
+
+  it('does not make who waits for the pages wait', async () => {
+    add(1, 'thumbnail');
+    await queue.rest(10_000);
+    add(7);
+    let isResting = false;
+    const rest = queue.rest(10_000).then(() => (isResting = true));
+    await settle();
+    expect(isResting).toBe(false);
+    await finish('page 7');
+    await rest;
+    expect(started).toEqual(['thumbnail 0', 'page 7', 'thumbnail 0']);
   });
 });

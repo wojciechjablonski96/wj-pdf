@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   ElementRef,
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import {
   WjPdfOutline,
@@ -36,6 +38,7 @@ const DEFAULTS: Required<HostInputs> = {
   fullscreen: false,
   searchOpen: false,
   sidePanelOpen: false,
+  thumbnails: 0,
 };
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
@@ -60,9 +63,12 @@ export class Host implements HostApi {
   protected readonly fullscreenElement = signal<HTMLElement | null>(null);
   protected readonly searchOpen = signal(false);
   protected readonly sidePanelOpen = signal(false);
+  /** The pages. */
+  protected readonly thumbnails = signal<readonly number[]>([]);
 
   private readonly viewer = viewChild(WjPdfViewer);
   private readonly toolbar = viewChild(WjPdfToolbar);
+  private readonly papers = viewChildren<ElementRef<HTMLElement>>('paper');
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private outputs: HostState['outputs'] = [];
   private request: WjPdfPasswordRequest | null = null;
@@ -71,6 +77,13 @@ export class Host implements HostApi {
 
   constructor() {
     window.host = this;
+    effect((onCleanup) => {
+      const viewer = this.viewer();
+      const stops = this.papers().map(({ nativeElement }, index) =>
+        viewer?.drawThumbnail(index + 1, nativeElement),
+      );
+      onCleanup(() => stops.forEach((stop) => stop?.()));
+    });
   }
 
   open(inputs: HostInputs): void {
@@ -80,7 +93,7 @@ export class Host implements HostApi {
   }
 
   set(inputs: HostInputs): void {
-    const { password, page, zoom, rotation, wheelZoom } = inputs;
+    const { password, page, zoom, rotation, wheelZoom, thumbnails } = inputs;
     void this.setSource(inputs);
     this.setToolbar(inputs);
     if (password !== undefined) this.password.set(password);
@@ -88,6 +101,9 @@ export class Host implements HostApi {
     if (zoom !== undefined) this.zoom.set(zoom);
     if (rotation !== undefined) this.rotation.set(rotation);
     if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
+    if (thumbnails !== undefined) {
+      this.thumbnails.set(Array.from({ length: thumbnails }, (_, index) => index + 1));
+    }
   }
 
   get(): HostState {
@@ -103,6 +119,7 @@ export class Host implements HostApi {
       status: viewer?.status() ?? 'idle',
       error: error ? this.plain(error) : null,
       pageCount: viewer?.pageCount() ?? 0,
+      pageSize: viewer?.pageSize(this.page()) ?? null,
       progress: viewer?.progress() ?? null,
       effectiveZoom: viewer?.effectiveZoom() ?? 1,
       downloading: viewer?.downloading() ?? false,

@@ -23,6 +23,7 @@ import {
   type EngineEvents,
   type WjPdfLoaded,
   type WjPdfPageFailed,
+  type WjPdfPageSize,
   type WjPdfZoom,
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
@@ -135,6 +136,24 @@ export class WjPdfViewer {
   /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
   goTo(page: number, position?: number): void {
     this.engine.goTo(page, position);
+  }
+
+  /**
+   * The size of a page, from 1, at 100 %, as the reader sees it: turned, when it is. It is that of page 1
+   * until the page has arrived. `null` when there is no such page. A template or a `computed` follows it.
+   */
+  pageSize(page: number): WjPdfPageSize | null {
+    return this.engine.pageSize(page);
+  }
+
+  /**
+   * Keeps a small drawing of a page, from 1, in an element of the app, one for each element. It is as
+   * large as fits there, and follows its size, the rotation and the document; the pages to read are drawn
+   * first. The app gives the element its size, a background, and a name for those who do not see it.
+   * Returns what takes the drawing away.
+   */
+  drawThumbnail(page: number, host: HTMLElement): () => void {
+    return this.engine.drawThumbnail(page, host);
   }
 
   /**
