@@ -30,19 +30,22 @@ We want a component to embed, whose state is signals and whose DOM is ours.
 - Built on the core of pdf.js, which parses and draws and nothing else.
 - `<wj-pdf-viewer [src] [(page)] [(zoom)]>` in a zoneless Angular app, with no iframe.
 - The number of mounted pages does not depend on the length of the document. Supported and tested up to 2,000 pages.
-- 0.1: scrolling, zoom, rotation, passwords, selectable text, links.
+- 0.1: scrolling, zoom, rotation, passwords, selectable text, links, and an optional toolbar, whose texts the app can replace.
 - 0.2: search, outline, thumbnails, keyboard and screen reader use, texts that the app can translate.
 - 1.0: works in an app with server-side rendering; right-to-left documents are selected and searched correctly.
 - After 0.2: the same engine under a React and a Vue component.
+- 0.3: notes of the reader over the pages, in more than one layer, that can be exported, saved and applied again.
+- 0.4: the rest of what the viewer of Mozilla offers, as in [the comparison](analysis/mozilla-viewer.md): printing, forms, reading modes, details of the file.
+- Everything can be driven by the app from outside (D18).
 - Browsers: the last two versions of Chrome, Edge, Firefox and Safari, iOS included.
 
 ## Non-goals
 
-- No built-in toolbar: the app builds it from the component's signals. The docs show one.
-- No editing, annotation authoring or digital signatures.
+- No toolbar inside the viewer: it is a separate, optional component (D17), and an app can build its own.
+- No change of the text and pictures that a file already has, no scripts of the file, and no signing with a certificate.
 - No use of `pdfjs-dist/web/pdf_viewer.mjs`.
 - No own pinch gesture on touch screens: the browser's page zoom stays available.
-- Fillable forms and printing are not in 1.0 (see Open decisions). Until then form fields are drawn as pictures, and
+- Until 0.4 there are no fillable forms and no printing: form fields are drawn as pictures, and
   the browser's print shows only the mounted pages.
 
 ## Evidence
@@ -122,8 +125,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D11. Search keeps the text by page in the engine.** Hits are page and character range, so they exist for pages that are
   not mounted. A mounted page paints its own hits with the CSS Custom Highlight API. The highlight is one for the whole
   browser page, and each viewer adds and removes its own ranges.
-- **D12. Outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), read its
-  signals and call `goTo`. An app that does not use them does not download them.
+- **D12. Toolbar, outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), and
+  use only its public members. An app that does not use them does not download them.
 - **D13. One package per framework.** `@wojciechjablonski/pdf-viewer-angular`, then `pdf-viewer-react`
   and `pdf-viewer-vue`. Each contains the
   shared source; there is no shared npm package. This is #796 D5.
@@ -137,20 +140,29 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   the reader scrolls, so near the end of a document of mixed sizes `page` can stop before the last one. Choosing `'page-fit'` goes to the start of the page. At
   180 and 270 the target of a link goes near the bottom edge of the window, because its text goes on upwards. The reasons are in
   [the analysis](analysis/10-rotation.md).
+- **D17. The toolbar shows only what works, and leaves the document to the app.** It uses only the public members of the viewer. `src`, the
+  password and the messages of errors stay with the app: "open a file" is off by default, and gives the app the file that was chosen. The download is
+  made of the bytes that the viewer has, not of its address. Texts are in English, with an Italian set ready, and can follow a change of
+  language. The reasons are in [the analysis](analysis/49-toolbar.md).
+- **D18. The app can drive everything from outside.** What a command of ours does, the app can do too: with a public member of the viewer, with a state of a component that it can
+  bind, or with the browser, as for full screen. Each group of commands can be hidden, for the whole app in `provideWjPdf({ commands })` or for one toolbar. Each
+  colour but the white of the paper is a `--wj-pdf-*` property, and each text can be replaced. Each new step follows this rule. An app does not download the
+  components, the sets of texts and the themes that it does not use, and a heavy part of the viewer is imported when it is needed, as in D7.
 
 ### Public API of 0.1
 
 | Kind             | Members                                                                                                                                                                    |
 | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider         | `provideWjPdf({ assets: string, renderWorker?: 'auto' \| boolean })`; `'auto'` is the default and follows the table of step 1                                              |
-| Inputs           | `src: string \| URL \| Uint8Array \| { url, headers?, withCredentials? } \| null`, `password: string \| null`, `rotation: 0 \| 90 \| 180 \| 270`                           |
-| Models           | `page: number`, `zoom: number \| 'page-width' \| 'page-fit'`                                                                                                               |
+| Provider         | `provideWjPdf({ assets: string, renderWorker?: 'auto' \| boolean, texts?, commands? })`; `'auto'` is the default and follows the table of step 1. `texts` is a `Partial<WjPdfTexts>`, or a function that returns it; `commands` is a `WjPdfCommands`, or a function that returns it |
+| Inputs           | `src: string \| URL \| Uint8Array \| { url, headers?, withCredentials? } \| null`, `password: string \| null`, `wheelZoom: boolean`, on by default                                                              |
+| Models           | `page: number`, `zoom: number \| 'page-width' \| 'page-fit'`, `rotation: 0 \| 90 \| 180 \| 270`                                                                            |
 | Outputs          | `loaded: { pageCount }`, `failed: WjPdfError`, `passwordRequired: { reason: 'needed' \| 'wrong', submit(password) }`, `pageFailed: { page, cause }`                        |
 | Readable signals | `status: 'idle' \| 'loading' \| 'password' \| 'ready' \| 'failed'`, `error`, `pageCount`, `progress` (0 to 1, or `null` when the size is unknown), `effectiveZoom: number` |
-| Method           | `goTo(page, position?)`; the position is a part of the height, 0 to 1                                                                                                      |
+| Methods          | `goTo(page, position?)`; the position is a part of the height, 0 to 1. `getData(): Promise<Uint8Array \| null>`, the file as it was opened. `download(fileName?): Promise<boolean>`; the signal `downloading` follows it |
+| `WjPdfToolbar`   | inputs `viewer`, `commands`, `fullscreenElement`, `fileName`; outputs `fileOpened: File`, `downloadFailed: WjPdfError`                                         |
 
 The public types start with `WjPdf`: `WjPdfConfig`, `WjPdfSource`, `WjPdfRequest`, `WjPdfZoom`, `WjPdfRotation`, `WjPdfStatus`, `WjPdfLoaded`,
-`WjPdfPageFailed`, `WjPdfPasswordRequest`, `WjPdfError`, `WjPdfErrorKind`.
+`WjPdfPageFailed`, `WjPdfPasswordRequest`, `WjPdfError`, `WjPdfErrorKind`, `WjPdfToolbar`, `WjPdfTexts`, `WjPdfCommands`. `WJ_PDF_IT` is the Italian set of texts.
 
 `WjPdfError` has `kind: 'network' | 'invalid' | 'version' | 'unknown'`, `httpStatus?` and `cause`.
 
@@ -164,7 +176,8 @@ Rules:
 - **`'page-fit'`**: the current page always has the largest size at which it is seen whole. When `zoom` becomes `'page-fit'`, the reader goes to
   the start of the current page. No other value of `zoom` moves the reader (D16).
 - **`rotation`**: clockwise, for every page, added to the rotation that the file gives to each page. Another multiple of 90 is brought into the
-  range, and anything else counts as 0. Only the app changes it, and it stays when `src` changes. The position of `goTo` is a part of the height of the page
+  range, and anything else counts as 0. The app or the toolbar changes it, never the viewer, and it stays when `src` changes. As for `page`, a value is a
+  request only when it changes. The position of `goTo` is a part of the height of the page
   as the reader sees it.
 - **Size**: the app gives the height of the component, which fills it. Without a height nothing is seen.
 - **`page`**: starts from 1. A value is a request only when it changes, so a value the component itself announced is not a
@@ -227,8 +240,8 @@ The plan assumes the second column. Step 1 does not depend on any of them. Step 
 | Name           | decided: packages `@wojciechjablonski/pdf-viewer-*`, selector `wj-pdf-viewer` |
 | Repository     | its own, `wojciechjablonski96/wj-pdf`, private for now                        |
 | Browsers       | the list in Goals                                                             |
-| Fillable forms | after 1.0; they need pdf.js's `AnnotationLayer`                               |
-| Printing       | after 1.0; it needs every page drawn at print resolution                      |
+| Fillable forms | in 0.4, before 1.0, asked by the owner on 2026-12-30                          |
+| Printing       | in 0.4, before 1.0; it needs every page drawn at print resolution             |
 
 ## Detailed Implementation Plan
 
@@ -255,8 +268,10 @@ e2e/contract/  e2e/hosts/  e2e/bench/  e2e/fixtures/
 | Milestone        | Steps    | Result                                                          |
 | :--------------- | :------- | :-------------------------------------------------------------- |
 | M0 Foundations   | 1, 2     | an answer on Safari and phones; workspace and CI                |
-| M1 Angular 0.1   | 3 to 11  | first release: read, scroll, zoom, rotate, select, follow links |
+| M1 Angular 0.1   | 3 to 11, #49 | first release: read, scroll, zoom, rotate, select, follow links, toolbar |
 | M2 Angular 0.2   | 12 to 15 | search, outline, thumbnails, accessibility                      |
+| Angular 0.3      | after its analysis | notes in layers                                         |
+| Angular 0.4      | after its analysis | the rest of the viewer of Mozilla                       |
 | M3 Angular 1.0   | 16 to 18 | SSR, right-to-left, stable API                                  |
 | M4 React and Vue | 19 to 21 | the two other packages                                          |
 
@@ -264,9 +279,12 @@ These can go in parallel, and the second to merge rebases:
 
 - 4 and 5, after 3. They share no file: step 5 takes the canvas limit as a parameter.
 - 8 and 9, after 7. Both change `core/engine.ts` and `core/viewer.css`.
-- 12, 13 and 14, after 11. They share `public-api.ts`, the API report and the docs: merge in this order.
+- 12, 13 and 14, after 11. They share `public-api.ts`, the API report, the docs and the files of the toolbar (`core/commands.ts`,
+  `core/icons.ts`, the texts, `core/toolbar.ts`, the template): merge in this order.
 
-M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side first, as both change the contract tests.
+0.3 comes before 0.4, and both before step 18. Steps 16 and 17 can go beside them.
+
+M4 needs M2, not M3. What is released after M4 has started comes to every package in the same step, because the contract tests are the same. Step 19 does not overlap with 16 and 17: finish one side first, as both change the contract tests.
 
 ### Step 1: Try the prototype on Firefox, Safari and phones
 
@@ -410,12 +428,19 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
   keeps the current page.
 - **Done when:** the contract tests pass.
 
-### Step 11: Documentation site and release 0.1
+### After step 10: the toolbar (issue #49)
 
 - **Depends on:** 10.
+- **Do:** D17 and D18, as in [the analysis](analysis/49-toolbar.md), where the files and the tests are. Two pull requests: `rotation` as a model, `wheelZoom`, the texts, `commands`, and the toolbar with page, zoom,
+  turn, loading line, look and menu; then `getData()`, download, full screen and "open a file".
+- **Done when:** the contract tests pass, and an app without the toolbar does not contain it.
+
+### Step 11: Documentation site and release 0.1
+
+- **Depends on:** 10, and the toolbar (issue #49).
 - **Files:** `projects/wj-pdf-docs/**`, `README.md`, `docs/releasing.md`, `angular.json`, `.github/workflows/ci.yml`,
   `.github/workflows/pdfjs-latest.yml`.
-- **Do:** install page with the assets entry and the CSP; live examples (basic, own toolbar, password, bytes from an API); limits, such
+- **Do:** install page with the assets entry and the CSP; live examples (basic, with the toolbar and its options, own toolbar, password, bytes from an API, the place found again at the next visit); limits, such
   as D10; the weekly job against the newest pdf.js.
 - **Test:** each example opens without console errors.
 - **Done when:** a new Angular app that follows only the install page shows a PDF. npm accepts a workflow only for a package that
@@ -425,11 +450,12 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 11.
 - **Files:** `core/search.ts`, `core/engine.ts`, `core/viewer.css`, `ng/viewer.ts`, `public-api.ts`, `e2e/contract/search.spec.ts`.
-- **Do:** D11. `viewer.search` with the writable signals `query: string`, `matchCase: boolean`, `wholeWord: boolean`, the readable ones
+- **Do:** D11. `viewer.search` with the writable signals `query: string`, `matchCase: boolean`, `matchAccents: boolean`, `wholeWord: boolean`,
+  `highlightAll: boolean`, the readable ones
   `hits: readonly { page, start, end }[]`, `current: number | null`, `status: 'idle' | 'searching' | 'done'`, and `next()` and `previous()`.
-  `cafe` finds `café` unless `matchCase` is on.
+  `cafe` finds `café` unless `matchAccents` is on. With `highlightAll` off only the current hit is marked. The toolbar gets its button.
 - **Fixtures:** accents, hits across lines and hyphens.
-- **Test:** each fixture; a new query cancels the old one; next wraps around; a hit on a page not mounted is shown after `next()`; two viewers
+- **Test:** each fixture; each switch alone; a new query cancels the old one; next wraps around; a hit on a page not mounted is shown after `next()`; two viewers
   on one page do not touch each other's hits.
 - **Done when:** the contract tests pass, and in Chromium on CI a search over the 500 pages takes less than 5 s with no gap between frames over
   100 ms.
@@ -438,7 +464,8 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 11.
 - **Files:** `core/outline.ts`, `ng/outline.ts`, `public-api.ts`, `e2e/contract/outline.spec.ts`.
-- **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. `Enter` calls `goTo`; where the focus goes then is decided here. The entry of the current page is marked.
+- **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. `Enter` calls `goTo`; where the focus goes then is decided here. The entry of the current page is marked. The toolbar gets its button; the state open or closed, which
+  the app can bind (D18), is decided here for the thumbnails too.
 - **Fixtures:** nested entries, an entry without destination.
 - **Test:** each fixture; a document without outline; arrow keys, Home, End and Enter.
 - **Done when:** the contract tests pass.
@@ -447,16 +474,16 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 11.
 - **Files:** `core/thumbnails.ts`, `core/render-queue.ts`, `ng/thumbnails.ts`, `public-api.ts`, `e2e/contract/thumbnails.spec.ts`.
-- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16).
+- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16). The toolbar gets its button.
 - **Test:** 500 pages with a limited number of thumbnails mounted; the current page is marked and scrolled into view; pages are drawn first.
 - **Done when:** the contract tests pass, and in the bench the median first ink of the viewer is within 10 % of that without thumbnails.
 
 ### Step 15: Accessibility, texts and release 0.2
 
 - **Depends on:** 12, 13, 14.
-- **Files:** `core/struct-tree.ts`, `core/i18n.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
+- **Files:** `core/struct-tree.ts`, `core/texts.ts`, `core/texts-it.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
 - **Do:** a label for the document and for each page; keyboard scrolling; the order of `Tab` between far links, and after a link is followed (D15); `Ctrl+A` when the viewer has the focus; the structure tree of tagged
-  PDFs, with marked content in the text layer; `provideWjPdf({ texts })`.
+  PDFs, with marked content in the text layer; the keys of these parts in the texts, which exist since the toolbar.
 - **Fixtures:** a tagged document with headings, a list and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.
 - **Done when:** the contract tests pass, and NVDA and VoiceOver, tried by hand, read the page number, the headings, the text in order and
@@ -482,7 +509,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 ### Step 18: Stable API and release 1.0
 
-- **Depends on:** 16, 17.
+- **Depends on:** 16, 17, and the milestones 0.3 and 0.4.
 - **Files:** `public-api.ts`, the API report, `docs/stability.md`, the documentation.
 - **Do:** review every public name; say what is stable; state the supported range of pdf.js and of browsers.
 - **Done when:** `egm:egm-synthesizer` on `stability.md` and `ecc:typescript-reviewer` on the library were run, and their blockers are solved
@@ -503,7 +530,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 19.
 - **Files:** `packages/react/**`, `e2e/hosts/react/**`, documentation pages.
-- **Do:** `PdfViewer`, `PdfOutline`, `PdfThumbnails` and `configurePdf()` for React 19, with the whole API of 0.2. A model becomes `page` and
+- **Do:** `PdfViewer`, `PdfToolbar`, `PdfOutline`, `PdfThumbnails` and `configurePdf()` for React 19, with the whole API that is released when the step starts. A model becomes `page` and
   `onPageChange`, an output `onLoaded`, and the readable signals and `search` come from the hook `usePdfViewer()`.
 - **Test:** all contract tests but the SSR one, also in StrictMode; a parent that never updates `page` or `zoom` does not move the view; one that
   updates them late moves it at most for a moment, and this step decides whether that is acceptable.
@@ -513,13 +540,37 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 20, so that what React teaches is used here, as in #796 D9.
 - **Files:** `packages/vue/**`, `e2e/hosts/vue/**`, documentation pages.
-- **Do:** the same components for Vue 3.5, with `v-model:page` and `v-model:zoom`, and `usePdfViewer()`.
+- **Do:** the same components for Vue 3.5, with `v-model:page`, `v-model:zoom` and `v-model:rotation`, and `usePdfViewer()`.
 - **Test:** all contract tests but the SSR one.
 - **Done when:** the tests pass. The first publish is by hand and needs the owner's go.
 
+### Milestone 0.3: notes in layers
+
+Asked by the owner on 2026-12-30. After step 15 and before step 18, because 1.0 fixes the API. Its first issue is an analysis, reviewed with egm, that
+settles the steps. What is asked: the reader writes notes over the pages; the notes are in more than one layer; they can be exported,
+saved, and applied again to the document later.
+
+What is known, from a trial in [the comparison](analysis/mozilla-viewer.md): the core of pdf.js writes highlights, texts and drawn lines given as plain data into the file, so
+our own drawing surface and tools are enough for these, and D1 holds. Pictures, signatures and comments were not tried. The first proposal is two forms: a JSON of ours, which keeps the layers and is applied again, and
+a PDF with the notes inside, for other programs.
+
+### Milestone 0.4: the rest of the viewer of Mozilla
+
+After 0.3 and before step 18. The list is in [the comparison](analysis/mozilla-viewer.md). Each group gets its issue and its analysis.
+
+One more group, asked by the owner on 2026-12-30: **what makes copying harder**. Each is an option of the app (D18), for all its viewers or for one, and off by
+default:
+
+- The text cannot be selected nor copied. How a screen reader still reads it is decided in the analysis.
+- The permissions written in the file, such as "no copy" and "no print", are followed. pdf.js gives them with `getPermissions()`.
+- A watermark over the pages, on the screen and in print: its text, colour, size, angle and opacity are given by the app.
+
+None of these protects the file: its bytes are in the browser, and whoever may read it can keep it. The documentation says so, and says what does
+help: access checked by the server, and a watermark that the server writes in the file.
+
 ## How to use this plan
 
-- **GitHub:** one milestone for each of M0 to M4, one issue for each step. An issue carries the step and the decisions it cites, so that
+- **GitHub:** one milestone for each row of the table in "Order", one issue for each step. An issue carries the step and the decisions it cites, so that
   it can be read alone.
 - **ecc:** `/ecc:orch-add-feature` with the number of the issue for each step from 2 on. Step 1 is a trial, not a feature.
 - **egm:** a step with open design questions, above all 6, 12 and 19, first gets a short design in `docs/designs/`, reviewed with
