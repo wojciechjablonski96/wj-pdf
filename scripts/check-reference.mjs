@@ -3,20 +3,40 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const EXPORT =
-  /^export (?:declare )?(?:abstract )?(?:class|interface|type|const|function) (\w+)(.*?)(?=^\/\/ @|^export |^```|(?![\s\S]))/gms;
+const EXPORT = /^export (?:(?:declare|abstract) )*(?:class|interface|type|const|function) (\w+)/;
+const EXPORT_END = /^(?:\/\/ @|```)/;
 /** With the indentation of the body: what is deeper belongs to a type inside a member. */
 const MEMBER = /^ {4}(?:(?:static|abstract|readonly|get|set) )*(\w+)\??[:(<]/gm;
 const LITERAL = /'([\w-]+)'/g;
-const SECTION = /^### `(\w+)[^`]*`$(.*?)(?=^##|(?![\s\S]))/gms;
+const SECTION = /^### `(\w+)/;
+const SECTION_END = /^##/;
 /** The first cell of a row, without the head of the table, which has no code. */
 const FIRST_CELL = /^\| *(`[^|]*`) *\|/gm;
+const CODE = /`([^`]*)`/g;
 /** The first name in a piece of code: `page` in `[(page)]`, `goTo` in `goTo(page)`. */
-const NAME = /`[^`\w]*([\w-]+)[^`]*`/g;
+const NAME = /\w[\w-]*/;
 
 const namesIn = (text, pattern) => Array.from(text.matchAll(pattern), ([, name]) => name);
 
-function membersOf(name, body) {
+/** The parts of a text by name: each from the line with its name to the next one, or to an end. */
+function partsOf(text, start, end) {
+  const parts = [];
+  let lines = [];
+  for (const line of text.split('\n')) {
+    const found = start.exec(line);
+    if (found) {
+      lines = [line.slice(found[0].length)];
+      parts.push([found[1], lines]);
+    } else if (end.test(line)) {
+      lines = [];
+    } else {
+      lines.push(line);
+    }
+  }
+  return parts.map(([name, body]) => [name, body.join('\n')]);
+}
+
+function membersOf([name, body]) {
   // The values of a type are what its reader has to know; those inside a member are in its row.
   const isBlock = /\{\s*$/m.test(body);
   const members = isBlock ? namesIn(body, MEMBER) : namesIn(body, LITERAL);
@@ -25,18 +45,20 @@ function membersOf(name, body) {
 }
 
 function exportsIn(report) {
-  const found = [...report.matchAll(EXPORT)];
-  const read = new Set(found.map(({ index }) => index));
-  const unread = [...report.matchAll(/^export .*/gm)].find(({ index }) => !read.has(index));
-  if (unread) throw new Error(`This check cannot read "${unread[0]}": teach it how.`);
-  return new Map(found.map(([, name, body]) => membersOf(name, body)));
+  const unread = report
+    .split('\n')
+    .find((line) => line.startsWith('export ') && !EXPORT.test(line));
+  if (unread) throw new Error(`This check cannot read "${unread}": teach it how.`);
+  return new Map(partsOf(report, EXPORT, EXPORT_END).map(membersOf));
 }
 
 const sectionsIn = (page) =>
   new Map(
-    Array.from(page.matchAll(SECTION), ([, name, body]) => [
+    partsOf(page, SECTION, SECTION_END).map(([name, body]) => [
       name,
-      namesIn(body, FIRST_CELL).flatMap((cell) => namesIn(cell, NAME)),
+      namesIn(body, FIRST_CELL)
+        .flatMap((cell) => namesIn(cell, CODE))
+        .flatMap((code) => NAME.exec(code) ?? []),
     ]),
   );
 
