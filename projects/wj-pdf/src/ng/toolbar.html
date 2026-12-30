@@ -32,11 +32,11 @@
         [disabled]="!rules.isReady()"
         [value]="rules.pageText()"
         (blur)="enterPage(field)"
-        (click)="clickField(field)"
         (focus)="field.select()"
         (input)="rules.typePage(field.value)"
         (keydown.enter)="$event.preventDefault(); enterPage(field)"
         (keydown.escape)="cancelPage($event, field)"
+        (mouseup)="releaseField($event, field)"
         (pointerdown)="pressField(field)"
       />
       <span class="wj-pdf-toolbar-count" [id]="countId">{{ pageCount() }}</span>

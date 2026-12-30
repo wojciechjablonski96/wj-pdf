@@ -59,6 +59,10 @@ test('the keyboard goes through the toolbar, and stays where it is at the last p
 test('a click in the page field selects it, to write over it', async ({ page, viewer }) => {
   await read(viewer);
   await field(page).click();
+  const selected = await field(page).evaluate((input: HTMLInputElement) =>
+    input.value.slice(input.selectionStart!, input.selectionEnd!),
+  );
+  expect(selected).toBe('1');
   await page.keyboard.type('12');
   await expect(field(page)).toHaveValue('12');
   await page.keyboard.press('Enter');

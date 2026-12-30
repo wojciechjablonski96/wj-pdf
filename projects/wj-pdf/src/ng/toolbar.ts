@@ -102,9 +102,13 @@ export class WjPdfToolbar {
   }
 
   /** @internal */
-  protected clickField(field: HTMLInputElement): void {
-    // WebKit puts the cursor where the click is, after the focus has selected the page.
-    if (this.isEntering && field.selectionStart === field.selectionEnd) {
+  protected releaseField(event: Event, field: HTMLInputElement): void {
+    if (!this.isEntering) {
+      return;
+    }
+    // Or WebKit, after this event and the click, puts the cursor where the click is.
+    event.preventDefault();
+    if (field.selectionStart === field.selectionEnd) {
       field.select();
     }
   }

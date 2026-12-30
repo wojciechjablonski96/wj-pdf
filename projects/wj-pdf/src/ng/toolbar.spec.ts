@@ -222,12 +222,15 @@ describe('WjPdfToolbar', () => {
   it('selects the page at the first click, and then lets the reader place the cursor', async () => {
     const { field } = (await opened((app) => app.page.set(12))).bar;
     const selected = () => field.value.slice(field.selectionStart!, field.selectionEnd!);
-    // As WebKit does: it puts the cursor where the click is, after the focus.
+    // As WebKit does: when the button goes up it puts the cursor where the click is, after the events.
     const click = () => {
       field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       field.focus();
-      field.setSelectionRange(1, 1);
+      const isLeft = field.dispatchEvent(new MouseEvent('mouseup', { cancelable: true }));
       field.click();
+      if (isLeft) {
+        field.setSelectionRange(1, 1);
+      }
     };
     click();
     expect(selected()).toBe('12');
