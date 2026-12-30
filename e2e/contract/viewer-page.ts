@@ -167,7 +167,9 @@ export class ViewerPage {
   /** Looks for a text in the whole document. Returns how many hits there are. */
   async find(asked: HostSearch): Promise<number> {
     await this.search(asked);
-    await expect.poll(async () => (await this.get()).search.status).toBe('done');
+    // 500 pages take five seconds in WebKit when the machine of CI is busy. The bench is what measures.
+    const status = async () => (await this.get()).search.status;
+    await expect.poll(status, { timeout: 20_000 }).toBe('done');
     return (await this.get()).search.hits;
   }
 
