@@ -199,8 +199,8 @@ A button with a lens at the start of the toolbar opens it, at any width. It is o
 | Part                                            | Does                                                                                                     |
 | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
 | the field                                       | 250 ms after the last letter writes `query` and calls `next()`. `Enter` does it at once, and then goes on; `Shift+Enter` goes back |
-| "3 of 12", or "No results"                      | follows `current`, `hits` and `missing`: "No results, 40 pages could not be read"                        |
-| previous, next                                  | off only when the search is done without hits                                                            |
+| "3 of 12", or "No results"                      | follows `current`, `hits` and `missing`: "No results, pages not searched: 40", which needs no plural. "0 of 12" when no hit is the current one                        |
+| previous, next                                  | off without a text, and when the search is done without hits                                                          |
 | highlight all, match case, accents, whole words | the four switches, as buttons with `aria-pressed`. The last three call `next()` too                      |
 | close, or `Esc`                                 | closes, and gives the focus back to the button                                                           |
 

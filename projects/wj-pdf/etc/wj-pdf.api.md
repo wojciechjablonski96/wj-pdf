@@ -25,6 +25,7 @@ export interface WjPdfCommands {
     readonly openFile?: boolean;
     readonly page?: boolean;
     readonly rotation?: boolean;
+    readonly search?: boolean;
     readonly zoom?: boolean;
 }
 
@@ -116,6 +117,8 @@ export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 // @public
 export interface WjPdfTexts {
     // (undocumented)
+    readonly closeSearch: string;
+    // (undocumented)
     readonly download: string;
     // (undocumented)
     readonly enterFullscreen: string;
@@ -124,11 +127,21 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly firstPage: string;
     // (undocumented)
+    readonly highlightAll: string;
+    // (undocumented)
     readonly lastPage: string;
     readonly loading: string;
+    // (undocumented)
+    readonly matchAccents: string;
+    // (undocumented)
+    readonly matchCase: string;
     readonly menu: string;
     // (undocumented)
     readonly nextPage: string;
+    // (undocumented)
+    readonly nextResult: string;
+    // (undocumented)
+    readonly noResults: string;
     // (undocumented)
     readonly openFile: string;
     readonly page: string;
@@ -140,10 +153,20 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly previousPage: string;
     // (undocumented)
+    readonly previousResult: string;
+    // (undocumented)
     readonly rotateClockwise: string;
     // (undocumented)
     readonly rotateCounterclockwise: string;
+    readonly search: string;
+    readonly searchCount: (current: string, count: string) => string;
+    readonly searchField: string;
+    readonly searching: string;
+    readonly searchMissing: (count: string) => string;
+    readonly searchPage: (page: string) => string;
     readonly toolbar: string;
+    // (undocumented)
+    readonly wholeWord: string;
     readonly zoom: string;
     // (undocumented)
     readonly zoomIn: string;
@@ -159,6 +182,8 @@ export class WjPdfToolbar {
     readonly fileName: InputSignal<string | null>;
     readonly fileOpened: OutputEmitterRef<File>;
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
+    openSearch(): void;
+    readonly searchOpen: ModelSignal<boolean>;
     readonly viewer: InputSignal<WjPdfViewer>;
     // (undocumented)
     static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfToolbar, "wj-pdf-toolbar", never, {
@@ -182,7 +207,13 @@ export class WjPdfToolbar {
             "required": false;
             "isSignal": true;
         };
+        "searchOpen": {
+            "alias": "searchOpen";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
+        "searchOpen": "searchOpenChange";
         "fileOpened": "fileOpened";
         "downloadFailed": "downloadFailed";
     }, never, never, true, never>;

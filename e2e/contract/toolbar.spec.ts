@@ -131,7 +131,7 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
     'Prima pagina',
     'Ultima pagina',
   ]);
-  await viewer.set({ commands: { zoom: false, page: false, download: false } });
+  await viewer.set({ commands: { search: false, zoom: false, page: false, download: false } });
   await expect(toolbar.getByRole('button')).toHaveCount(0);
 });
 

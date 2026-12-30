@@ -4,7 +4,7 @@ A PDF viewer component for Angular, built on signals. [pdf.js](https://github.co
 the pages; the DOM and the state are ours, with no iframe.
 
 It shows a document, scrolls, zooms, turns the pages, follows links, searches the text, downloads the file, and lets the reader select and copy the text. A
-toolbar is there for the apps that want one. A search bar, the outline and the thumbnails are not there yet. It needs Angular 22.2 or later.
+toolbar is there for the apps that want one. The outline and the thumbnails are not there yet. It needs Angular 22.2 or later.
 
 **The guide, with live examples: <https://wojciechjablonski96.github.io/wj-pdf/>**. It will be online with the first version.
 

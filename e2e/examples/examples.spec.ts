@@ -59,6 +59,17 @@ test('toolbar: the app chooses the commands and the language', async ({ example,
   await expect(example.button('Pagina successiva')).toBeVisible();
 });
 
+test('toolbar: Ctrl+F opens the search bar, unless it is not wanted', async ({ example, page }) => {
+  await example.open('toolbar');
+  await page.keyboard.press('Control+f');
+  const field = page.getByRole('textbox', { name: 'Find in the document' });
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+  await page.getByLabel('Search', { exact: true }).uncheck();
+  await expect(page.getByRole('button', { name: 'Find', exact: true })).toHaveCount(0);
+});
+
 test('toolbar: opens a file of the reader, and says when it cannot', async ({ example, page }) => {
   await example.open('toolbar');
   const file = join(__dirname, '../../projects/wj-pdf-examples/public/not-a-pdf.txt');

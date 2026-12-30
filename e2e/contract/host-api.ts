@@ -3,6 +3,7 @@ export type HostRotation = 0 | 90 | 180 | 270;
 
 /** The groups of commands of the toolbar. */
 export interface HostCommands {
+  readonly search?: boolean;
   readonly page?: boolean;
   readonly zoom?: boolean;
   readonly rotation?: boolean;
@@ -30,6 +31,8 @@ export interface HostInputs {
   readonly fileName?: string | null;
   /** Whether the app gives the toolbar an element for the full screen: all of the app. */
   readonly fullscreen?: boolean;
+  /** Whether the search bar of this toolbar is open. */
+  readonly searchOpen?: boolean;
 }
 
 /** What the app asks to the search of the viewer. Those not named stay as they are. */
@@ -63,7 +66,9 @@ export interface HostState {
     readonly current: number | null;
     readonly page: number | null;
     readonly missing: number;
+    readonly query: string;
   };
+  readonly searchOpen: boolean;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
    * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
@@ -74,7 +79,7 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom` and `rotation` both ways. The address has what is decided once for the whole app: with
+ * `zoom`, `rotation` and `searchOpen` both ways. The address has what is decided once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * and `commands` are those of the toolbar, in JSON. A file that the reader opens from the toolbar goes
  * to the viewer.
@@ -89,6 +94,8 @@ export interface HostApi {
   /** Resolves to what the viewer answers. */
   download(fileName?: string): Promise<boolean>;
   search(asked: HostSearch): void;
+  /** Gives the field of the search bar to the reader. */
+  openSearch(): void;
   /** Answers to the last `passwordRequired`. */
   submit(password: string): void;
   close(): void;

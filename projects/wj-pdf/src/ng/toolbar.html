@@ -1,5 +1,11 @@
 <div class="wj-pdf-toolbar-bar">
   <div class="wj-pdf-toolbar-zone">
+    @if (shown().search) {
+      <wj-pdf-search-bar [format]="format" [rules]="search" [texts]="texts()" />
+      @if (shown().page) {
+        <span class="wj-pdf-toolbar-line wj-pdf-toolbar-wide"></span>
+      }
+    }
     @if (shown().page) {
       <button
         class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"

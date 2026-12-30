@@ -3,6 +3,8 @@
  * then by the library. Hiding a command does not protect the document.
  */
 export interface WjPdfCommands {
+  /** The bar that looks for a text in the document. On by default. */
+  readonly search?: boolean;
   /** Previous, next, first and last page, the page field and the number of pages. On by default. */
   readonly page?: boolean;
   /** Smaller, larger and the list of zooms. On by default. */
@@ -20,6 +22,7 @@ export interface WjPdfCommands {
 export type ShownCommands = Required<WjPdfCommands>;
 
 const DEFAULTS: ShownCommands = {
+  search: true,
   page: true,
   zoom: true,
   rotation: true,
@@ -35,6 +38,7 @@ export function shownCommands(
 ): ShownCommands {
   const isShown = (name: keyof WjPdfCommands) => toolbar?.[name] ?? app?.[name] ?? DEFAULTS[name];
   return {
+    search: isShown('search'),
     page: isShown('page'),
     zoom: isShown('zoom'),
     rotation: isShown('rotation'),

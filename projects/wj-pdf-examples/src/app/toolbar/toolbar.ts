@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import {
   WjPdfToolbar,
   WjPdfViewer,
@@ -13,6 +13,10 @@ import { Language } from './language';
   imports: [WjPdfToolbar, WjPdfViewer],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.css',
+  host: {
+    '(document:keydown.control.f)': 'find($event)',
+    '(document:keydown.meta.f)': 'find($event)',
+  },
 })
 export class Toolbar {
   protected readonly isItalian = inject(Language).isItalian;
@@ -20,6 +24,7 @@ export class Toolbar {
   protected readonly fileName = signal<string | null>(null);
   protected readonly message = signal('');
   protected readonly commands = signal<Required<WjPdfCommands>>({
+    search: true,
     page: true,
     zoom: true,
     rotation: true,
@@ -28,6 +33,7 @@ export class Toolbar {
     openFile: true,
   });
   protected readonly choices: readonly { command: keyof WjPdfCommands; name: string }[] = [
+    { command: 'search', name: 'Search' },
     { command: 'page', name: 'Page' },
     { command: 'zoom', name: 'Zoom' },
     { command: 'rotation', name: 'Rotation' },
@@ -35,10 +41,19 @@ export class Toolbar {
     { command: 'download', name: 'Download' },
     { command: 'openFile', name: 'Open a file' },
   ];
+  private readonly toolbar = viewChild.required<WjPdfToolbar>('toolbar');
   private last?: File;
 
   protected toggle(command: keyof WjPdfCommands): void {
     this.commands.update((commands) => ({ ...commands, [command]: !commands[command] }));
+  }
+
+  /** Ctrl+F of the browser finds only the pages near the window: here it opens the search bar. */
+  protected find(event: Event): void {
+    if (this.commands().search) {
+      event.preventDefault();
+      this.toolbar().openSearch();
+    }
   }
 
   /** The reader chose a file. It stays in the browser. */

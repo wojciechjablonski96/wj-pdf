@@ -1,0 +1,78 @@
+<button
+  #opener
+  class="wj-pdf-toolbar-button"
+  type="button"
+  [attr.aria-expanded]="rules().isOpen()"
+  [attr.aria-label]="texts().search"
+  [title]="texts().search"
+  (click)="toggle()"
+>
+  <wj-pdf-icon name="search" />
+</button>
+<div
+  #bar
+  class="wj-pdf-toolbar-search"
+  popover="manual"
+  role="search"
+  [attr.aria-label]="texts().search"
+>
+  <input
+    #field
+    autocapitalize="off"
+    autocomplete="off"
+    class="wj-pdf-toolbar-field wj-pdf-toolbar-query"
+    enterkeyhint="search"
+    spellcheck="false"
+    type="text"
+    [attr.aria-label]="texts().searchField"
+    [maxLength]="maxLength"
+    [placeholder]="texts().searchField"
+    [value]="rules().text()"
+    (compositionend)="endComposing()"
+    (compositionstart)="startComposing()"
+    (input)="rules().type(field.value)"
+    (keydown.enter)="enter($event, 'next')"
+    (keydown.shift.enter)="enter($event, 'previous')"
+  />
+  <span aria-hidden="true" class="wj-pdf-toolbar-found">{{ result() }}</span>
+  <span class="wj-pdf-toolbar-spoken" role="status">{{ spoken() }}</span>
+  <button
+    class="wj-pdf-toolbar-button"
+    type="button"
+    [attr.aria-disabled]="!rules().canGo()"
+    [attr.aria-label]="texts().previousResult"
+    [title]="texts().previousResult"
+    (click)="rules().go('previous')"
+  >
+    <wj-pdf-icon name="previous" />
+  </button>
+  <button
+    class="wj-pdf-toolbar-button"
+    type="button"
+    [attr.aria-disabled]="!rules().canGo()"
+    [attr.aria-label]="texts().nextResult"
+    [title]="texts().nextResult"
+    (click)="rules().go('next')"
+  >
+    <wj-pdf-icon name="next" />
+  </button>
+  @for (name of switches; track name) {
+    <button
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-switch"
+      type="button"
+      [attr.aria-pressed]="rules().isOn(name)"
+      (click)="rules().toggle(name)"
+    >
+      {{ texts()[name] }}
+    </button>
+  }
+  <button
+    class="wj-pdf-toolbar-button wj-pdf-toolbar-close"
+    type="button"
+    [attr.aria-label]="texts().closeSearch"
+    [title]="texts().closeSearch"
+    (click)="close()"
+  >
+    <wj-pdf-icon name="close" />
+  </button>
+</div>

@@ -87,7 +87,7 @@ async function opened(
   return { app, fixture, bar: new Bar(fixture) };
 }
 
-/** The toolbar as the reader finds it, by the names of its commands. */
+/** The toolbar as the reader finds it, by the names of its commands. The search bar has its own tests. */
 class Bar {
   readonly element: HTMLElement;
 
@@ -105,7 +105,8 @@ class Bar {
     const all = this.element.querySelectorAll<HTMLElement>(
       'button, input:not([type="file"]), select',
     );
-    return Array.from(all, (each) => each.ariaLabel ?? each.textContent.trim());
+    const own = Array.from(all).filter((each) => !each.closest('[role="search"]'));
+    return own.map((each) => each.ariaLabel ?? each.textContent.trim());
   }
 
   async press(name: string): Promise<void> {
@@ -118,7 +119,7 @@ class Bar {
   }
 
   get field(): HTMLInputElement {
-    return this.element.querySelector('input')!;
+    return this.element.querySelector('input[inputmode="numeric"]')!;
   }
 
   get list(): HTMLSelectElement {
@@ -126,7 +127,7 @@ class Bar {
   }
 
   get menu(): HTMLElement | null {
-    return this.element.querySelector('[popover]');
+    return this.element.querySelector('.wj-pdf-toolbar-menu');
   }
 
   async write(text: string): Promise<void> {
@@ -165,7 +166,7 @@ class Bar {
   }
 
   private entry(name: string): HTMLElement | undefined {
-    const entries = this.element.querySelectorAll<HTMLElement>('[popover] button');
+    const entries = this.element.querySelectorAll<HTMLElement>('.wj-pdf-toolbar-menu button');
     return Array.from(entries).find((each) => each.textContent.trim() === name);
   }
 }
@@ -536,6 +537,7 @@ describe('WjPdfToolbar, the full screen', () => {
 
 describe('WjPdfToolbar, what the app decides', () => {
   const PAGE = ['Previous page', 'Next page', 'Page'];
+  const FIND = 'Find';
   const ZOOM = ['Zoom out', 'Zoom in', 'Zoom'];
   const ENDS = ['First page', 'Last page'];
   const TURNS = ['Rotate clockwise', 'Rotate counterclockwise'];
@@ -549,17 +551,25 @@ describe('WjPdfToolbar, what the app decides', () => {
     };
     const lines = () => bar.element.querySelectorAll('hr').length;
     const WITH_MENU = ['Download', 'More commands'];
-    expect(bar.names()).toEqual([...PAGE, ...ZOOM, ...WITH_MENU, 'Download', ...ENDS, ...TURNS]);
+    const START = [FIND, ...PAGE, ...ZOOM];
+    expect(bar.names()).toEqual([...START, ...WITH_MENU, 'Download', ...ENDS, ...TURNS]);
     expect(lines()).toBe(2);
-    expect(await shown({ page: false })).toEqual([...ZOOM, ...WITH_MENU, 'Download', ...TURNS]);
+    expect(await shown({ search: false, page: false })).toEqual([
+      ...ZOOM,
+      ...WITH_MENU,
+      'Download',
+      ...TURNS,
+    ]);
     expect(lines()).toBe(1);
     expect(await shown({ page: false, rotation: false })).toEqual([
+      FIND,
       ...ZOOM,
       ...WITH_MENU,
       'Download',
     ]);
     expect(lines()).toBe(0);
     expect(await shown({ page: false, download: false, openFile: true })).toEqual([
+      FIND,
       ...ZOOM,
       'More commands',
       'Open a file',
@@ -567,15 +577,14 @@ describe('WjPdfToolbar, what the app decides', () => {
     ]);
     expect(lines()).toBe(1);
     expect(await shown({ rotation: false, download: false })).toEqual([
-      ...PAGE,
-      ...ZOOM,
+      ...START,
       'More commands',
       ...ENDS,
     ]);
     expect(lines()).toBe(0);
     await bar.press('More commands');
     expect(isOpen(bar.menu)).toBe(true);
-    const none = { page: false, rotation: false, download: false };
+    const none = { search: false, page: false, rotation: false, download: false };
     expect(await shown(none)).toEqual(ZOOM);
     expect(bar.menu).toBeNull();
     expect(await shown({ ...none, zoom: false })).toEqual([]);
@@ -588,7 +597,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       (app) => app.commands.set({ zoom: true }),
       provideWjPdf({ assets: ASSETS, commands }),
     );
-    expect(bar.names()).toEqual([...ZOOM, 'More commands', ...TURNS]);
+    expect(bar.names()).toEqual([FIND, ...ZOOM, 'More commands', ...TURNS]);
   });
 
   it('follows the functions of the app', async () => {
@@ -606,6 +615,7 @@ describe('WjPdfToolbar, what the app decides', () => {
     session.texts.set(WJ_PDF_IT);
     await fixture.whenStable();
     expect(bar.names()).toEqual([
+      'Cerca',
       'Pagina precedente',
       'Pagina successiva',
       'Pagina',
@@ -625,7 +635,7 @@ describe('WjPdfToolbar, what the app decides', () => {
   it('takes some texts of the app, fixed', async () => {
     const texts = { nextPage: 'Avanti' };
     const { bar } = await opened(undefined, provideWjPdf({ assets: ASSETS, texts }));
-    expect(bar.names().slice(0, 2)).toEqual(['Previous page', 'Avanti']);
+    expect(bar.names().slice(1, 3)).toEqual(['Previous page', 'Avanti']);
   });
 });
 
@@ -645,8 +655,8 @@ describe('WjPdfToolbar, its width', () => {
     // Some are also in the menu, which is closed.
     const names = [...new Set(bar.names())];
     const shown = names.filter((name) => bar.find(name).getClientRects().length > 0);
-    const small = ['Page', 'Zoom', 'More commands'];
-    const large = [...PAGE_AND_ZOOM, 'Full screen', 'Download', 'More commands'];
+    const small = ['Find', 'Page', 'Zoom', 'More commands'];
+    const large = ['Find', ...PAGE_AND_ZOOM, 'Full screen', 'Download', 'More commands'];
     expect(shown).toEqual(width < 760 ? small : large);
     for (const name of shown) {
       const box = bar.find(name).getBoundingClientRect();

@@ -12,7 +12,7 @@ test('a query marks what it finds, and leaves the reader there', async ({ viewer
   expect(await viewer.find({ query: 'port' })).toBe(2);
   await expect.poll(() => viewer.marks('wj-pdf-hit')).toEqual(['port', 'port']);
   expect((await viewer.get()).search).toEqual({
-    ...{ status: 'done', hits: 2, current: null, page: null, missing: 0 },
+    ...{ status: 'done', hits: 2, current: null, page: null, missing: 0, query: 'port' },
   });
   expect((await viewer.top())?.position).toBeCloseTo(0, 2);
   expect(await viewer.told('pageChanged')).toEqual([]);

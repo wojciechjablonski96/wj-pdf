@@ -33,6 +33,7 @@ const DEFAULTS: Required<HostInputs> = {
   commands: null,
   fileName: null,
   fullscreen: false,
+  searchOpen: false,
 };
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
@@ -55,8 +56,10 @@ export class Host implements HostApi {
   protected readonly commands = signal<WjPdfCommands | null>(null);
   protected readonly fileName = signal<string | null>(null);
   protected readonly fullscreenElement = signal<HTMLElement | null>(null);
+  protected readonly searchOpen = signal(false);
 
   private readonly viewer = viewChild(WjPdfViewer);
+  private readonly toolbar = viewChild(WjPdfToolbar);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private outputs: HostState['outputs'] = [];
   private request: WjPdfPasswordRequest | null = null;
@@ -106,7 +109,9 @@ export class Host implements HostApi {
         current,
         page: current === null ? null : hits[current].page,
         missing: viewer?.search.missing() ?? 0,
+        query: viewer?.search.query() ?? '',
       },
+      searchOpen: this.searchOpen(),
       outputs: this.outputs,
     };
   }
@@ -129,6 +134,10 @@ export class Host implements HostApi {
     if (wholeWord !== undefined) search.wholeWord.set(wholeWord);
     if (highlightAll !== undefined) search.highlightAll.set(highlightAll);
     if (move) search[move]();
+  }
+
+  openSearch(): void {
+    this.toolbar()?.openSearch();
   }
 
   submit(password: string): void {
@@ -175,10 +184,12 @@ export class Host implements HostApi {
     if (this.reading === file) this.src.set(bytes);
   }
 
-  private setToolbar({ toolbar, commands, fileName, fullscreen }: HostInputs): void {
+  private setToolbar(inputs: HostInputs): void {
+    const { toolbar, commands, fileName, fullscreen, searchOpen } = inputs;
     if (toolbar !== undefined) this.hasToolbar.set(toolbar);
     if (commands !== undefined) this.commands.set(commands);
     if (fileName !== undefined) this.fileName.set(fileName);
+    if (searchOpen !== undefined) this.searchOpen.set(searchOpen);
     if (fullscreen !== undefined) this.fullscreenElement.set(fullscreen ? this.element : null);
   }
 }

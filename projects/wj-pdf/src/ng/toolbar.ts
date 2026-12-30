@@ -10,6 +10,7 @@ import {
   Injector,
   input,
   LOCALE_ID,
+  model,
   output,
   runInInjectionContext,
   untracked,
@@ -20,22 +21,25 @@ import {
 import { shownCommands, type WjPdfCommands } from '../core/commands';
 import type { WjPdfError } from '../core/errors';
 import { FullScreen } from '../core/full-screen';
+import { SearchRules } from '../core/search-rules';
 import { resolveTexts } from '../core/texts';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
 import { WJ_PDF_CONFIG } from './provide';
+import { SearchBar } from './search-bar';
 import type { WjPdfViewer } from './viewer';
+import { watchIn } from './watch';
 
 /** For the names of the elements, in a page with more than one toolbar. */
 let toolbars = 0;
 
 /**
- * The commands of a viewer: page, zoom, rotation, full screen, download. It is optional: it uses only
+ * The commands of a viewer: search, page, zoom, rotation, full screen, download. It is optional: it uses only
  * the public members of the viewer, so an app can have a toolbar of its own instead.
  */
 @Component({
   selector: 'wj-pdf-toolbar',
-  imports: [Icon],
+  imports: [Icon, SearchBar],
   templateUrl: './toolbar.html',
   styleUrl: '../core/toolbar.css',
   // The styles are shared with the toolbars of the other frameworks, and use class names only.
@@ -60,6 +64,8 @@ export class WjPdfToolbar {
   readonly fullscreenElement = input<HTMLElement | null>(null);
   /** The name of the downloaded file. Without one it is that in the address of the document. */
   readonly fileName = input<string | null>(null);
+  /** Whether the search bar is open. Without the command `search` it is always `false`. */
+  readonly searchOpen = model(false);
 
   /** The reader chose a file, with the command `openFile`. The viewer does not open it by itself. */
   readonly fileOpened = output<File>();
@@ -77,6 +83,7 @@ export class WjPdfToolbar {
 
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
+  private readonly searchBar = viewChild(SearchBar);
   private readonly picker = viewChild<ElementRef<HTMLElement>>('picker');
 
   /** The press of the pointer that is going on, or was the last, is what gives the focus to the field. */
@@ -84,6 +91,10 @@ export class WjPdfToolbar {
 
   /** @internal */
   protected readonly rules = new Toolbar(this.viewer);
+  /** @internal */
+  protected readonly search = new SearchRules(this.viewer, this.searchOpen);
+  /** @internal */
+  protected readonly format = (value: number) => this.numbers.format(value);
   /** @internal */
   protected readonly fullScreen = new FullScreen(this.fullscreenElement);
   /** @internal */
@@ -104,7 +115,7 @@ export class WjPdfToolbar {
   );
   /** @internal */
   protected readonly pageCount = computed(() =>
-    this.rules.isReady() ? this.texts().pageCount(this.numbers.format(this.rules.pageCount())) : '',
+    this.rules.isReady() ? this.texts().pageCount(this.format(this.rules.pageCount())) : '',
   );
   /** @internal */
   protected readonly percents = ZOOM_PERCENTS;
@@ -120,8 +131,25 @@ export class WjPdfToolbar {
       this.rules.isReady();
       untracked(() => this.rules.cancelPage());
     });
+    effect(() => {
+      // Also when the app opens it later.
+      if (!this.shown().search && this.searchOpen()) {
+        this.searchOpen.set(false);
+      }
+    });
     // Not on the server.
-    afterNextRender(() => this.destroyRef.onDestroy(this.fullScreen.attach()));
+    afterNextRender(() => {
+      this.destroyRef.onDestroy(this.fullScreen.attach());
+      this.destroyRef.onDestroy(this.search.attach(watchIn(this.injector)));
+    });
+  }
+
+  /**
+   * Opens the search bar, and gives the focus to its field with the text selected, also when it is
+   * already open: for the `Ctrl+F` of the app.
+   */
+  openSearch(): void {
+    untracked(() => this.searchBar()?.open());
   }
 
   /** @internal */

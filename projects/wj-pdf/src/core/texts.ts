@@ -26,6 +26,26 @@ export interface WjPdfTexts {
   readonly menu: string;
   /** The name of the line that shows how much of the document has arrived. */
   readonly loading: string;
+  /** The button that opens the search, and the name of the bar. */
+  readonly search: string;
+  /** The name of the field of the search, which is also in it while it is empty. */
+  readonly searchField: string;
+  /** Such as "3 of 12". The numbers are already written for the reader, as in all the others. */
+  readonly searchCount: (current: string, count: string) => string;
+  /** The page of the hit, for screen readers, after the count. */
+  readonly searchPage: (page: string) => string;
+  readonly noResults: string;
+  /** While nothing is found yet. */
+  readonly searching: string;
+  /** How many pages may have more hits, after the count. */
+  readonly searchMissing: (count: string) => string;
+  readonly previousResult: string;
+  readonly nextResult: string;
+  readonly highlightAll: string;
+  readonly matchCase: string;
+  readonly matchAccents: string;
+  readonly wholeWord: string;
+  readonly closeSearch: string;
 }
 
 const ENGLISH: WjPdfTexts = {
@@ -49,6 +69,20 @@ const ENGLISH: WjPdfTexts = {
   openFile: 'Open a file',
   menu: 'More commands',
   loading: 'Loading',
+  search: 'Find',
+  searchField: 'Find in the document',
+  searchCount: (current, count) => `${current} of ${count}`,
+  searchPage: (page) => `page ${page}`,
+  noResults: 'No results',
+  searching: 'Searching',
+  searchMissing: (count) => `pages not searched: ${count}`,
+  previousResult: 'Previous result',
+  nextResult: 'Next result',
+  highlightAll: 'Highlight all',
+  matchCase: 'Match case',
+  matchAccents: 'Match accents',
+  wholeWord: 'Whole words',
+  closeSearch: 'Close the search',
 };
 
 /**

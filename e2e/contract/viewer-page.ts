@@ -159,6 +159,10 @@ export class ViewerPage {
     return this.page.evaluate((given) => window.host.search(given), asked);
   }
 
+  openSearch(): Promise<void> {
+    return this.page.evaluate(() => window.host.openSearch());
+  }
+
   /** Looks for a text in the whole document. Returns how many hits there are. */
   async find(asked: HostSearch): Promise<number> {
     await this.search(asked);

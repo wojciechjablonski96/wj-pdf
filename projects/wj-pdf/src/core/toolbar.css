@@ -29,6 +29,8 @@
   --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
 
   container-type: inline-size;
+  anchor-name: --wj-pdf-toolbar;
+  anchor-scope: --wj-pdf-toolbar;
   background: var(--background);
   color: var(--text);
 }
@@ -186,6 +188,98 @@
   border-block-start: var(--edge);
 }
 
+.wj-pdf-search-bar {
+  display: contents;
+}
+
+.wj-pdf-toolbar-button[aria-expanded='true'] {
+  background: var(--active);
+}
+
+/* Over the start of the pages, which do not move, and never wider than the toolbar. */
+.wj-pdf-toolbar-search {
+  position: fixed;
+  box-sizing: border-box;
+  margin: 52px auto auto;
+  max-inline-size: calc(100% - 16px);
+  padding: 8px;
+
+  /* The place of the button that closes it, in the first row also when there are more. */
+  padding-inline-end: 48px;
+  border: var(--edge);
+  border-radius: 10px;
+  background: var(--background);
+  color: inherit;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+}
+
+.wj-pdf-toolbar-search:popover-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 2px;
+  align-items: center;
+}
+
+@supports (position-area: block-end) {
+  .wj-pdf-toolbar-search {
+    inset: auto;
+    justify-self: start;
+    margin: 8px;
+    position-anchor: --wj-pdf-toolbar;
+    position-area: block-end center;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+.wj-pdf-toolbar-query {
+  inline-size: 220px;
+  min-inline-size: 0;
+  margin-inline-start: 0;
+  text-align: start;
+}
+
+.wj-pdf-toolbar-query::placeholder {
+  color: color-mix(in srgb, currentcolor 70%, transparent);
+  opacity: 1;
+}
+
+.wj-pdf-toolbar-found {
+  margin-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wj-pdf-toolbar-found:empty {
+  display: none;
+}
+
+/* Only for screen readers. */
+.wj-pdf-toolbar-spoken {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wj-pdf-toolbar-switch {
+  padding-inline: 8px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+/* The background alone is too faint to tell what is on. */
+.wj-pdf-toolbar-switch[aria-pressed='true'] {
+  border-color: currentcolor;
+  background: var(--active);
+}
+
+.wj-pdf-toolbar-close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+}
+
 .wj-pdf-icon {
   display: block;
   inline-size: 20px;
@@ -251,5 +345,11 @@
   .wj-pdf-toolbar-arrived {
     forced-color-adjust: none;
     background: Highlight;
+  }
+
+  .wj-pdf-toolbar-switch[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }

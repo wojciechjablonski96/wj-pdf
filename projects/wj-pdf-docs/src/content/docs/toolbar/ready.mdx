@@ -1,11 +1,11 @@
 ---
 title: The toolbar
-description: A ready toolbar for the page, the zoom, the turn, the full screen and the download.
+description: A ready toolbar for the search, the page, the zoom, the turn, the full screen and the download.
 ---
 
 import Example from '../../../components/Example.astro';
 
-`<wj-pdf-toolbar>` has the commands for the page, the zoom, the turn, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
+`<wj-pdf-toolbar>` has the commands for the search, the page, the zoom, the turn, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
 
 <Example name="toolbar" title="A document with the toolbar, and its options" />
 
@@ -34,11 +34,11 @@ import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular
 export class App {}
 ```
 
-Under 760 px of its own width it has fewer buttons: the page field, the zoom list and the menu stay.
+Under 760 px of its own width it has fewer buttons: the search, the page field, the zoom list and the menu stay.
 
 ## Which commands
 
-`commands` shows or hides them by group: `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`.
+`commands` shows or hides them by group: `search`, `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -53,6 +53,33 @@ provideWjPdf({ assets: '/pdfjs/', commands: () => ({ rotation: !inject(Layout).i
 This is about the look, and protects nothing: see [Download](../../document/download/#it-cannot-be-forbidden). When the answer comes later, start from `false`: `{ download: session()?.canDownload ?? false }`.
 
 Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with `[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
+
+## The search bar
+
+The first button opens it, over the pages. It uses [`viewer.search`](../../reading/search/): while it is open, its field and `query` are the same text, also when the app writes it. Closed, it takes the marks away, and keeps the text for the next time.
+
+- **`[(searchOpen)]`** opens and closes it, and tells when the reader does.
+- **`openSearch()`** opens it and puts the cursor in the field. It is for `Ctrl+F`, which the library leaves to the app: the one of the browser finds only the pages near the window.
+
+```ts
+@Component({
+  // ...
+  host: {
+    '(document:keydown.control.f)': 'find($event)',
+    '(document:keydown.meta.f)': 'find($event)',
+  },
+})
+export class App {
+  private readonly toolbar = viewChild.required(WjPdfToolbar);
+
+  protected find(event: Event) {
+    event.preventDefault();
+    this.toolbar().openSearch();
+  }
+}
+```
+
+An app with a search of its own turns the command off, with `{ search: false }`. Then `openSearch()` does nothing: do not take `Ctrl+F` from the browser for it.
 
 ## Full screen
 

@@ -70,11 +70,16 @@ Methods:
 | `[commands]`          | `WjPdfCommands \| null` | `null`   | Which commands it shows. `provideWjPdf()` decides those that are not named                            |
 | `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
+| `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
 
 | Output             | Gives        | When                                                                   |
 | :----------------- | :----------- | :--------------------------------------------------------------------- |
 | `(fileOpened)`     | `File`       | The reader chose a file. The app opens it, by giving it to the viewer  |
 | `(downloadFailed)` | `WjPdfError` | The file that the reader asked for here could not be given             |
+
+| Method         | What it does                                                                                              |
+| :------------- | :-------------------------------------------------------------------------------------------------------- |
+| `openSearch()` | Opens the search bar, puts the cursor in its field and selects the text, also when it is already open     |
 
 ## Configuration
 
@@ -99,6 +104,7 @@ All are `boolean`, and can be missing.
 
 | Name         | What it shows                                        | When nobody says                   |
 | :----------- | :--------------------------------------------------- | :--------------------------------- |
+| `search`     | The search bar and its button                        | Shown                              |
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
 | `rotation`   | The two turns, in the menu                           | Shown                              |
@@ -130,6 +136,20 @@ All are `boolean`, and can be missing.
 | `openFile`               | `Open a file`                                 |
 | `menu`                   | `More commands`                               |
 | `loading`                | `Loading`, the name of the line that shows how much has arrived |
+| `search`                 | `Find`, the button of the search bar, and the name of the bar |
+| `searchField`            | `Find in the document`                        |
+| `searchCount`            | `3 of 12`: a function of the two numbers, already written for the reader |
+| `searchPage`             | `page 45`, after the count, for screen readers: a function of the number |
+| `noResults`              | `No results`                                  |
+| `searching`              | `Searching`, while nothing is found yet       |
+| `searchMissing`          | `pages not searched: 4`, after the count: a function of the number |
+| `previousResult`         | `Previous result`                             |
+| `nextResult`             | `Next result`                                 |
+| `highlightAll`           | `Highlight all`                               |
+| `matchCase`              | `Match case`                                  |
+| `matchAccents`           | `Match accents`                               |
+| `wholeWord`              | `Whole words`                                 |
+| `closeSearch`            | `Close the search`                            |
 
 ### `WJ_PDF_IT`
 
