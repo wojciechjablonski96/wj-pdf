@@ -15,6 +15,9 @@ const scale = signal(1);
 const isNear = signal(true);
 const failed = vi.fn<(cause: unknown) => void>();
 const textFailed = vi.fn<(cause: unknown) => void>();
+const follow = vi.fn();
+const linksWarn = vi.fn<(problem: string) => void>();
+const linksRemoved = vi.fn();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
 
@@ -54,6 +57,9 @@ afterEach(() => {
   host.remove();
   failed.mockReset();
   textFailed.mockReset();
+  follow.mockReset();
+  linksWarn.mockReset();
+  linksRemoved.mockReset();
   sized.mockReset();
   vi.restoreAllMocks();
 });
@@ -69,6 +75,9 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
     failed,
     TextLayer,
     textFailed,
+    follow,
+    linksWarn,
+    linksRemoved,
     ...options,
   });
   unmounts.push(unmount);
@@ -207,6 +216,98 @@ describe('mountPage, text', () => {
     await vi.waitFor(() => expect(read).toHaveBeenCalled(), 20_000);
     await pause(20);
     expect(textFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe('mountPage, links', () => {
+  const links = () => host.querySelector('.wj-pdf-links');
+  const shown = () => vi.waitFor(() => expect(links()).not.toBeNull(), 20_000);
+  const move = (near: boolean) => {
+    isNear.set(near);
+    tellChange();
+  };
+  /** The page says that it has one link, to page 3. Whether each reading began with a drawing. */
+  async function spyOnLinks() {
+    const page = await pdf.getPage(1);
+    const drawings: (number | undefined)[] = [];
+    const dest = [2, { name: 'Fit' }];
+    const read = vi.spyOn(page, 'getAnnotations').mockImplementation(async () => {
+      drawings.push(canvas()?.width);
+      return [{ subtype: 'Link', dest, rect: [0, 0, 100, 100] }];
+    });
+    return { page, drawings, read };
+  }
+
+  it('come after the first drawing, once for all the zooms, and go with the page', async () => {
+    const { drawings } = await spyOnLinks();
+    const unmount = mount();
+    await shown();
+    const layer = links();
+    scale.set(2);
+    tellChange();
+    await drawn(1586);
+    await pause(50);
+    expect(drawings).toEqual([793]);
+    expect(links()).toBe(layer);
+    layer?.querySelector('a')?.click();
+    expect(follow).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ index: 2 }));
+    unmount();
+    expect(host.childElementCount).toBe(0);
+    expect(linksRemoved).not.toHaveBeenCalled();
+  });
+
+  it('come also when the page cannot be drawn', async () => {
+    const { page } = await spyOnLinks();
+    vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+    mount();
+    await shown();
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('are not there while a page is only kept, and are again when it is near', async () => {
+    const { drawings } = await spyOnLinks();
+    isNear.set(false);
+    mount();
+    await vi.waitFor(() => expect(text()).toBe('Page 1'), 20_000);
+    await pause(50);
+    expect(drawings).toEqual([]);
+    move(true);
+    await shown();
+    move(false);
+    expect(links()).toBeNull();
+    expect(linksRemoved).toHaveBeenCalledOnce();
+    expect(text()).toBe('Page 1');
+    move(true);
+    await shown();
+    expect(drawings).toEqual([793, 793]);
+    expect(host.querySelectorAll('.wj-pdf-links')).toHaveLength(1);
+  });
+
+  it('are not a failure of the page when they cannot be read', async () => {
+    const { read } = await spyOnLinks();
+    read.mockRejectedValue(new Error('no links'));
+    mount();
+    await vi.waitFor(() => expect(linksWarn).toHaveBeenCalledOnce(), 20_000);
+    expect(linksWarn.mock.calls[0][0]).toContain('no links');
+    expect(failed).not.toHaveBeenCalled();
+    expect(canvas()?.width).toBe(793);
+  });
+
+  it('are not read for a page that was unmounted, and nothing is said of a closed one', async () => {
+    const { read, drawings } = await spyOnLinks();
+    mount()();
+    await pause(100);
+    expect(drawings).toEqual([]);
+    read.mockImplementation(async () => {
+      isOpen = false;
+      throw new Error('closed');
+    });
+    mount();
+    await vi.waitFor(() => expect(isOpen).toBe(false), 20_000);
+    await pause(20);
+    expect(linksWarn).not.toHaveBeenCalled();
   });
 });
 

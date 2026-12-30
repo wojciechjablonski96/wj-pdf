@@ -3,8 +3,8 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls, zooms, and lets the reader select and copy the text. Links, search, rotation, the outline and the thumbnails are not there yet: see the
-[plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
+It shows a document, scrolls, zooms, follows links, and lets the reader select and copy the text. Search, rotation, the outline and the
+thumbnails are not there yet: see the [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md). It needs Angular 22.2 or later.
 
 ## Install
 
@@ -85,16 +85,17 @@ wj-pdf-viewer {
 }
 ```
 
-| Property                        | What it changes                                           | Default, light and dark                      |
-| :------------------------------ | :-------------------------------------------------------- | :------------------------------------------- |
-| `--wj-pdf-background`           | What is around the pages                                  | `#e9e9ee`, `#1b1b1f`                         |
-| `--wj-pdf-page-border-color`    | The edge of a page                                        | `#0000001a`, `#ffffff1f`                     |
-| `--wj-pdf-page-shadow`          | The shadow of a page, a `box-shadow`                      | Two soft shadows, stronger in dark           |
-| `--wj-pdf-page-border-radius`   | The corners of a page                                     | `2px`                                        |
-| `--wj-pdf-page-waiting-color`   | The light on a page that waits for its drawing            | `#e4e4ea`                                    |
-| `--wj-pdf-selection-background` | The selected text. The letters stay dark under any colour | `rgb(59 91 169 / 30%)`                       |
-| `--wj-pdf-scrollbar-color`      | The scrollbar, a `scrollbar-color`: thumb, then track     | `#80808a`, `#70707a`, on a transparent track |
-| `--wj-pdf-focus-ring-color`     | The ring when the keyboard is in the viewer               | `#3b5ba9`, `#a9c0f5`                         |
+| Property                         | What it changes                                                          | Default, light and dark                              |
+| :------------------------------- | :----------------------------------------------------------------------- | :--------------------------------------------------- |
+| `--wj-pdf-background`            | What is around the pages                                                 | `#e9e9ee`, `#1b1b1f`                                 |
+| `--wj-pdf-page-border-color`     | The edge of a page                                                       | `#0000001a`, `#ffffff1f`                             |
+| `--wj-pdf-page-shadow`           | The shadow of a page, a `box-shadow`                                     | Two soft shadows, stronger in dark                   |
+| `--wj-pdf-page-border-radius`    | The corners of a page                                                    | `2px`                                                |
+| `--wj-pdf-page-waiting-color`    | The light on a page that waits for its drawing                           | `#e4e4ea`                                            |
+| `--wj-pdf-selection-background`  | The selected text. The letters stay dark under any colour                | `rgb(59 91 169 / 30%)`                               |
+| `--wj-pdf-scrollbar-color`       | The scrollbar, a `scrollbar-color`: thumb, then track                    | `#80808a`, `#70707a`, on a transparent track         |
+| `--wj-pdf-link-hover-background` | A link under the pointer                                                 | `rgb(59 91 169 / 12%)`                               |
+| `--wj-pdf-focus-ring-color`      | The ring around the viewer, or around a link, when the keyboard is there | `#3b5ba9`, `#a9c0f5`. Around a link always the first |
 
 When the system forces its colours, they win over these. Only the paper, its corners and the light of a page that waits stay.
 
@@ -112,6 +113,39 @@ the app, and follows them from light to dark:
 - With `provideCssVarNamespacing()`, write `--global--wj-pdf-background` in the styles and the templates of a component. In the global
   styles the names do not change.
 
+## Links
+
+A link inside the document goes to its place. A link to the web, a `mailto:` or a `tel:` opens in a new tab, which cannot reach the app.
+
+- The address of a link is written by who made the document: the viewer shows only links with `http`, `https`, `mailto` or `tel`, never one with
+  `javascript:`, `data:` or `file:`, nor one with a user name or a password in it.
+- A shown link can still go anywhere: its text can name another site, it can cover the whole page, and its address can be in your app,
+  where the reader is signed in. So the app must not change data at a `GET`.
+- A file made to do harm can use a lot of memory for its links: about 1 GB with 5,000 links over the same long text. Open files that you do not trust with this in mind.
+- A link inside the document does not change the address of the app. The browser can still open it in a new tab from its menu, and there
+  the app starts as usual.
+- "Next page" and other commands of the file, attachments, and web addresses written as plain text are not links here.
+- When the link with the focus leaves with its page, the focus goes to the pages, so the arrows scroll from there.
+
+To stop the external links, or to ask first, listen on the viewer. `auxclick` is for the middle button, and comes for the right one too;
+the menu of the browser cannot be stopped:
+
+```ts
+@Component({
+  // …
+  template: `<wj-pdf-viewer src="/report.pdf" (click)="ask($event)" (auxclick)="ask($event)" />`,
+})
+export class App {
+  ask(event: MouseEvent) {
+    const link = (event.target as Element).closest('a');
+    const isRight = event.button === 2;
+    if (link?.target === '_blank' && !isRight && !confirm(`Open ${link.href}?`)) {
+      event.preventDefault();
+    }
+  }
+}
+```
+
 ## Selecting and copying
 
 - A selection can go over many pages. The first 50 are copied, counted from where the reader began; the browser may colour the text of
@@ -124,6 +158,7 @@ the app, and follows them from light to dark:
   between two of them.
 - Inside a shadow root, such as that of a component with `ViewEncapsulation.ShadowDom`, all copies are the browser's, and the selected
   pages are not kept.
+- A drag that starts on a link selects nothing, as in any web page. One that starts elsewhere goes through the links.
 - A scanned page is a picture: it has no text to select.
 
 ## Content Security Policy

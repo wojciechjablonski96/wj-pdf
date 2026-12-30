@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { LoaderConfig } from './config';
 import { DrawScale } from './draw-scale';
 import type { WjPdfError } from './errors';
+import { FocusKeeper } from './focus-keeper';
 import {
   clampScale,
   documentHeight,
@@ -13,6 +14,7 @@ import {
   type PageRange,
   type Size,
 } from './layout';
+import { LinkFollower } from './link-follower';
 import {
   Loader,
   type LoadState,
@@ -119,6 +121,7 @@ export class Engine {
   /** The last `goTo` received while not attached, or before the first inputs. */
   private waitingGoTo: (() => void) | null = null;
   private scroller: HTMLElement | null = null;
+  private focus: FocusKeeper | null = null;
   private closeDocument: () => void = () => undefined;
 
   private readonly ready: Signal<ReadyState | null> = computed(() => {
@@ -163,6 +166,9 @@ export class Engine {
 
   private readonly offsets = computed(() => pageOffsets(this.sizes(), this.effectiveZoom()));
   private readonly place = new Place(this.offsets, this.windowHeight);
+  private readonly links = new LinkFollower(this.place, (page, position) =>
+    untracked(() => this.go(page, position)),
+  );
   private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
 
   private readonly range = computed(
@@ -218,7 +224,9 @@ export class Engine {
   attach(scroller: HTMLElement): () => void {
     return untracked(() => {
       const drawScale = new DrawScale();
+      const focus = new FocusKeeper(scroller);
       this.scroller = scroller;
+      this.focus = focus;
       batch(() => {
         this.measure();
         this.drawScale.set(drawScale);
@@ -236,6 +244,8 @@ export class Engine {
           isAttached = false;
           stops.forEach((stop) => stop());
           drawScale.destroy();
+          focus.destroy();
+          this.focus = null;
           this.forget();
         }
       };
@@ -273,6 +283,7 @@ export class Engine {
         // Only the height: a new width would make a layout that is not in the DOM.
         this.windowHeight.set(this.scroller.clientHeight);
         this.restore(this.scroller);
+        this.focus?.check();
       }
     });
   }
@@ -321,6 +332,7 @@ export class Engine {
   }
 
   private close(): void {
+    this.links.forget();
     this.closeDocument();
     this.closeDocument = () => undefined;
     this.lateSizes.set(NO_LATE_SIZES);
@@ -342,6 +354,7 @@ export class Engine {
   }
 
   private go(page: number, position = 0): void {
+    this.links.forget();
     this.place.goTo(page, position);
     this.settle();
   }
@@ -483,6 +496,9 @@ export class Engine {
       TextLayer,
       textFailed: (cause) =>
         this.config.warn?.(`The text of page ${index + 1} cannot be selected: ${String(cause)}`),
+      follow: (target) => this.links.follow(document, target),
+      linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
+      linksRemoved: () => this.focus?.check(),
     });
   }
 

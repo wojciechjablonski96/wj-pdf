@@ -128,6 +128,10 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   and `pdf-viewer-vue`. Each contains the
   shared source; there is no shared npm package. This is #796 D5.
 - **D14. Angular 22.2 is the minimum**, the same as wj-grid, so that one app can use both.
+- **D15. A link moves the reader, and changes nothing else.** It ignores the zoom that the file asks for, and an internal one never opens
+  a new tab nor changes the address of the app. Named actions, such as "next page", are not shown, and the borders that a file asks for are not
+  drawn. There is no output for external links: the app can stop them with `preventDefault()`. When what has the focus leaves the DOM with its page, the scroller
+  gets the focus. The reasons are in [the analysis](analysis/9-links.md).
 
 ### Public API of 0.1
 
@@ -195,14 +199,14 @@ Rules:
 
 ## Risks
 
-| Risk                                                          | Mitigation                                                                                                                                                                                 |
-| :------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Safari and phones: memory limits, no or partial render worker | Step 1 tests them before anything is built. D9 limits the canvas. Without the render worker the page is drawn on the main thread, which the prototype does at the level of ng2-pdf-viewer. |
-| The render worker is a recent part of pdf.js                  | It can be turned off. Contract tests run in both modes from step 7. If it dies while drawing, the page is drawn once more on the main thread.                                              |
-| A pdf.js release changes the core API                         | The peer range is one major, from 6.5.438. A weekly CI job runs the contract tests against the newest release (step 11).                                                                   |
-| Hostile PDFs                                                  | Link URLs are limited to `http`, `https`, `mailto` and `tel`. PDF scripting is never enabled. The contract tests run under the CSP given in Evidence.                                      |
-| Little gain over ng2-pdf-viewer for an Angular-only app       | The owner decides after step 1, with the numbers of the real browsers.                                                                                                                     |
-| Three packages to maintain                                    | React and Vue start only after Angular 0.2, and pass the same contract tests.                                                                                                              |
+| Risk                                                          | Mitigation                                                                                                                                                                                                                                                                    |
+| :------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Safari and phones: memory limits, no or partial render worker | Step 1 tests them before anything is built. D9 limits the canvas. Without the render worker the page is drawn on the main thread, which the prototype does at the level of ng2-pdf-viewer.                                                                                    |
+| The render worker is a recent part of pdf.js                  | It can be turned off. Contract tests run in both modes from step 7. If it dies while drawing, the page is drawn once more on the main thread.                                                                                                                                 |
+| A pdf.js release changes the core API                         | The peer range is one major, from 6.5.438. A weekly CI job runs the contract tests against the newest release (step 11).                                                                                                                                                      |
+| Hostile PDFs                                                  | Link URLs are limited to `http`, `https`, `mailto` and `tel`. `unsafeUrl` of pdf.js is never read. At most 5,000 link areas for each page, 200 characters for the name of a link and 8,192 for its address, which has no user name or password. A file can still use gigabytes of memory with many links over the same text: pdf.js collects it for each link. PDF scripting is never enabled. The contract tests run under the CSP given in Evidence. |
+| Little gain over ng2-pdf-viewer for an Angular-only app       | The owner decides after step 1, with the numbers of the real browsers.                                                                                                                                                                                                        |
+| Three packages to maintain                                    | React and Vue start only after Angular 0.2, and pass the same contract tests.                                                                                                                                                                                                 |
 
 ## Open decisions
 
@@ -376,8 +380,9 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 ### Step 9: Links
 
 - **Depends on:** 7.
-- **Files:** `core/links.ts`, `core/destinations.ts`, `core/engine.ts`, `core/viewer.css`, `e2e/contract/links.spec.ts`.
-- **Do:** real `<a>` elements. Internal links go to page and position, through one function that resolves destinations and that the outline
+- **Files:** `core/links.ts`, `core/destinations.ts`, `core/mounted-page.ts`, `core/engine.ts`, `core/selection.ts`, `core/viewer.css`,
+  `theme/material.scss`, `e2e/contract/links.spec.ts`.
+- **Do:** D15, as in [the analysis](analysis/9-links.md). Real `<a>` elements. Internal links go to page and position, through one file that resolves destinations and that the outline
   uses later. External ones open in a new tab with `rel="noopener noreferrer"`. A link with a scheme not listed in Risks, or without a
   target, is not rendered.
 - **Fixtures:** named and explicit destinations, a link without target, links with `javascript:`, `data:` and `file:`.
@@ -423,7 +428,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 11.
 - **Files:** `core/outline.ts`, `ng/outline.ts`, `public-api.ts`, `e2e/contract/outline.spec.ts`.
-- **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. The entry of the current page is marked.
+- **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. `Enter` calls `goTo`; where the focus goes then is decided here. The entry of the current page is marked.
 - **Fixtures:** nested entries, an entry without destination.
 - **Test:** each fixture; a document without outline; arrow keys, Home, End and Enter.
 - **Done when:** the contract tests pass.
@@ -440,7 +445,7 @@ M4 needs M2, not M3. Step 19 does not overlap with 16 and 17: finish one side fi
 
 - **Depends on:** 12, 13, 14.
 - **Files:** `core/struct-tree.ts`, `core/i18n.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
-- **Do:** a label for the document and for each page; keyboard scrolling; `Ctrl+A` when the viewer has the focus; the structure tree of tagged
+- **Do:** a label for the document and for each page; keyboard scrolling; the order of `Tab` between far links, and after a link is followed (D15); `Ctrl+A` when the viewer has the focus; the structure tree of tagged
   PDFs, with marked content in the text layer; `provideWjPdf({ texts })`.
 - **Fixtures:** a tagged document with headings, a list and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PDFDocument, PDFName } from 'pdf-lib';
 
-import { heavyPages, mixedPages, smallPages } from './make-pdf.mjs';
+import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
+import { heavyPages, linkPages, mixedPages, smallPages } from './make-pdf.mjs';
 
 test('the mixed document has 500 pages of three sizes, and a link', async () => {
   const pages = (await PDFDocument.load(await mixedPages())).getPages();
@@ -14,6 +15,17 @@ test('the mixed document has 500 pages of three sizes, and a link', async () => 
 
 test('the small document has 3 pages', async () => {
   assert.equal((await PDFDocument.load(await smallPages())).getPageCount(), 3);
+});
+
+test('the document of links has the good and the bad ones on its first page, and a table of contents', async () => {
+  const pages = (await PDFDocument.load(await linkPages())).getPages();
+  const linksOf = (page) => page.node.lookup(PDFName.of('Annots')).size();
+
+  assert.equal(pages.length, 40);
+  assert.equal(linksOf(pages[0]), SHOWN_LINKS.length + FORBIDDEN_LINKS.length);
+  assert.equal(linksOf(pages[1]), 30);
+  assert.equal(pages[4].getRotation().angle, 90);
+  assert.equal(pages[5].getCropBox().height, 642);
 });
 
 test('the heavy document has 40 pages', async () => {

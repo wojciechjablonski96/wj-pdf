@@ -1,0 +1,82 @@
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+
+import { pageViewport } from './page-viewport';
+
+/** As the file writes it: a page, `{ name: kind }`, and the numbers of that kind. Nobody has checked it. */
+export type Destination = readonly unknown[];
+
+/** Where a link or a line of the outline goes. */
+export interface Target {
+  /** From 0. A page that the document has. */
+  readonly index: number;
+  readonly destination: Destination;
+}
+
+type Reference = Parameters<PDFDocumentProxy['getPageIndex']>[0];
+
+function isReference(page: unknown): page is Reference {
+  return typeof page === 'object' && page !== null && 'num' in page && 'gen' in page;
+}
+
+/** The target of a destination of the file, by its name or as a list. `null` when it goes nowhere. */
+export async function resolveDestination(
+  document: PDFDocumentProxy,
+  dest: unknown,
+): Promise<Target | null> {
+  try {
+    const destination: unknown =
+      typeof dest === 'string' ? await document.getDestination(dest) : dest;
+    if (!Array.isArray(destination)) {
+      return null;
+    }
+    const [page]: unknown[] = destination;
+    const index = isReference(page) ? await document.getPageIndex(page) : page;
+    // pdf.js gives a number as the file wrote it.
+    const isPage =
+      typeof index === 'number' &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < document.numPages;
+    return isPage ? { index, destination } : null;
+  } catch {
+    // The reference is not that of a page, or the document is closed.
+    return null;
+  }
+}
+
+/** Where the numbers of each kind are in the list: those from the bottom, and those from the left. */
+const PLACES: Readonly<Record<string, { readonly top: number[]; readonly left: number[] }>> = {
+  XYZ: { top: [3], left: [2] },
+  FitH: { top: [2], left: [] },
+  FitBH: { top: [2], left: [] },
+  FitV: { top: [], left: [2] },
+  FitBV: { top: [], left: [2] },
+  FitR: { top: [3, 5], left: [2, 4] },
+};
+const NO_PLACES = { top: [], left: [] };
+
+function kindOf([, kind]: Destination): string {
+  return typeof kind === 'object' && kind !== null && 'name' in kind ? String(kind.name) : '';
+}
+
+/**
+ * Which part of the height of its page a target is at, from 0 to 1. The page is as the reader sees it,
+ * cut and rotated by the file. Its place across the page and its zoom are ignored (D15).
+ */
+export function positionIn(page: PDFPageProxy, { destination }: Target): number {
+  const viewport = pageViewport(page, 1);
+  const isUpright = viewport.rotation % 180 === 0;
+  const kind = kindOf(destination);
+  const places = Object.hasOwn(PLACES, kind) ? PLACES[kind] : NO_PLACES;
+  const numbers = (isUpright ? places.top : places.left).map((place) => destination[place]);
+  if (!numbers.length || !numbers.every((number) => Number.isFinite(number))) {
+    return 0;
+  }
+  const heights = (numbers as number[]).map(
+    (number) =>
+      (isUpright
+        ? viewport.convertToViewportPoint(0, number)
+        : viewport.convertToViewportPoint(number, 0))[1],
+  );
+  return Math.min(1, Math.max(0, Math.min(...heights) / viewport.height));
+}

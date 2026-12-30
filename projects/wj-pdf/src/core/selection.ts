@@ -1,8 +1,12 @@
 import type { PageRange } from './layout';
+import { LINKS_CLASS } from './links';
 import { pagesToKeep, selectedText, TEXT_CLASS, type PageHosts } from './selected-pages';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
+
+/** On the scroller from a press that is not on a link: the links let the pointer find the text. */
+export const DRAGGING_CLASS = 'wj-pdf-dragging';
 
 export interface SelectionOptions {
   readonly hosts: PageHosts;
@@ -16,6 +20,10 @@ function isOnText(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${TEXT_CLASS} > span`);
 }
 
+function isOnLink(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest(`.${LINKS_CLASS}`);
+}
+
 /**
  * Without the class, the browser selects up to the end of the page over each blank, and back at the
  * next line: the selection flashes.
@@ -27,7 +35,7 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
   const end = () => {
     isDown = false;
     isOverText = false;
-    scroller.classList.remove(SELECTING_CLASS);
+    scroller.classList.remove(SELECTING_CLASS, DRAGGING_CLASS);
   };
   // A drag that starts from a blank needs one to select from, until it has some text.
   const update = () => {
@@ -35,10 +43,17 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
       scroller.classList.add(SELECTING_CLASS);
     }
   };
-  const start = ({ button, isPrimary, target }: PointerEvent) => {
+  const start = (event: PointerEvent) => {
+    const { button, isPrimary } = event;
+    // In a shadow root, the `target` is only its host.
+    const [target] = event.composedPath();
     // A menu can swallow the end of the last one.
     end();
     isDown = isPrimary && button === 0 && target instanceof Node && scroller.contains(target);
+    // Not on a link: the browser would find no link to click at the end.
+    if (isDown && !isOnLink(target)) {
+      scroller.classList.add(DRAGGING_CLASS);
+    }
     if (isDown && isOnText(target)) {
       scroller.classList.add(SELECTING_CLASS);
     }

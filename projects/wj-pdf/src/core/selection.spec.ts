@@ -1,5 +1,5 @@
 import type { PageRange } from './layout';
-import { dropSelection, followSelection, SELECTING_CLASS } from './selection';
+import { DRAGGING_CLASS, dropSelection, followSelection, SELECTING_CLASS } from './selection';
 
 let app: HTMLElement;
 let scroller: HTMLElement;
@@ -139,6 +139,31 @@ describe('followSelection, a drag', () => {
     expect(isSelecting()).toBe(true);
     send(layer(), 'pointerover');
     expect(isSelecting()).toBe(true);
+  });
+
+  it('takes the links away until its end, unless it starts on one, or in the app', () => {
+    page.insertAdjacentHTML('beforeend', '<div class="wj-pdf-links"><a><span></span></a></div>');
+    const isDragging = () => scroller.classList.contains(DRAGGING_CLASS);
+    for (const start of [page.querySelector('.wj-pdf-links span')!, app]) {
+      send(start, 'pointerdown');
+      expect(isDragging()).toBe(false);
+    }
+    for (const start of [span(0), layer(), scroller]) {
+      send(start, 'pointerdown');
+      expect(isDragging()).toBe(true);
+      send(document, 'pointerup');
+      expect(isDragging()).toBe(false);
+    }
+  });
+
+  it('takes the links away in a shadow root too', () => {
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    document.body.append(root.host);
+    root.append(app);
+    send(layer(), 'pointerdown', { composed: true });
+    expect(scroller.classList.contains(DRAGGING_CLASS)).toBe(true);
+    send(document, 'pointerup');
+    root.host.remove();
   });
 
   it.each([

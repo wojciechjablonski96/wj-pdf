@@ -6,7 +6,9 @@
 // `qpdf --encrypt sesame owner 256 -- generated/small.pdf encrypted.pdf`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+
+import { FORBIDDEN, SHOWN_LINKS } from './links-source.mjs';
 
 const FOLDER = new URL('./generated/', import.meta.url);
 
@@ -115,9 +117,130 @@ export async function heavyPages(count = 40) {
   return document.save();
 }
 
+/** The size of the letters of links.pdf, and the space between two lines. */
+const LINK_SIZE = 12;
+const LINK_LINE = 20;
+
+/**
+ * 40 pages with links, where the page that a link goes to is far from its own:
+ * - page 1 has the good and the bad ones. Those with a place inside a page go to its middle, but
+ *   `A page and a place` goes to a quarter, and asks for a zoom;
+ * - page 2 is a table of contents: its links cover all the text, and go to pages 11 to 40;
+ * - page 5 is rotated by 90, page 6 is cut. Each has a link to page 1.
+ */
+export async function linkPages() {
+  const document = await PDFDocument.create();
+  const { context, catalog } = document;
+  const fonts = {
+    text: await document.embedFont(StandardFonts.TimesRoman),
+    bold: await document.embedFont(StandardFonts.HelveticaBold),
+  };
+  const name = PDFName.of;
+  const pages = Array.from({ length: 40 }, () => document.addPage(A4));
+  const annotations = new Map(pages.map((page) => [page, []]));
+
+  const write = (page, text, x, y) =>
+    page.drawText(text, { x, y, size: LINK_SIZE, font: fonts.text });
+  /** The rectangle of a text, up to the lines next to it. */
+  const areaOf = (text, x, y) => [
+    x,
+    y - 6,
+    x + fonts.text.widthOfTextAtSize(text, LINK_SIZE),
+    y + LINK_LINE - 6,
+  ];
+  const addLink = (page, Rect, more) =>
+    annotations
+      .get(page)
+      .push(
+        context.register(
+          context.obj({ Type: 'Annot', Subtype: 'Link', Border: [0, 0, 0], Rect, ...more }),
+        ),
+      );
+  const writeLink = (page, text, y, more, x = 40) => {
+    write(page, text, x, y);
+    addLink(page, areaOf(text, x, y), more);
+  };
+  const place = (page, kind, ...numbers) => ({
+    Dest: [pages[page - 1].ref, name(kind), ...numbers],
+  });
+  /** pdf-lib writes a plain text as a name of PDF. */
+  const NAMES = ['S', 'N'];
+  const actionOf = (action) =>
+    action && {
+      A: Object.fromEntries(
+        Object.entries(action).map(([key, value]) => [
+          key,
+          !NAMES.includes(key) && typeof value === 'string' ? PDFString.of(value) : value,
+        ]),
+      ),
+    };
+  const web = (URI) => actionOf({ S: 'URI', URI });
+
+  pages.forEach((page, index) => {
+    page.drawText(`Page ${index + 1}`, { x: 80, y: 740, size: 24, font: fonts.bold });
+    write(page, `The text of page ${index + 1}.`, 80, 60);
+  });
+  pages[4].setRotation(degrees(90));
+  pages[5].setCropBox(50, 100, 495, 642);
+  const names = [PDFString.of('chapter'), context.obj([pages[29].ref, name('XYZ'), 0, 421, 0])];
+  catalog.set(name('Names'), context.obj({ Dests: { Names: names } }));
+
+  const targets = [
+    actionOf({ S: 'GoTo', D: 'chapter' }),
+    place(20, 'XYZ', 40, 631.5, 3),
+    place(1, 'FitH', 421),
+    place(5, 'XYZ', 297.5, 0, null),
+    place(6, 'FitR', 60, 300, 200, 421),
+    web('https://links.test/web'),
+    web('mailto:reader@links.test'),
+    web('tel:+390000'),
+  ];
+  let y = 700;
+  targets.forEach((target, index) => {
+    writeLink(pages[0], SHOWN_LINKS[index], y, target);
+    y -= LINK_LINE;
+  });
+
+  // On two lines: from the middle of the first to the middle of the second.
+  const [first, second] = ['a link that begins', 'and that ends here'];
+  const before = 'Some words, and then ';
+  const start = 40 + fonts.text.widthOfTextAtSize(before, LINK_SIZE);
+  write(pages[0], before, 40, y);
+  write(pages[0], first, start, y);
+  write(pages[0], second, 40, y - LINK_LINE);
+  write(pages[0], 'with some words after it.', 160, y - LINK_LINE);
+  const areas = [areaOf(first, start, y), areaOf(second, 40, y - LINK_LINE)];
+  addLink(pages[0], [areas[1][0], areas[1][1], areas[0][2], areas[0][3]], {
+    ...place(12, 'Fit'),
+    QuadPoints: areas.flatMap(([left, bottom, right, top]) => [
+      ...[left, top, right, top],
+      ...[left, bottom, right, bottom],
+    ]),
+  });
+  y -= 2 * LINK_LINE;
+
+  for (const [text, action] of Object.entries(FORBIDDEN)) {
+    writeLink(pages[0], text, y, actionOf(action));
+    y -= LINK_LINE;
+  }
+
+  for (let chapter = 1; chapter <= 30; chapter++) {
+    const line = 700 - chapter * LINK_LINE;
+    write(pages[1], `Chapter ${chapter}, which is on page ${chapter + 10}`, 80, line);
+    addLink(pages[1], [80, line - 6, 515, line + LINK_LINE - 6], place(chapter + 10, 'Fit'));
+  }
+  for (const page of [pages[4], pages[5]]) {
+    writeLink(page, 'Back to the first page', 400, place(1, 'Fit'), 80);
+  }
+
+  annotations.forEach((refs, page) => page.node.set(name('Annots'), context.obj(refs)));
+  return document.save();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
   writeFileSync(new URL('mixed.pdf', FOLDER), await mixedPages());
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
+  writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
 }

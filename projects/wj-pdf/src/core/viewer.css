@@ -13,6 +13,11 @@
   position: relative;
 }
 
+/* For two rings: around the window, and around a link. */
+.wj-pdf-viewer {
+  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+}
+
 /* Even the weakest rule wins over the one of the browser for `hidden`. */
 :where(.wj-pdf-viewer:not([hidden])) {
   display: block;
@@ -42,7 +47,7 @@
 .wj-pdf-viewer:has(> .wj-pdf-scroller:focus-visible)::after {
   position: absolute;
   inset: 0;
-  outline: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  outline: var(--focus-ring);
   outline-offset: -2px;
   pointer-events: none;
   content: '';
@@ -206,6 +211,52 @@
   background: var(--global--wj-pdf-selection-background, rgb(59 91 169 / 30%));
 }
 
+/*
+ * The links, over the text. The file has already drawn them: here are the areas that take the pointer,
+ * one for each line of a link.
+ */
+.wj-pdf-links {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  /* What is not a link belongs to the text. */
+  pointer-events: none;
+  user-select: none;
+
+  /* On the paper, which is white in any scheme. */
+  color-scheme: light;
+}
+
+.wj-pdf-links > a,
+.wj-pdf-links span {
+  position: absolute;
+}
+
+.wj-pdf-links span {
+  pointer-events: auto;
+}
+
+/* A selection goes on under the links, and can begin there: they can cover all the text. */
+.wj-pdf-dragging .wj-pdf-links span {
+  pointer-events: none;
+}
+
+.wj-pdf-links > a:hover > span {
+  background: var(--global--wj-pdf-link-hover-background, rgb(59 91 169 / 12%));
+}
+
+/* The ring is around each area: that of the browser would be around all of them together. */
+.wj-pdf-links > a:focus-visible {
+  outline: none;
+}
+
+/* Inside the area: a page cuts what is out of it, and a link can be as large as the page. */
+.wj-pdf-links > a:focus-visible > span {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 /* The colours of the system, which here also win over those of the app. */
 @media (forced-colors: active) {
   .wj-pdf-page {
@@ -215,6 +266,10 @@
 
   .wj-pdf-text ::selection {
     background: color-mix(in srgb, Highlight 50%, transparent);
+  }
+
+  .wj-pdf-links > a:focus-visible > span {
+    outline-color: Highlight;
   }
 }
 

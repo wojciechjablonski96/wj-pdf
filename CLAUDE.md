@@ -3,7 +3,7 @@
 Workspace of the PDF viewer `@wojciechjablonski/pdf-viewer-angular` (`projects/wj-pdf`), on the core of pdf.js.
 React and Vue come later, on the same engine.
 
-- `docs/wj-pdf-plan.md`: design decisions (D1 to D14), public API and steps. Step N is issue #N. Cite decisions as `(D4)`.
+- `docs/wj-pdf-plan.md`: design decisions (D1 to D15), public API and steps. Step N is issue #N. Cite decisions as `(D4)`.
 - `docs/analysis/browsers.md`: what was measured in real browsers, and what was not.
 - `docs/analysis/spike/`: a throwaway prototype. Read it for ideas; do not copy it, and do not lint or fix it.
 - `projects/wj-pdf/src/core/`: the engine, without any framework. `projects/wj-pdf/src/ng/`: the Angular component.

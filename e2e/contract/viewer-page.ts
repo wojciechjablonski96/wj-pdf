@@ -7,6 +7,7 @@ export const SMALL = '/fixtures/small.pdf';
 export const ENCRYPTED = '/fixtures/encrypted.pdf';
 export const TEXT = '/fixtures/text.pdf';
 export const ROTATED = '/fixtures/text-rotated.pdf';
+export const LINKS = '/fixtures/links.pdf';
 
 /** Half a line of the plain text of text.pdf, in CSS pixels at a zoom of 1. */
 const HALF_LINE = 10;
@@ -35,7 +36,7 @@ export interface TopPage {
   readonly hasInk: boolean;
 }
 
-/** Each property of the look but the selection, as the browser computed it. */
+/** Each property of the look but those of the selection and of the links, as the browser computed it. */
 export interface Look {
   readonly background: string;
   readonly border: string;
@@ -288,6 +289,16 @@ export class ViewerPage {
         focusRing: ring.outlineColor,
       };
     });
+  }
+
+  /** A link of the document, by its whole name. */
+  link(name: string): Locator {
+    return this.page.locator('.wj-pdf-links').getByRole('link', { name, exact: true }).first();
+  }
+
+  /** The areas of a link, which take the pointer: one for each of its lines. */
+  areasOf(name: string): Locator {
+    return this.link(name).locator('span');
   }
 
   /** Selects the title of the first page of text.pdf. Returns what the reader sees there. */

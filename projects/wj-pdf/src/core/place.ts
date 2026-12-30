@@ -106,6 +106,11 @@ export class Place {
     });
   }
 
+  /** Another value, by `===`, after each move of the reader or of `goTo`. No layout changes it. */
+  mark(): unknown {
+    return untracked(this.anchor);
+  }
+
   /** Whether the newest layout is in the DOM. If not, a render is on its way. */
   isRendered(): boolean {
     return untracked(() => this.rendered === this.offsets());

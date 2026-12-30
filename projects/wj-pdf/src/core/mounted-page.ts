@@ -1,6 +1,8 @@
 import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
+import type { Target } from './destinations';
 import type { Size } from './layout';
+import { showLinks } from './links';
 import { PageCanvas, TIME_LIMIT } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
@@ -34,11 +36,20 @@ export interface MountOptions {
   readonly TextLayer: typeof TextLayer;
   /** The text of the page cannot be read. Its drawing stays. */
   readonly textFailed: (cause: unknown) => void;
-  /** In milliseconds: for the page to arrive, for each drawing, and for the text. */
+  /** The reader follows a link inside the document. */
+  readonly follow: (target: Target) => void;
+  /** Some links of the page are missing. Its drawing and its text stay. */
+  readonly linksWarn: (problem: string) => void;
+  /** The page stays, and its links have left the DOM. */
+  readonly linksRemoved: () => void;
+  /** In milliseconds: for the page to arrive, for each drawing, for the text, and for the links. */
   readonly timeLimit?: number;
 }
 
-/** Draws a page of a document in its host, with its text over it. `index` is from 0. Returns what unmounts the page. */
+/**
+ * Draws a page of a document in its host, with its text and its links over it. `index` is from 0.
+ * Returns what unmounts the page.
+ */
 export function mountPage(
   document: PDFDocumentProxy,
   index: number,
@@ -90,13 +101,25 @@ export function mountPage(
       });
     };
     let removeText: (() => void) | null = null;
+    let removeLinks: (() => void) | null = null;
+    const startLinks = () =>
+      showLinks(document, page, host, {
+        follow: options.follow,
+        warn: options.linksWarn,
+        isOpen,
+        timeLimit,
+      });
     // After the first drawing, which the reader waits for. A page that cannot be drawn has a text too.
     const ended = () => {
-      if (isMounted && !isTextStarted) {
+      if (!isMounted) {
+        return;
+      }
+      if (!isTextStarted) {
         // It may still wait in the queue, since the page was far.
         removeText?.();
         removeText = startText().cancel;
       }
+      removeLinks ??= startLinks();
     };
     const inView = (isInView: boolean) => change({ isInView });
     const canvas = new PageCanvas(host, page, queue, {
@@ -110,6 +133,12 @@ export function mountPage(
     const stopWatch = watch(wanted, (now) => {
       if (!now.isNear) {
         canvas.destroy();
+        // Only for the pages near the window: `Tab` goes to each link.
+        if (removeLinks) {
+          removeLinks();
+          removeLinks = null;
+          options.linksRemoved();
+        }
         removeText ??= queue.add({ kind: 'text', index, start: startText });
         return;
       }
@@ -122,6 +151,7 @@ export function mountPage(
     release = () => {
       stopWatch();
       removeText?.();
+      removeLinks?.();
       canvas.destroy();
     };
   };

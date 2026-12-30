@@ -3,7 +3,13 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
-import { heavyPages, mixedPages, plainPages, smallPages } from '../../e2e/fixtures/make-pdf.mjs';
+import {
+  heavyPages,
+  linkPages,
+  mixedPages,
+  plainPages,
+  smallPages,
+} from '../../e2e/fixtures/make-pdf.mjs';
 
 const PDFJS = new URL('../../node_modules/pdfjs-dist/', import.meta.url);
 const STYLES = new URL('src/core/viewer.css', import.meta.url);
@@ -15,6 +21,7 @@ const heavy = Buffer.from(await heavyPages(1));
 const long = Buffer.from(await heavyPages(3));
 const three = Buffer.from(await plainPages(3));
 const fifty = Buffer.from(await plainPages(50));
+const links = Buffer.from(await linkPages());
 /** Slow to make: only when a test asks for it. */
 let mixed;
 
@@ -55,6 +62,7 @@ const documents = {
   'heavy.pdf': (response) => send(response, heavy),
   'three.pdf': (response) => send(response, three),
   'fifty.pdf': (response) => send(response, fifty),
+  'links.pdf': (response) => send(response, links),
   'mixed.pdf': async (response) => {
     mixed ??= mixedPages();
     send(response, Buffer.from(await mixed));
