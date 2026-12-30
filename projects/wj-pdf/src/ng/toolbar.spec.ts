@@ -96,8 +96,9 @@ class Bar {
   }
 
   find<E extends HTMLElement = HTMLElement>(name: string): E {
-    const element = this.element.querySelector<E>(`[aria-label="${name}"]`) ?? this.entry(name);
-    return element as E;
+    // The field for the file is never seen: its entry in the menu opens it.
+    const seen = `[aria-label="${name}"]:not([type="file"])`;
+    return (this.element.querySelector<E>(seen) ?? this.entry(name)) as E;
   }
 
   names(): string[] {

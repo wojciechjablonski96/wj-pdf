@@ -59,11 +59,12 @@ test('the keyboard goes through the toolbar, and stays where it is at the last p
 test('every command works with the keyboard alone', async ({ page, viewer }) => {
   await viewer.start({ commands: { openFile: true } });
   await viewer.read({ src: SMALL, toolbar: true });
-  const pressIn = async (name: string, place = bar(page)) => {
+  // Never out of the page: Firefox gives the focus to its own window there, and takes it back late.
+  const pressIn = async (name: string, key = 'Tab', place = bar(page)) => {
     const wanted = place.getByRole('button', { name, exact: true });
-    for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Tab');
-      if (await wanted.evaluate((found) => found === document.activeElement)) break;
+    const isThere = () => wanted.evaluate((found) => found === document.activeElement);
+    for (let i = 0; i < 10 && !(await isThere()); i++) {
+      await page.keyboard.press(key);
     }
     await expect(wanted).toBeFocused();
     await page.keyboard.press('Enter');
@@ -71,8 +72,9 @@ test('every command works with the keyboard alone', async ({ page, viewer }) => 
   const pressInMenu = async (name: string) => {
     await pressIn('More commands');
     await expect(menu(page)).toBeVisible();
-    await pressIn(name, menu(page));
+    await pressIn(name, 'Tab', menu(page));
     await expect(menu(page)).toBeHidden();
+    await expect(button(page, 'More commands')).toBeFocused();
   };
   const state = async (name: 'page' | 'rotation') => (await viewer.get())[name];
 
@@ -96,11 +98,11 @@ test('every command works with the keyboard alone', async ({ page, viewer }) => 
   expect((await download).suggestedFilename()).toBe('small.pdf');
 
   const { effectiveZoom } = await viewer.get();
-  await pressIn('Zoom in');
+  await pressIn('Zoom in', 'Shift+Tab');
   await expect.poll(async () => (await viewer.get()).effectiveZoom).toBeGreaterThan(effectiveZoom);
-  await pressIn('Next page');
+  await pressIn('Next page', 'Shift+Tab');
   await expect.poll(() => state('page')).toBe(2);
-  await pressIn('Previous page');
+  await pressIn('Previous page', 'Shift+Tab');
   await expect.poll(() => state('page')).toBe(1);
 });
 

@@ -81,8 +81,9 @@ function command({ pathname, searchParams }, response) {
 
 /** The first and the last byte that a browser asks for, or null when it asks for none that exists. */
 function rangeOf(request, size) {
-  const [, start, end] = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '') ?? [];
-  if (start === undefined) return null;
+  const asked = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+  if (!asked) return null;
+  const [, start, end] = asked;
   const range = { start: Number(start), end: end ? Math.min(Number(end), size - 1) : size - 1 };
   return range.start <= range.end ? range : null;
 }

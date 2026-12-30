@@ -121,6 +121,7 @@
         accept="application/pdf,.pdf"
         class="wj-pdf-toolbar-picker"
         type="file"
+        [attr.aria-label]="texts().openFile"
         (change)="takeFile(picker)"
       />
     }
