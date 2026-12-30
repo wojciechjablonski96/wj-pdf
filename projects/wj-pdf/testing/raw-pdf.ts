@@ -70,3 +70,45 @@ export function blackImage(width: number, height: number): Uint8Array {
       `/BitsPerComponent 1/Filter/ASCIIHexDecode/Length ${data.length}>>\nstream\n${data}\nendstream`,
   ]);
 }
+
+/** An entry of an outline: it goes to a page, from 1, or to an address, or nowhere. */
+export interface RawEntry {
+  readonly title: string;
+  readonly page?: number;
+  readonly url?: string;
+  readonly open?: boolean;
+  readonly children?: readonly RawEntry[];
+}
+
+/** So many empty pages of 600 by 800 points, and an outline. */
+export function outlinePages(count: number, entries: readonly RawEntry[]): Uint8Array {
+  const pages = Array.from({ length: count }, (_, index) => `${index + 3} 0 R`);
+  // The number of the outline itself. Its entries come after it.
+  const root = count + 3;
+  const objects: string[] = [];
+  const write = (siblings: readonly RawEntry[], parent: number): readonly number[] => {
+    const numbers = siblings.map(() => root + objects.push(''));
+    siblings.forEach(({ title, page, url, open, children = [] }, index) => {
+      const own = numbers[index];
+      const below = write(children, own);
+      objects[own - root - 1] = [
+        `<</Title(${title})/Parent ${parent} 0 R`,
+        index > 0 ? `/Prev ${numbers[index - 1]} 0 R` : '',
+        index < siblings.length - 1 ? `/Next ${numbers[index + 1]} 0 R` : '',
+        page ? `/Dest[${page + 2} 0 R/XYZ 0 800 0]` : '',
+        url ? `/A<</S/URI/URI(${url})>>` : '',
+        below.length > 0 ? `/First ${below[0]} 0 R/Last ${below.at(-1)} 0 R` : '',
+        `/Count ${open ? below.length : -below.length}>>`,
+      ].join('');
+    });
+    return numbers;
+  };
+  const first = write(entries, root);
+  return rawPdf([
+    `<</Type/Catalog/Pages 2 0 R/Outlines ${root} 0 R>>`,
+    `<</Type/Pages/Count ${count}/Kids[${pages.join(' ')}]>>`,
+    ...pages.map(() => '<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]>>'),
+    `<</Type/Outlines/First ${first[0]} 0 R/Last ${first.at(-1)} 0 R/Count ${first.length}>>`,
+    ...objects,
+  ]);
+}

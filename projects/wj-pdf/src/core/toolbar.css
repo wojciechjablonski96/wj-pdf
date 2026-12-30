@@ -50,6 +50,14 @@
   border-block-end: var(--edge);
 }
 
+/* A phone, or a panel: every pixel goes to the list of zooms. */
+@container (inline-size < 380px) {
+  .wj-pdf-toolbar-bar {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
+
 .wj-pdf-toolbar-zone {
   display: flex;
   gap: 2px;

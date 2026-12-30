@@ -1,10 +1,11 @@
-// Gives the viewer and its toolbar the colours of Material 3 (--mat-sys-*), so they follow those of the
-// app, light or dark. Load it once, in the global styles:
+// Gives the viewer, its toolbar and its outline the colours of Material 3 (--mat-sys-*), so they follow
+// those of the app, light or dark. Load it once, in the global styles:
 //   @use '@wojciechjablonski/pdf-viewer-angular/theme/material';
-// In a cascade layer: a value that the app sets on one of the two, outside a layer, wins.
+// In a cascade layer: a value that the app sets on one of them, outside a layer, wins.
 @layer wj-pdf {
   .wj-pdf-viewer,
-  .wj-pdf-toolbar {
+  .wj-pdf-toolbar,
+  .wj-pdf-outline {
     --wj-pdf-background: var(--mat-sys-surface-container);
     --wj-pdf-page-border-color: var(--mat-sys-outline-variant);
     --wj-pdf-selection-background: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
@@ -21,6 +22,11 @@
     );
     --wj-pdf-toolbar-active-background: var(--mat-sys-secondary-container);
     --wj-pdf-toolbar-field-background: transparent;
+    --wj-pdf-panel-background: var(--mat-sys-surface);
+    --wj-pdf-panel-color: var(--mat-sys-on-surface);
+    --wj-pdf-panel-border-color: var(--mat-sys-outline-variant);
+    --wj-pdf-panel-hover-background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    --wj-pdf-panel-active-background: var(--mat-sys-secondary-container);
     --wj-pdf-progress-color: var(--mat-sys-primary);
   }
 }

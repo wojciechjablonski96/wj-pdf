@@ -4,7 +4,15 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 
 import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
 import { NEEDLES } from './search-source.mjs';
-import { heavyPages, linkPages, mixedPages, searchPages, smallPages } from './make-pdf.mjs';
+import { ENTRIES } from './outline-source.mjs';
+import {
+  heavyPages,
+  linkPages,
+  mixedPages,
+  outlinePages,
+  searchPages,
+  smallPages,
+} from './make-pdf.mjs';
 
 test('the mixed document has 500 pages of three sizes, and a link', async () => {
   const pages = (await PDFDocument.load(await mixedPages())).getPages();
@@ -39,4 +47,20 @@ test('the document of the search has a page turned by the file, and one of anoth
   assert.equal(pages.length, 40);
   assert.equal(pages[NEEDLES.landscape - 1].getWidth(), 842);
   assert.equal(pages[NEEDLES.turned - 1].getRotation().angle, 90);
+});
+
+test('the document of the outline has its entries, one after the other', async () => {
+  const document = await PDFDocument.load(await outlinePages());
+  const outline = document.catalog.lookup(PDFName.of('Outlines'));
+  const titles = [];
+  for (let entry = outline.lookup(PDFName.of('First')); entry;) {
+    titles.push(entry.lookup(PDFName.of('Title')).decodeText());
+    entry = entry.lookup(PDFName.of('Next'));
+  }
+
+  assert.equal(document.getPageCount(), 40);
+  assert.deepEqual(
+    titles,
+    ENTRIES.map(({ title }) => title),
+  );
 });

@@ -1,5 +1,17 @@
 <div class="wj-pdf-toolbar-bar">
   <div class="wj-pdf-toolbar-zone">
+    @if (shown().sidePanel) {
+      <button
+        class="wj-pdf-toolbar-button"
+        type="button"
+        [attr.aria-expanded]="sidePanelOpen()"
+        [attr.aria-label]="texts().sidePanel"
+        [title]="texts().sidePanel"
+        (click)="sidePanelOpen.set(!sidePanelOpen())"
+      >
+        <wj-pdf-icon name="panel" />
+      </button>
+    }
     @if (shown().search) {
       <wj-pdf-search-bar [format]="format" [rules]="search" [texts]="texts()" />
       @if (shown().page) {

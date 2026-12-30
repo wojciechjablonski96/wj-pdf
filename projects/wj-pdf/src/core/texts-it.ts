@@ -36,4 +36,8 @@ export const WJ_PDF_IT: WjPdfTexts = {
   matchAccents: 'Accenti',
   wholeWord: 'Parole intere',
   closeSearch: 'Chiudi la ricerca',
+  sidePanel: 'Pannello laterale',
+  outline: 'Indice',
+  noOutline: 'Questo documento non ha un indice',
+  outlineFailed: "L'indice non può essere letto",
 };

@@ -1,0 +1,11 @@
+<div class="example-bar">
+  <button type="button" (click)="openAll(viewer.outline.entries())">Open all</button>
+  <button type="button" (click)="closeAll()">Close all</button>
+  @if (viewer.outline.current(); as entry) {
+    <span>You are in “{{ entry.title }}”</span>
+  }
+</div>
+<div class="row">
+  <wj-pdf-outline [viewer]="viewer" [(openEntries)]="openEntries" />
+  <wj-pdf-viewer #viewer src="sample.pdf" />
+</div>

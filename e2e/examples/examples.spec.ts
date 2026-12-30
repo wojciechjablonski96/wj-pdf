@@ -15,7 +15,7 @@ test('the list opens each example, with its title', async ({ example, page }) =>
   // An address that does not exist goes to the list.
   await example.page.goto('#/nothing');
   const links = page.getByRole('link');
-  await expect(links).toHaveCount(9);
+  await expect(links).toHaveCount(10);
 
   for (const title of await links.allTextContents()) {
     await page.getByRole('link', { name: title }).click();
@@ -141,6 +141,33 @@ test('search: finds, goes on, and says how many', async ({ example, page }) => {
   await expect(found).toHaveText('Not found');
   await page.getByLabel('Find').fill('');
   await expect(found).toHaveText('');
+});
+
+test('outline: goes to a place, opens and closes all', async ({ example, page }) => {
+  await example.open('outline');
+  const rows = page.getByRole('treeitem');
+  await rows.getByText(WAVES).click();
+  await example.expectPage(WAVES);
+  await expect(page.getByText(`You are in “${WAVES}”`)).toBeVisible();
+
+  const inner = rows.getByText('Greek', { exact: true });
+  await example.button('Open all').click();
+  await expect(inner).toBeVisible();
+  await example.button('Close all').click();
+  await expect(inner).toHaveCount(0);
+});
+
+test('toolbar: the button opens the side panel, unless it is not wanted', async ({
+  example,
+  page,
+}) => {
+  await example.open('toolbar');
+  await example.button('Side panel').click();
+  await expect(page.getByRole('tree', { name: 'Outline' })).toBeVisible();
+  await example.button('Side panel').click();
+  await expect(page.getByRole('tree')).toHaveCount(0);
+  await page.getByLabel('Side panel', { exact: true }).and(page.getByRole('checkbox')).uncheck();
+  await expect(example.button('Side panel')).toHaveCount(0);
 });
 
 test('password: asks again after a wrong one', async ({ example, page }) => {

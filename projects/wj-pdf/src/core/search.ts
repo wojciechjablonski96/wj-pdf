@@ -49,6 +49,8 @@ export interface WjPdfSearch {
 export interface SearchOptions {
   readonly document: Signal<PDFDocumentProxy | null>;
   readonly place: Pick<Place, 'mark' | 'page'>;
+  /** A `next()` or a `previous()` begins: what else is on its way must be forgotten. */
+  readonly leave: () => void;
   /** Brings the reader to a hit, and then calls `shown`. Returns what stops it. */
   readonly show: (hit: WjPdfHit, shown: () => void) => () => void;
   /** Settles when the pages in the window are drawn. The reading waits for it, since pdf.js does both. */
@@ -89,7 +91,7 @@ interface Results {
 interface Move {
   readonly direction: 1 | -1;
   /** The place of the reader at the call. */
-  mark: unknown;
+  readonly mark: unknown;
   /** The page to look at, from 0. Those before it have no hit to go to. */
   page: number;
   /** On that page, the first start that counts, or the last one going back. */
@@ -275,6 +277,8 @@ export class Search implements WjPdfSearch {
         if (!text || !this.pattern()) {
           return;
         }
+        // First: it forgets the move of this search too.
+        this.options.leave();
         const mark = this.options.place.mark();
         const start = hit ?? (last && last.mark === mark ? last.hit : null);
         const whole = direction > 0 ? 0 : Infinity;
@@ -441,10 +445,6 @@ export class Search implements WjPdfSearch {
     this.publish();
     this.stay = this.options.show(hit, () => {
       last.mark = place.mark();
-      if (this.move) {
-        // Asked meanwhile. It is not the reader who has moved.
-        this.move.mark = last.mark;
-      }
     });
   }
 

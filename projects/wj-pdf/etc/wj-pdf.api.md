@@ -26,6 +26,7 @@ export interface WjPdfCommands {
     readonly page?: boolean;
     readonly rotation?: boolean;
     readonly search?: boolean;
+    readonly sidePanel?: boolean;
     readonly zoom?: boolean;
 }
 
@@ -35,6 +36,17 @@ export interface WjPdfConfig {
     readonly commands?: WjPdfCommands | (() => WjPdfCommands);
     readonly renderWorker?: 'auto' | boolean;
     readonly texts?: Partial<WjPdfTexts> | (() => Partial<WjPdfTexts>);
+}
+
+// @public
+export interface WjPdfDocumentOutline {
+    readonly current: Signal<WjPdfOutlineEntry | null>;
+    readonly entries: Signal<readonly WjPdfOutlineEntry[]>;
+    goTo(entry: WjPdfOutlineEntry): void;
+    load(): void;
+    pageOf(entry: WjPdfOutlineEntry): number | null | undefined;
+    // (undocumented)
+    readonly status: Signal<WjPdfOutlineStatus>;
 }
 
 // @public
@@ -63,6 +75,46 @@ export interface WjPdfLoaded {
     // (undocumented)
     readonly pageCount: number;
 }
+
+// @public
+export class WjPdfOutline {
+    constructor();
+    readonly openEntries: ModelSignal<ReadonlySet<WjPdfOutlineEntry> | null>;
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfOutline, "wj-pdf-outline", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+        "openEntries": {
+            "alias": "openEntries";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {
+        "openEntries": "openEntriesChange";
+    }, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfOutline, never>;
+}
+
+// @public
+export interface WjPdfOutlineEntry {
+    // (undocumented)
+    readonly bold: boolean;
+    // (undocumented)
+    readonly children: readonly WjPdfOutlineEntry[];
+    // (undocumented)
+    readonly italic: boolean;
+    readonly open: boolean;
+    readonly title: string;
+    readonly url: string | null;
+}
+
+// @public
+export type WjPdfOutlineStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
 // @public
 export interface WjPdfPageFailed {
@@ -141,9 +193,14 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly nextResult: string;
     // (undocumented)
+    readonly noOutline: string;
+    // (undocumented)
     readonly noResults: string;
     // (undocumented)
     readonly openFile: string;
+    readonly outline: string;
+    // (undocumented)
+    readonly outlineFailed: string;
     readonly page: string;
     readonly pageCount: (count: string) => string;
     // (undocumented)
@@ -164,6 +221,7 @@ export interface WjPdfTexts {
     readonly searching: string;
     readonly searchMissing: (count: string) => string;
     readonly searchPage: (page: string) => string;
+    readonly sidePanel: string;
     readonly toolbar: string;
     // (undocumented)
     readonly wholeWord: string;
@@ -184,6 +242,7 @@ export class WjPdfToolbar {
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
     openSearch(): void;
     readonly searchOpen: ModelSignal<boolean>;
+    readonly sidePanelOpen: ModelSignal<boolean>;
     readonly viewer: InputSignal<WjPdfViewer>;
     // (undocumented)
     static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfToolbar, "wj-pdf-toolbar", never, {
@@ -212,8 +271,14 @@ export class WjPdfToolbar {
             "required": false;
             "isSignal": true;
         };
+        "sidePanelOpen": {
+            "alias": "sidePanelOpen";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
         "searchOpen": "searchOpenChange";
+        "sidePanelOpen": "sidePanelOpenChange";
         "fileOpened": "fileOpened";
         "downloadFailed": "downloadFailed";
     }, never, never, true, never>;
@@ -232,6 +297,7 @@ export class WjPdfViewer {
     getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number): void;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
+    readonly outline: WjPdfDocumentOutline;
     readonly page: ModelSignal<number>;
     readonly pageCount: Signal<number>;
     readonly pageFailed: OutputEmitterRef<WjPdfPageFailed>;

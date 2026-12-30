@@ -28,6 +28,7 @@ class Reader {
     this.search = new Search({
       document: this.document,
       place: { mark: () => this.place, page: computed(() => this.page()) },
+      leave: () => this.search.forgetMove(),
       show: (hit, shown) => {
         this.arrive = () => {
           this.shown.push([hit.page, hit.start]);
@@ -284,8 +285,8 @@ describe('Search, from hit to hit', () => {
     reader.ask('x');
     reader.search.next();
     await vi.waitFor(() => expect(reader.search.current()).toBe(0));
+    // It forgets the first one, which never arrives.
     reader.search.next();
-    reader.arrive();
     source.release(1);
     await reader.done();
     expect(reader.search.current()).toBe(1);

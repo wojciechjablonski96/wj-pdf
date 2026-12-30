@@ -1,5 +1,6 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
 import {
+  WjPdfOutline,
   WjPdfToolbar,
   WjPdfViewer,
   type WjPdfCommands,
@@ -10,7 +11,7 @@ import { Language } from './language';
 
 @Component({
   selector: 'example-toolbar',
-  imports: [WjPdfToolbar, WjPdfViewer],
+  imports: [WjPdfOutline, WjPdfToolbar, WjPdfViewer],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.css',
   host: {
@@ -23,7 +24,9 @@ export class Toolbar {
   protected readonly src = signal<WjPdfSource>('sample.pdf');
   protected readonly fileName = signal<string | null>(null);
   protected readonly message = signal('');
+  protected readonly isPanelOpen = signal(false);
   protected readonly commands = signal<Required<WjPdfCommands>>({
+    sidePanel: true,
     search: true,
     page: true,
     zoom: true,
@@ -33,6 +36,7 @@ export class Toolbar {
     openFile: true,
   });
   protected readonly choices: readonly { command: keyof WjPdfCommands; name: string }[] = [
+    { command: 'sidePanel', name: 'Side panel' },
     { command: 'search', name: 'Search' },
     { command: 'page', name: 'Page' },
     { command: 'zoom', name: 'Zoom' },

@@ -1,0 +1,84 @@
+---
+title: Outline
+description: The table of contents that is in the file, beside the pages, and the place of the reader in it.
+---
+
+import Example from '../../../components/Example.astro';
+
+Many files have a table of contents in them, with its levels: the outline, which other viewers call bookmarks. `<wj-pdf-outline>` shows it as a tree, goes to its places, and marks the one where the reader is.
+
+<Example name="outline" title="A document with its outline" />
+
+```ts
+import { WjPdfOutline, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
+
+@Component({
+  selector: 'app-root',
+  imports: [WjPdfOutline, WjPdfViewer],
+  template: `
+    <wj-pdf-outline [viewer]="viewer" />
+    <wj-pdf-viewer #viewer src="/report.pdf" />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      height: 100vh;
+    }
+    wj-pdf-viewer {
+      flex: 1;
+      min-width: 0;
+    }
+  `,
+})
+export class App {}
+```
+
+It is a component of its own, as the toolbar is: the app decides where it goes and when it is there. It takes the height that the app gives, and is 240 px wide until a rule of yours says otherwise. The [toolbar](../../toolbar/ready/#the-side-panel) has a button to open and close it.
+
+## What the reader can do
+
+- A click on a title goes to its place; one on the arrow opens or closes its branch. A title that goes nowhere opens its branch too.
+- With the keyboard it is one stop. The arrows go up and down, open and close a branch; `Home` and `End` go to the ends; `Enter` goes to the place; letters look for a title that begins so. The focus stays on the row, to try another one.
+- The entry of the current page is marked while the reader scrolls. When its branch is closed, the mark is on the nearest entry that is seen.
+- An address outside the document opens in a new tab, which knows nothing of your app. Its row ends with an arrow, and says its host when the pointer is over it: the title is of the file, and may say anything. One that is not `http:`, `https:`, `mailto:` or `tel:` is only a text.
+
+The zoom that a file asks for in its outline is not followed: the zoom is of the reader and of the app.
+
+## Open and closed branches
+
+At the start they are as the file asks, unless that is more than 1,000 rows: then only the first level is shown. `[(openEntries)]` is the set of the entries whose children are shown: the app reads it, or writes it. `null` is what the file asks for, and it goes back to it with another document.
+
+It can do so only while the component is there. If your app takes the panel away with `@if` and keeps `openEntries`, set it to `null` when you change the document.
+
+## An outline of your own
+
+`viewer.outline` has all that the component uses.
+
+```ts
+readonly viewer = viewChild.required(WjPdfViewer);
+
+constructor() {
+  // Nothing is read until somebody asks. The documents that come later are then read by themselves.
+  afterNextRender(() => this.viewer().outline.load());
+}
+```
+
+```html
+@for (entry of viewer.outline.entries(); track entry) {
+  <button type="button" (click)="viewer.outline.goTo(entry)">{{ entry.title }}</button>
+}
+```
+
+- **`status()`** says whether it is read. It is `'ready'` with no `entries()` when the document has no outline.
+- **`current()`** is the entry of the current page: a line such as "You are in Chapter 3" needs nothing else.
+- **`pageOf(entry)`** is its page. It is `undefined` until the pages are found, which comes after the titles, and `null` when the entry goes to none.
+- An entry with a `url` is for you to open: make it a link, with `target="_blank"` and `rel="noopener noreferrer"`.
+
+## What to know
+
+- A file that has no outline says so in the panel. The viewer does not make one from the titles in the pages.
+- With more than 1,000 rows open, each is on one line. The whole title is shown when the pointer is over it.
+- At most 20,000 entries are shown, and 500 characters of a title. When all the titles together are over a million characters, the ones that follow are cut at 80; when the addresses are over two millions, the entries that follow have none. The `warn` of the configuration says it.
+- pdf.js reads the whole outline before these limits count: a file made on purpose can use much memory, once its outline is asked for.
+- An entry that goes to a page that the document does not have does nothing.
+- When there are more entries on the current page, the mark is on the first one, or on the one that the reader chose.

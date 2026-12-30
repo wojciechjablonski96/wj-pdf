@@ -1,9 +1,9 @@
 ---
 title: Angular Material
-description: Give the viewer and its toolbar the colours of an app with Angular Material 3.
+description: Give the viewer, its toolbar and its outline the colours of an app with Angular Material 3.
 ---
 
-Load the theme file once, in the global styles, not in those of a component. The viewer and the toolbar then have the colours of the app, and follow them from light to dark:
+Load the theme file once, in the global styles, not in those of a component. The viewer, the toolbar and the outline then have the colours of the app, and follow them from light to dark:
 
 ```scss
 @use '@wojciechjablonski/pdf-viewer-angular/theme/material';
@@ -13,5 +13,5 @@ Load the theme file once, in the global styles, not in those of a component. The
 
 The file reads the colours that Angular Material 3 puts in `--mat-sys-*`. An app that writes those properties by itself can use it too.
 
-- The theme sets the [properties](../colours/) on the viewer and on the toolbar. So with the theme, set yours there too: a value on a parent does not arrive, for those that the theme sets.
+- The theme sets the [properties](../colours/) on the viewer, on the toolbar and on the outline. So with the theme, set yours there too: a value on a parent does not arrive, for those that the theme sets.
 - The theme is in `@layer wj-pdf`, and what is outside a layer wins over it. If your styles are in a layer, put it after: `@layer wj-pdf, app;`.

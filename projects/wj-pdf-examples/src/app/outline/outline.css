@@ -1,0 +1,16 @@
+/* The two are beside one another, and each scrolls by itself. */
+.row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+wj-pdf-viewer {
+  min-width: 0;
+}
+
+@media (width < 40rem) {
+  wj-pdf-outline {
+    inline-size: 40%;
+  }
+}

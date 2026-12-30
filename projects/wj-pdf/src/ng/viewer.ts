@@ -27,6 +27,7 @@ import {
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
+import type { WjPdfDocumentOutline } from '../core/outline';
 import type { WjPdfRotation } from '../core/rotation';
 import type { WjPdfSearch } from '../core/search';
 import { PageHost } from './page-host';
@@ -106,6 +107,8 @@ export class WjPdfViewer {
   readonly downloading: Signal<boolean> = this.engine.downloading;
   /** The search in the document: what to look for, what is found, and how to go from one to the next. */
   readonly search: WjPdfSearch = this.engine.search;
+  /** The table of contents that is in the document. It is read only when `outline.load()` asks for it. */
+  readonly outline: WjPdfDocumentOutline = this.engine.outline;
 
   constructor() {
     const { engine } = this;

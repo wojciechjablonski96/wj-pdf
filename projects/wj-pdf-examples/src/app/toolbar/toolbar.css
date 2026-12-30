@@ -6,3 +6,25 @@
   min-height: 0;
   background: Canvas;
 }
+
+/* The panel is beside the pages, or over them when there is little space. */
+.row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+wj-pdf-viewer {
+  min-width: 0;
+}
+
+@media (width < 40rem) {
+  wj-pdf-outline {
+    position: absolute;
+    inset-block: 0;
+    z-index: 1;
+    max-inline-size: 85%;
+    box-shadow: 0 0 1rem #0006;
+  }
+}

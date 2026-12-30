@@ -12,6 +12,7 @@ export const TEXT = '/fixtures/text.pdf';
 export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
 export const SEARCH = '/fixtures/search.pdf';
+export const OUTLINE = '/fixtures/outline.pdf';
 export const HEAVY = '/fixtures/heavy.pdf';
 
 /** The bytes of a document, as they are on the disk. */

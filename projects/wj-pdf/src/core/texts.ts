@@ -46,6 +46,12 @@ export interface WjPdfTexts {
   readonly matchAccents: string;
   readonly wholeWord: string;
   readonly closeSearch: string;
+  /** The button that opens and closes the panel of the app, beside the pages. */
+  readonly sidePanel: string;
+  /** The name of the outline, for screen readers. */
+  readonly outline: string;
+  readonly noOutline: string;
+  readonly outlineFailed: string;
 }
 
 const ENGLISH: WjPdfTexts = {
@@ -83,6 +89,10 @@ const ENGLISH: WjPdfTexts = {
   matchAccents: 'Match accents',
   wholeWord: 'Whole words',
   closeSearch: 'Close the search',
+  sidePanel: 'Side panel',
+  outline: 'Outline',
+  noOutline: 'This document has no outline',
+  outlineFailed: 'The outline cannot be read',
 };
 
 /**

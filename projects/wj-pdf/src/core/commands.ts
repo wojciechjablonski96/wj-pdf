@@ -3,6 +3,11 @@
  * then by the library. Hiding a command does not protect the document.
  */
 export interface WjPdfCommands {
+  /**
+   * The button that opens and closes a panel of the app, such as one with a `<wj-pdf-outline>`: see
+   * `sidePanelOpen`. Off by default.
+   */
+  readonly sidePanel?: boolean;
   /** The bar that looks for a text in the document. On by default. */
   readonly search?: boolean;
   /** Previous, next, first and last page, the page field and the number of pages. On by default. */
@@ -22,6 +27,7 @@ export interface WjPdfCommands {
 export type ShownCommands = Required<WjPdfCommands>;
 
 const DEFAULTS: ShownCommands = {
+  sidePanel: false,
   search: true,
   page: true,
   zoom: true,
@@ -38,6 +44,7 @@ export function shownCommands(
 ): ShownCommands {
   const isShown = (name: keyof WjPdfCommands) => toolbar?.[name] ?? app?.[name] ?? DEFAULTS[name];
   return {
+    sidePanel: isShown('sidePanel'),
     search: isShown('search'),
     page: isShown('page'),
     zoom: isShown('zoom'),

@@ -1,0 +1,163 @@
+/*
+ * The look of the outline. As in viewer.css, the `--wj-pdf-*` properties are of the app: they are only
+ * read, each in one place, and `--global--` keeps them out of a namespace.
+ */
+
+/* The app decides the size and the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-outline) {
+  box-sizing: border-box;
+
+  /* In a row, it is the viewer that takes the space that is left. */
+  flex: none;
+  inline-size: 240px;
+}
+
+/* Even the weakest rule wins over the one of the browser for `hidden`. */
+:where(.wj-pdf-outline:not([hidden])) {
+  display: block;
+}
+
+.wj-pdf-outline {
+  --hover: var(--global--wj-pdf-panel-hover-background, light-dark(#0000000f, #ffffff17));
+  --active: var(--global--wj-pdf-panel-active-background, light-dark(#dbe3f6, #3a4668));
+  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+
+  overflow: hidden auto;
+
+  /* The keys and the wheel must not scroll the app after the last row. */
+  overscroll-behavior: contain;
+  border-inline-end: 1px solid
+    var(--global--wj-pdf-panel-border-color, light-dark(#cfcfd8, #4a4a55));
+  background: var(--global--wj-pdf-panel-background, light-dark(#f9f9fb, #2b2a33));
+  color: var(--global--wj-pdf-panel-color, light-dark(#1b1b1f, #ececf1));
+}
+
+.wj-pdf-outline:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.wj-pdf-outline-tree {
+  padding: 4px;
+}
+
+.wj-pdf-outline-row {
+  display: flex;
+  align-items: flex-start;
+  padding-inline-start: calc(var(--indent) * 14px);
+  border-inline-start: 3px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .wj-pdf-outline-row:hover {
+    background: var(--hover);
+  }
+}
+
+/* The colour alone would not be enough for everyone: a line at the start too. */
+.wj-pdf-outline-row[aria-current] {
+  border-inline-start-color: currentcolor;
+  background: var(--active);
+}
+
+.wj-pdf-outline-row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.wj-pdf-outline-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 28px;
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .wj-pdf-outline-arrow:hover {
+    background: var(--hover);
+  }
+}
+
+.wj-pdf-outline-arrow::before {
+  inline-size: 6px;
+  block-size: 6px;
+  border: solid currentcolor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  content: '';
+}
+
+.wj-pdf-outline-arrow:dir(rtl)::before {
+  transform: rotate(-135deg);
+}
+
+.wj-pdf-outline-row[aria-expanded='true'] > .wj-pdf-outline-arrow::before {
+  transform: rotate(135deg);
+}
+
+.wj-pdf-outline-title {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 4px 8px 4px 2px;
+  color: inherit;
+  line-height: 20px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Thousands of long titles take seconds to lay out. All the rows are as high as one line, so that a row
+ * has its place before the browser lays it out.
+ */
+.wj-pdf-outline-many > .wj-pdf-outline-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: 28px;
+}
+
+.wj-pdf-outline-many .wj-pdf-outline-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where the others have the arrow. */
+.wj-pdf-outline-title:first-child {
+  margin-inline-start: 24px;
+}
+
+/* It leaves the document, whatever its title says, and however long that is. */
+.wj-pdf-outline-row[aria-description]::after {
+  flex: none;
+  padding: 4px 8px 4px 0;
+  line-height: 20px;
+  content: '\2197\fe0e' / '';
+}
+
+.wj-pdf-outline-row > a:hover {
+  text-decoration: underline;
+}
+
+.wj-pdf-outline-bold {
+  font-weight: bold;
+}
+
+.wj-pdf-outline-italic {
+  font-style: italic;
+}
+
+/* It is always there: a screen reader says what comes into it, and not what comes with it. */
+.wj-pdf-outline-line:not(:empty) {
+  padding: 16px;
+}
+
+/* The backgrounds go away with the colours of the reader. */
+@media (forced-colors: active) {
+  .wj-pdf-outline-row[aria-current] {
+    border: 1px solid Highlight;
+    border-inline-start-width: 3px;
+  }
+}

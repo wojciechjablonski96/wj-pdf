@@ -9,7 +9,7 @@ const namesIn = (text, pattern) => [
 ];
 
 /** One for each component: they are not inside one another, so they share no variables. */
-const SHEETS = ['viewer.css', 'toolbar.css'];
+const SHEETS = ['viewer.css', 'toolbar.css', 'outline.css'];
 const FOCUS_RING = 'wj-pdf-focus-ring-color';
 
 /** Those that the styles read with a value of their own, so not `--wj-pdf-zoom`. */
@@ -28,13 +28,14 @@ for (const sheet of SHEETS) {
   });
 }
 
-test('the property of both components has the same default in both', () => {
-  const shared = usedIn(SHEETS[0]).filter((name) => usedIn(SHEETS[1]).includes(name));
+test('the property that the components share has the same default in all', () => {
+  const all = SHEETS.flatMap(usedIn);
+  const shared = used.filter((name) => all.indexOf(name) !== all.lastIndexOf(name));
   assert.deepEqual(shared, [FOCUS_RING]);
-  const [viewer, toolbar] = SHEETS.map((sheet) =>
-    read(`src/core/${sheet}`).match(new RegExp(`--global--${FOCUS_RING}, (.+)\\);`)),
+  const defaults = SHEETS.map(
+    (sheet) => read(`src/core/${sheet}`).match(new RegExp(`--global--${FOCUS_RING}, (.+)\\);`))[1],
   );
-  assert.equal(viewer[1], toolbar[1]);
+  assert.equal(new Set(defaults).size, 1);
 });
 
 test('the site has all the properties, and no other', () => {
@@ -49,14 +50,16 @@ test('the package gives the theme file to Sass', () => {
   assert.ok(existsSync(`projects/wj-pdf/${sass.replace('*', 'material')}`));
 });
 
-test('the Material theme gives its colours to both components, which are beside one another', () => {
+test('the Material theme gives its colours to all components, which are beside one another', () => {
   const theme = read('theme/material.scss');
   for (const sheet of SHEETS) {
     const component = `wj-pdf-${sheet.replace('.css', '')}`;
     assert.match(theme, new RegExp(`^  \\.${component}[ ,]`, 'm'));
   }
   const set = namesIn(theme, /^\s*--(wj-pdf-[a-z-]+):/gm);
-  const missing = usedIn('toolbar.css').filter((name) => !set.includes(name));
+  const missing = ['toolbar.css', 'outline.css']
+    .flatMap(usedIn)
+    .filter((name) => !set.includes(name));
   assert.deepEqual(missing, []);
 });
 

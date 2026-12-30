@@ -25,13 +25,19 @@
     [fileName]="fileName()"
     [fullscreenElement]="frame"
     [viewer]="viewer"
+    [(sidePanelOpen)]="isPanelOpen"
     (downloadFailed)="message.set('The file could not be downloaded.')"
     (fileOpened)="open($event)"
   />
-  <wj-pdf-viewer
-    #viewer
-    [src]="src()"
-    (failed)="message.set('This file could not be opened.')"
-    (passwordRequired)="message.set('This file has a password: see the example about it.')"
-  />
+  <div class="row">
+    @if (isPanelOpen()) {
+      <wj-pdf-outline [viewer]="viewer" />
+    }
+    <wj-pdf-viewer
+      #viewer
+      [src]="src()"
+      (failed)="message.set('This file could not be opened.')"
+      (passwordRequired)="message.set('This file has a password: see the example about it.')"
+    />
+  </div>
 </div>

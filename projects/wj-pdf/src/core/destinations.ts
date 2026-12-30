@@ -15,6 +15,20 @@ export interface Target {
 
 type Reference = Parameters<PDFDocumentProxy['getPageIndex']>[0];
 
+/** The index of a page, from 0. Rejects when the reference is not that of a page. */
+type FindPage = (reference: Reference) => Promise<number>;
+
+/** Asks once for each page: many lines of an outline go to the same one. */
+export function pageFinder(document: PDFDocumentProxy): FindPage {
+  const pages = new Map<string, Promise<number>>();
+  return (reference) => {
+    const key = `${reference.num} ${reference.gen}`;
+    const page = pages.get(key) ?? document.getPageIndex(reference);
+    pages.set(key, page);
+    return page;
+  };
+}
+
 function isReference(page: unknown): page is Reference {
   return typeof page === 'object' && page !== null && 'num' in page && 'gen' in page;
 }
@@ -23,6 +37,7 @@ function isReference(page: unknown): page is Reference {
 export async function resolveDestination(
   document: PDFDocumentProxy,
   dest: unknown,
+  findPage: FindPage = (reference) => document.getPageIndex(reference),
 ): Promise<Target | null> {
   try {
     const destination: unknown =
@@ -31,7 +46,7 @@ export async function resolveDestination(
       return null;
     }
     const [page]: unknown[] = destination;
-    const index = isReference(page) ? await document.getPageIndex(page) : page;
+    const index = isReference(page) ? await findPage(page) : page;
     // pdf.js gives a number as the file wrote it.
     const isPage =
       typeof index === 'number' &&

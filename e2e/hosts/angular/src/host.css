@@ -4,6 +4,13 @@
   height: 100vh;
 }
 
+.row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 wj-pdf-viewer {
   flex: 1;
+  min-width: 0;
 }

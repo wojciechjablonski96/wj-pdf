@@ -35,6 +35,7 @@ import { mountPage } from './mounted-page';
 import { PageExchange } from './page-exchange';
 import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
+import { Outline } from './outline';
 import { Place } from './place';
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
@@ -264,6 +265,8 @@ export class Engine {
 
   /** The search in the whole document, which the app drives. */
   readonly search: Search;
+  /** The table of contents of the document, which the app reads and drives. */
+  readonly outline: Outline;
 
   private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
   /** The zoom to draw for, or 0 for a viewer that was never seen. */
@@ -280,8 +283,16 @@ export class Engine {
     this.search = new Search({
       document: this.document,
       place: this.place,
+      leave: () => this.forgetMoves(),
       show: (hit, shown) => this.showHit(hit, shown),
       drawn: () => this.queue.rest(DRAWING_WAIT),
+      warn: config.warn,
+    });
+    this.outline = new Outline({
+      document: this.document,
+      place: this.place,
+      leave: () => this.forgetMoves(),
+      follow: (document, target, arrived) => this.followLink(document, target, arrived),
       warn: config.warn,
     });
   }
@@ -451,14 +462,20 @@ export class Engine {
   private forgetMoves(): void {
     this.follower.forget();
     this.search.forgetMove();
+    this.outline.forgetMove();
     this.side.forget();
   }
 
-  private followLink(document: PDFDocumentProxy, target: Target): void {
+  private followLink(document: PDFDocumentProxy, target: Target, arrived?: () => void): void {
     this.forgetMoves();
     // Only the page tells where the numbers of the file are.
     this.follower.follow(document.getPage(target.index + 1), (page) =>
-      untracked(() => batch(() => this.goToTarget(target, page))),
+      untracked(() =>
+        batch(() => {
+          this.goToTarget(target, page);
+          arrived?.();
+        }),
+      ),
     );
   }
 
@@ -633,6 +650,8 @@ export class Engine {
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
       this.watch(this.search.asked, () => this.search.update()),
+      this.watch(this.outline.asked, () => this.outline.update()),
+      this.watch(this.place.page, () => this.outline.pageChanged()),
       this.watch(this.search.marks, (marks) => this.marks.update(marks)),
       // A new object each time: the app may give twice the same wrong page.
       this.watch(
@@ -707,6 +726,7 @@ export class Engine {
       batch(() => {
         this.close();
         this.search.update();
+        this.outline.update();
         this.exchange.forget();
         this.applied = null;
         this.scroller = null;

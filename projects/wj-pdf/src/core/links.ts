@@ -1,5 +1,6 @@
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
+import { safeAddress, shortText } from './addresses';
 import { resolveDestination, type Target } from './destinations';
 import { withoutSecrets } from './errors';
 import { TIME_LIMIT } from './page-canvas';
@@ -13,13 +14,8 @@ export const LINKS_CLASS = 'wj-pdf-links';
 export const MAX_AREAS = 5000;
 const MAX_NAME = 200;
 
-const SCHEMES: readonly string[] = ['http:', 'https:', 'mailto:', 'tel:'];
-
 /** `Hidden`, in the flags of an annotation. */
 const HIDDEN = 2;
-
-/** Of an address, in characters. */
-const MAX_ADDRESS = 8192;
 
 /** The numbers of an area in `quadPoints`: four corners. */
 const QUAD = 8;
@@ -169,21 +165,6 @@ function linkOf(annotation: Annotation, viewport: PageViewport): Link | null {
   return areas.length ? { box, areas, name: nameOf(annotation), href, dest, target: null } : null;
 }
 
-/** The address as the browser reads it: what is checked is what the element gets. */
-function safeAddress(address: unknown): string | null {
-  if (typeof address !== 'string' || address.length > MAX_ADDRESS) {
-    return null;
-  }
-  try {
-    const { protocol, username, password, href } = new URL(address);
-    // `https://bank.example@other.example` goes to the second, and looks like the first.
-    return SCHEMES.includes(protocol) && !username && !password ? href : null;
-  } catch {
-    // Not a whole address: we do not know what it is relative to.
-    return null;
-  }
-}
-
 /** One for each piece of the link, for example its lines, or `null` when the file gives none. */
 function areasOf({ quadPoints }: Annotation, viewport: PageViewport): Area[] | null {
   if (!quadPoints?.length) {
@@ -224,11 +205,7 @@ function areaOf(rect: readonly number[], viewport: PageViewport): Area | null {
 }
 
 function nameOf({ overlaidText, contentsObj }: Annotation): string {
-  return shortName(overlaidText) || shortName(contentsObj?.str);
-}
-
-function shortName(text = ''): string {
-  return text.trim().slice(0, MAX_NAME).replace(/\s+/g, ' ');
+  return shortText(overlaidText, MAX_NAME) || shortText(contentsObj?.str, MAX_NAME);
 }
 
 function createLayer(links: readonly Link[], follow: (target: Target) => void): HTMLElement {
@@ -260,7 +237,7 @@ function createLink(link: Link, follow: (target: Target) => void): HTMLElement {
     });
   } else if (href !== null) {
     element.href = href;
-    element.ariaLabel = link.name || shortName(href);
+    element.ariaLabel = link.name || shortText(href, MAX_NAME);
     element.target = '_blank';
     element.rel = 'noopener noreferrer';
   }

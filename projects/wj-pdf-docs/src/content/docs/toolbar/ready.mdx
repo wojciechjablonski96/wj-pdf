@@ -34,11 +34,11 @@ import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular
 export class App {}
 ```
 
-Under 760 px of its own width it has fewer buttons: the search, the page field, the zoom list and the menu stay.
+Under 760 px of its own width it has fewer buttons: the side panel, the search, the page field, the zoom list and the menu stay.
 
 ## Which commands
 
-`commands` shows or hides them by group: `search`, `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`.
+`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile` and `sidePanel`.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -54,9 +54,37 @@ This is about the look, and protects nothing: see [Download](../../document/down
 
 Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with `[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
 
+## The side panel
+
+With `{ sidePanel: true }` the first button opens and closes a panel, which is of the app: the toolbar only says whether it is wanted, with `[(sidePanelOpen)]`. It is made for the [outline](../../reading/outline/), and the panel can have anything else.
+
+```html
+<wj-pdf-toolbar [viewer]="viewer" [commands]="{ sidePanel: true }" [(sidePanelOpen)]="isPanelOpen" />
+<div class="row">
+  @if (isPanelOpen()) {
+    <wj-pdf-outline [viewer]="viewer" />
+  }
+  <wj-pdf-viewer #viewer src="/report.pdf" />
+</div>
+```
+
+```css
+.row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+wj-pdf-viewer {
+  flex: 1;
+  min-width: 0;
+}
+```
+
+On a small screen there is no space for both: the example above puts the panel over the pages there.
+
 ## The search bar
 
-The first button opens it, over the pages. It uses [`viewer.search`](../../reading/search/): while it is open, its field and `query` are the same text, also when the app writes it. Closed, it takes the marks away, and keeps the text for the next time.
+Its button opens it, over the pages. It uses [`viewer.search`](../../reading/search/): while it is open, its field and `query` are the same text, also when the app writes it. Closed, it takes the marks away, and keeps the text for the next time.
 
 - **`[(searchOpen)]`** opens and closes it, and tells when the reader does.
 - **`openSearch()`** opens it and puts the cursor in the field. It is for `Ctrl+F`, which the library leaves to the app: the one of the browser finds only the pages near the window.

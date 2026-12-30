@@ -49,6 +49,7 @@ What is not a signal:
 | Member   | Type          | What it is                                                     |
 | :------- | :------------ | :------------------------------------------------------------- |
 | `search` | `WjPdfSearch` | Looks for a text in the document. See [Search](../reading/search/) |
+| `outline` | `WjPdfDocumentOutline` | The table of contents that is in the document. See [Outline](../reading/outline/) |
 
 Methods:
 
@@ -71,6 +72,7 @@ Methods:
 | `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
+| `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
 | Output             | Gives        | When                                                                   |
 | :----------------- | :----------- | :--------------------------------------------------------------------- |
@@ -80,6 +82,15 @@ Methods:
 | Method         | What it does                                                                                              |
 | :------------- | :-------------------------------------------------------------------------------------------------------- |
 | `openSearch()` | Opens the search bar, puts the cursor in its field and selects the text, also when it is already open     |
+
+### `WjPdfOutline`
+
+`<wj-pdf-outline>` shows the outline of the document as a tree. See [Outline](../reading/outline/).
+
+| Input             | Type                                     | Default  | What it is                                                                        |
+| :---------------- | :--------------------------------------- | :------- | :-------------------------------------------------------------------------------- |
+| `[viewer]`        | `WjPdfViewer`                            | Required | The viewer of the document                                                        |
+| `[(openEntries)]` | `ReadonlySet<WjPdfOutlineEntry> \| null` | `null`   | The entries whose children are shown. `null` is what the file asks for, and what it goes back to with another document |
 
 ## Configuration
 
@@ -93,10 +104,10 @@ Methods:
 | :------------- | :----------------------------------------------------- | :------- | :------------------------------------------------------------------------------ |
 | `assets`       | `string`                                               | Required | The folder with the files of pdf.js. See [Install](../start/install/)           |
 | `renderWorker` | `'auto' \| boolean`                                    | `'auto'` | Whether the pages are drawn in a worker, where the browser can. `false` never does |
-| `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile` | Which commands the toolbars show                                      |
-| `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars                                                       |
+| `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile` and `sidePanel` | Which commands the toolbars show                                      |
+| `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars and of the outlines                                                       |
 
-The functions run where `inject()` works, and the toolbars follow the signals that they read.
+The functions run where `inject()` works, and the components follow the signals that they read.
 
 ### `WjPdfCommands`
 
@@ -104,6 +115,7 @@ All are `boolean`, and can be missing.
 
 | Name         | What it shows                                        | When nobody says                   |
 | :----------- | :--------------------------------------------------- | :--------------------------------- |
+| `sidePanel`  | The button of the panel of the app, such as the outline | Hidden                          |
 | `search`     | The search bar and its button                        | Shown                              |
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
@@ -150,6 +162,10 @@ All are `boolean`, and can be missing.
 | `matchAccents`           | `Match accents`                               |
 | `wholeWord`              | `Whole words`                                 |
 | `closeSearch`            | `Close the search`                            |
+| `sidePanel`              | `Side panel`, the button of the panel of the app |
+| `outline`                | `Outline`, for screen readers                 |
+| `noOutline`              | `This document has no outline`                |
+| `outlineFailed`          | `The outline cannot be read`                  |
 
 ### `WJ_PDF_IT`
 
@@ -250,6 +266,44 @@ Signals to read:
 | `'idle'`      | There is no query, or no open document            |
 | `'searching'` | Not all pages are searched yet                    |
 | `'done'`      | All pages are searched, but for those `missing()`. Also of a query that is too long, with no hits |
+
+## Outline
+
+### `WjPdfDocumentOutline`
+
+| Signal      | Type                           | What it is                                                                          |
+| :---------- | :----------------------------- | :---------------------------------------------------------------------------------- |
+| `status()`  | `WjPdfOutlineStatus`           | Whether it is read                                                                  |
+| `entries()` | `readonly WjPdfOutlineEntry[]` | Those of the first level. Empty until it is `'ready'`, and without an outline       |
+| `current()` | `WjPdfOutlineEntry \| null`    | The entry of the current page. `null` when there is none, or it is not known yet    |
+
+| Method          | Gives                         | What it does                                                                                |
+| :-------------- | :---------------------------- | :------------------------------------------------------------------------------------------ |
+| `load()`        | Nothing                       | Reads the outline of this document, and of those that come after it. After a failure, tries again |
+| `pageOf(entry)` | `number \| null \| undefined` | The page of an entry, from 1. `null` when it goes to none, `undefined` when it is not known yet |
+| `goTo(entry)`   | Nothing                       | Goes to the place of an entry in the document, if it has one                                |
+
+### `WjPdfOutlineEntry`
+
+The same object for as long as the document is open.
+
+| Property   | Type                           | What it is                                                                                  |
+| :--------- | :----------------------------- | :------------------------------------------------------------------------------------------ |
+| `title`    | `string`                       | On one line, and never longer than 500 characters. It may be empty                          |
+| `bold`     | `boolean`                      | Whether the file wants it bold                                                              |
+| `italic`   | `boolean`                      | Whether the file wants it italic                                                            |
+| `url`      | `string \| null`               | An address outside the document, already checked. Open it in a new tab, with `noopener`     |
+| `open`     | `boolean`                      | Whether the file asks to show its children from the start                                   |
+| `children` | `readonly WjPdfOutlineEntry[]` | The entries under it                                                                        |
+
+### `WjPdfOutlineStatus`
+
+| Value       | What it is                                              |
+| :---------- | :------------------------------------------------------ |
+| `'idle'`    | There is no document, or nobody asked with `load()`     |
+| `'loading'` | It is on its way                                        |
+| `'ready'`   | It is read, also when the document has none             |
+| `'failed'`  | It cannot be read                                       |
 
 ## Errors
 

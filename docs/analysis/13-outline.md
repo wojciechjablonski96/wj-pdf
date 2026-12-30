@@ -150,10 +150,11 @@ Today the search says nothing to the engine until it has a hit, so a link that a
 | `Enter`, `Space` | goes to the place of the entry, or opens its address, or opens and closes the branch of one that goes nowhere |
 | a letter         | the next row whose title begins with what was typed, each letter within half a second of the one before  |
 
+- `Shift` and the other keys that are only a part of a letter do not end a word.
 - While typing, a blank is a letter ("chapter 2"), capitals and accents do not count, and after the last row comes the first.
 - Keys with `Ctrl`, `Alt` or `Meta` are left to the browser and to the app. The `*` of the pattern, which opens all the branches of a level, is left out: `openEntries` can do it.
 - **A row with an address** has a real `<a>` in it, so that the browser gives its menu, the middle button and the address on hover. It has `tabindex="-1"`: the row has the focus, and `Enter` and `Space` click the link. If it has children, only the arrow and the keys Right and Left open them.
-- The arrow at the start of a row is a target of 24 px that only opens and closes. It is hidden from screen readers, which have `aria-expanded`.
+- The arrow at the start of a row is a target of 24 px that only opens and closes. It is hidden from screen readers, which have `aria-expanded`. In a page written from right to left it points to the other side; the keys Right and Left change there with step 17.
 - Instead of the rows, one line in a `role="status"`: while loading, without an outline, when it failed. With no document there is nothing.
 
 ### O5. The focus stays in the tree
@@ -166,15 +167,22 @@ A new document takes the rows away. If one had the focus, the element of the com
 
 - **20,000 entries**, counted by our own walk, a level before the next one. The rest is left out, with a `warn`.
 - **The file decides which branches are open, up to 1,000 rows.** When it asks for more, only the first level is shown. A document with 10,000 entries all open is slow to make and useless to read. The app may ask for all of them.
-- One level alone can have 20,000 rows. Done when 20,000 rows of the component, in Chromium on the development machine, are in the DOM and laid out in 500 ms; else the limit goes down. The result goes in this document.
+- One level alone can have 20,000 rows. Done when 20,000 rows of the component, in Chromium on the development machine, are in the DOM and laid out in 500 ms; else the limit goes down.
+  **Measured on 2026-12-30**, in the example of the site, Chromium of Playwright, Windows 11, three times each. 20,000 rows with short titles took 120 to 360 ms, but with titles of 500 Chinese characters 3,500 ms. So **with more than 1,000 rows** each is on one line, with the whole title in a `title`, and `content-visibility: auto` lets the browser lay out only those that are seen. One line, so that a row has its true place before that.
+  Then: 340 to 390 ms with the long titles when the document opens, 270 to 360 ms when all the branches are opened at once, 53 to 108 ms for a key. The limit stays.
 - **Titles**: blanks together, 500 characters at most, written as text and never as HTML, with `dir="auto"`. The tree shows an empty one as "–".
+- **All the titles together**: 1,000,000 characters. The ones that follow are cut at 80, with a `warn`. Thousands of entries can share one long title in a small file, and it is the text that costs, more than the rows.
+- **All the addresses together**: 2,000,000 characters. The entries that follow have none, with a `warn`.
+- In titles and in names of links, control characters and those that turn the order of the text are taken away. A title where nothing would be seen is empty.
+- **An address says where it goes** before it is opened, because the title is of the file: an arrow at the end of the row, the host in the `title` of the link and in the `aria-description` of the row.
+- **Not limited**: pdf.js reads the whole outline and copies it to the page before our limits count. A file made on purpose can use much memory, once its outline is asked for. The guide says it.
 - **Depth**: pdf.js fails somewhere between 500 and 1,000 levels. `status` is `failed`, with a `warn`, and the document can be read. Our code does not call itself, and the indent stops growing at the eighth level.
 - The addresses pass through the same check as the links: scheme, length, no user nor password. What a `warn` says passes through `withoutSecrets`.
 - The colour of an entry is ignored: on a dark panel, or in the colours of the app, it could not be read. Bold and italic are kept.
 
 ### O7. The side panel and its button
 
-- The toolbar gets `sidePanelOpen = model(false)` and the command `sidePanel` in `WjPdfCommands`. The button is the first of the toolbar, with `aria-expanded`, and stays there in a narrow toolbar, like that of the search.
+- The toolbar gets `sidePanelOpen = model(false)` and the command `sidePanel` in `WjPdfCommands`. The button is the first of the toolbar, with `aria-expanded`, and stays there in a narrow toolbar, like that of the search. Under 380 px the toolbar has less space between its parts, or the zoom list would be too narrow to read.
 - **Off by default**, unlike the search. The toolbar has no panel to show: an app that updates would find a button that does nothing. The app turns it on when it has a place for it:
 
 ```html
@@ -190,7 +198,7 @@ A new document takes the rows away. If one had the focus, the element of the com
 - The state says only open or closed, so it serves the thumbnails as it is. Which tab is shown will be a state of the panel of step 14, and not of the toolbar.
 - When the command is off, `sidePanelOpen` is left alone, unlike `searchOpen`: the panel is of the app, which may open it with a button of its own.
 - `<wj-pdf-outline>` takes the height that the app gives and scrolls inside. It has a width of its own, 240 px, that any rule of the app wins over.
-- **`@if` or `[hidden]`.** With `@if` the open branches are forgotten when the panel closes, unless the app binds `openEntries`. With `[hidden]` they stay, and nothing is read until the panel is first seen: the component calls `load()` when it gets a size.
+- **`@if` or `[hidden]`.** With `@if` the open branches are forgotten when the panel closes, unless the app binds `openEntries`. An app that does so puts `null` in it when it changes the document with the panel closed: no component is there to do it. With `[hidden]` they stay, and nothing is read until the panel is first seen: the component calls `load()` when it gets a size.
   Each time it gets one again, it scrolls to the mark. Our `display` must not win over `[hidden]`, as in the toolbar.
 - When the reader closes the panel with our button, the focus is on that button. An app that closes it in another way, while the focus is inside, gives the focus itself.
 - Once loaded, the outline of the next documents is read also when the panel is closed. It costs little, and the panel is ready when it opens.

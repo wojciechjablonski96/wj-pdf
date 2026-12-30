@@ -2,6 +2,7 @@ import { shownCommands } from './commands';
 
 /** What the library shows when nobody says anything. */
 const USUAL = {
+  sidePanel: false,
   search: true,
   page: true,
   zoom: true,
@@ -12,17 +13,18 @@ const USUAL = {
 };
 
 describe('shownCommands', () => {
-  it('has all of them but the files of the reader, when nobody says anything', () => {
+  it('has all of them but the side panel and the files of the reader, when nobody says anything', () => {
     expect(shownCommands(null, undefined)).toEqual(USUAL);
     expect(shownCommands({}, {})).toEqual(USUAL);
   });
 
   it('asks the toolbar first, then the app, one by one', () => {
     const shown = shownCommands(
-      { page: true, zoom: false, openFile: true },
+      { page: true, zoom: false, openFile: true, sidePanel: true },
       { search: false, page: false, rotation: false, download: false, fullscreen: false },
     );
     expect(shown).toEqual({
+      sidePanel: true,
       search: false,
       page: true,
       zoom: false,

@@ -12,7 +12,6 @@ import {
   LOCALE_ID,
   model,
   output,
-  runInInjectionContext,
   untracked,
   viewChild,
   ViewEncapsulation,
@@ -22,11 +21,11 @@ import { shownCommands, type WjPdfCommands } from '../core/commands';
 import type { WjPdfError } from '../core/errors';
 import { FullScreen } from '../core/full-screen';
 import { SearchRules } from '../core/search-rules';
-import { resolveTexts } from '../core/texts';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
 import { WJ_PDF_CONFIG } from './provide';
 import { SearchBar } from './search-bar';
+import { injectTexts, readIn } from './texts';
 import type { WjPdfViewer } from './viewer';
 import { watchIn } from './watch';
 
@@ -34,7 +33,7 @@ import { watchIn } from './watch';
 let toolbars = 0;
 
 /**
- * The commands of a viewer: search, page, zoom, rotation, full screen, download. It is optional: it uses only
+ * The commands of a viewer: side panel, search, page, zoom, rotation, full screen, download. It is optional: it uses only
  * the public members of the viewer, so an app can have a toolbar of its own instead.
  */
 @Component({
@@ -66,6 +65,11 @@ export class WjPdfToolbar {
   readonly fileName = input<string | null>(null);
   /** Whether the search bar is open. Without the command `search` it is always `false`. */
   readonly searchOpen = model(false);
+  /**
+   * Whether the panel of the app is open, as the button of the command `sidePanel` shows. The toolbar
+   * has no panel: the app shows its own, such as a `<wj-pdf-outline>`, while this is `true`.
+   */
+  readonly sidePanelOpen = model(false);
 
   /** The reader chose a file, with the command `openFile`. The viewer does not open it by itself. */
   readonly fileOpened = output<File>();
@@ -98,10 +102,10 @@ export class WjPdfToolbar {
   /** @internal */
   protected readonly fullScreen = new FullScreen(this.fullscreenElement);
   /** @internal */
-  protected readonly texts = computed(() => resolveTexts(this.read(this.config?.texts)));
+  protected readonly texts = injectTexts();
   /** @internal */
   protected readonly shown = computed(() => {
-    const shown = shownCommands(this.commands(), this.read(this.config?.commands));
+    const shown = shownCommands(this.commands(), readIn(this.injector, this.config?.commands));
     return { ...shown, fullscreen: shown.fullscreen && this.fullScreen.isPossible() };
   });
   /** @internal */
@@ -235,12 +239,5 @@ export class WjPdfToolbar {
   /** The template does not write again a text that it did not see change, as with two fast keys. */
   private showPage(field: HTMLInputElement): void {
     field.value = this.rules.pageText();
-  }
-
-  /** The app gives a value, or a function that can use `inject()` and signals. */
-  private read<V extends object>(value: V | (() => V) | undefined): V | undefined {
-    return typeof value === 'function'
-      ? runInInjectionContext(this.injector, value as () => V)
-      : value;
   }
 }

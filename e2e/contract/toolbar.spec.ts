@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { fixture, SMALL, TEXT, type ViewerPage } from './viewer-page';
+import { fixture, OUTLINE, SMALL, TEXT, type ViewerPage } from './viewer-page';
 import { test } from './viewer-test';
 
 const bar = (page: Page) => page.getByRole('group', { name: 'PDF toolbar' });
@@ -230,7 +230,27 @@ for (const direction of ['ltr', 'rtl'] as const) {
   }
 }
 
+test('the button of the side panel and the app open and close it', async ({ page, viewer }) => {
+  await viewer.start({ commands: { sidePanel: true } });
+  await viewer.read({ src: OUTLINE, toolbar: true });
+  const panel = page.locator('.wj-pdf-outline');
+  await expect(button(page, 'Side panel')).toHaveAttribute('aria-expanded', 'false');
+  await button(page, 'Side panel').click();
+  await expect(panel).toBeVisible();
+  await expect(button(page, 'Side panel')).toHaveAttribute('aria-expanded', 'true');
+  expect((await viewer.get()).sidePanelOpen).toBe(true);
+  await viewer.set({ sidePanelOpen: false });
+  await expect(panel).toHaveCount(0);
+  await expect(button(page, 'Side panel')).toHaveAttribute('aria-expanded', 'false');
+
+  // Without the button the panel is still of the app.
+  await viewer.set({ commands: { sidePanel: false }, sidePanelOpen: true });
+  await expect(button(page, 'Side panel')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+});
+
 test('a narrow toolbar has less, and all of it is inside', async ({ page, viewer }) => {
+  await viewer.start({ commands: { sidePanel: true } });
   await read(viewer);
   // The toolbar is narrow, and the window is not.
   await page.addStyleTag({ content: '.wj-pdf-toolbar { width: 320px }' });
@@ -238,7 +258,12 @@ test('a narrow toolbar has less, and all of it is inside', async ({ page, viewer
   await expect(button(page, 'Zoom in')).toBeHidden();
   const edges = await boxOf(bar(page));
   expect(edges.width).toBe(320);
-  for (const part of [field(page), list(page), button(page, 'More commands')]) {
+  for (const part of [
+    button(page, 'Side panel'),
+    field(page),
+    list(page),
+    button(page, 'More commands'),
+  ]) {
     const { x, width } = await boxOf(part);
     expect(x).toBeGreaterThanOrEqual(edges.x);
     expect(x + width).toBeLessThanOrEqual(edges.x + edges.width);

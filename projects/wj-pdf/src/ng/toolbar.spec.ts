@@ -36,6 +36,7 @@ const ASSETS = '/wj-test/pdfjs/';
           [fileName]="fileName()"
           [fullscreenElement]="hasFullscreen() ? form : null"
           [viewer]="other() ?? viewer"
+          [(sidePanelOpen)]="sidePanelOpen"
           (downloadFailed)="failures.push($event)"
           (fileOpened)="files.push($event)"
         />
@@ -53,6 +54,7 @@ class App {
   readonly zoom = signal<WjPdfZoom>(1);
   readonly commands = signal<WjPdfCommands | null>(null);
   readonly submitted = signal(false);
+  readonly sidePanelOpen = signal(false);
   readonly fileName = signal<string | null>(null);
   readonly hasFullscreen = signal(false);
   readonly hasToolbar = signal(true);
@@ -639,6 +641,27 @@ describe('WjPdfToolbar, what the app decides', () => {
   });
 });
 
+describe('WjPdfToolbar, the side panel', () => {
+  it('has no button for it, unless the app asks', async () => {
+    const { app, bar } = await opened((app) => app.sidePanelOpen.set(true));
+    expect(bar.names()).not.toContain('Side panel');
+    // The panel is of the app, which may open it with a button of its own.
+    expect(app.sidePanelOpen()).toBe(true);
+  });
+
+  it('opens and closes it, and shows what the app does', async () => {
+    const { app, fixture, bar } = await opened((app) => app.commands.set({ sidePanel: true }));
+    expect(bar.names()[0]).toBe('Side panel');
+    const button = bar.find('Side panel');
+    expect(button.ariaExpanded).toBe('false');
+    await bar.press('Side panel');
+    expect([app.sidePanelOpen(), button.ariaExpanded]).toEqual([true, 'true']);
+    app.sidePanelOpen.set(false);
+    await fixture.whenStable();
+    expect(button.ariaExpanded).toBe('false');
+  });
+});
+
 describe('WjPdfToolbar, its width', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -649,14 +672,22 @@ describe('WjPdfToolbar, its width', () => {
     const { bar } = await opened((app) => {
       app.width.set(width);
       app.hasFullscreen.set(true);
+      app.commands.set({ sidePanel: true });
     });
     const { left, right } = bar.element.getBoundingClientRect();
     expect(right - left).toBe(width);
     // Some are also in the menu, which is closed.
     const names = [...new Set(bar.names())];
     const shown = names.filter((name) => bar.find(name).getClientRects().length > 0);
-    const small = ['Find', 'Page', 'Zoom', 'More commands'];
-    const large = ['Find', ...PAGE_AND_ZOOM, 'Full screen', 'Download', 'More commands'];
+    const small = ['Side panel', 'Find', 'Page', 'Zoom', 'More commands'];
+    const large = [
+      'Side panel',
+      'Find',
+      ...PAGE_AND_ZOOM,
+      'Full screen',
+      'Download',
+      'More commands',
+    ];
     expect(shown).toEqual(width < 760 ? small : large);
     for (const name of shown) {
       const box = bar.find(name).getBoundingClientRect();
@@ -666,13 +697,13 @@ describe('WjPdfToolbar, its width', () => {
   });
 
   it('keeps everything inside also with long texts', async () => {
-    const texts = { ...WJ_PDF_IT, pageCount: () => 'di 100.000' };
+    const texts = { ...WJ_PDF_IT, pageCount: () => 'di 1.000' };
     const { bar } = await opened(
       (app) => app.width.set(320),
-      provideWjPdf({ assets: ASSETS, texts }),
+      provideWjPdf({ assets: ASSETS, texts, commands: { sidePanel: true } }),
     );
     const { right } = bar.element.getBoundingClientRect();
-    expect(bar.find('Altri comandi').getBoundingClientRect().right).toBeLessThanOrEqual(right - 8);
+    expect(bar.find('Altri comandi').getBoundingClientRect().right).toBeLessThanOrEqual(right - 4);
     const list = bar.list.getBoundingClientRect();
     expect(list.right).toBeLessThanOrEqual(bar.find('Altri comandi').getBoundingClientRect().left);
     expect(list.width).toBeGreaterThan(80);

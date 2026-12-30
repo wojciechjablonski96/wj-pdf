@@ -7,6 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  WjPdfOutline,
   WjPdfToolbar,
   WjPdfViewer,
   type WjPdfCommands,
@@ -34,12 +35,13 @@ const DEFAULTS: Required<HostInputs> = {
   fileName: null,
   fullscreen: false,
   searchOpen: false,
+  sidePanelOpen: false,
 };
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
 @Component({
   selector: 'host-root',
-  imports: [WjPdfToolbar, WjPdfViewer],
+  imports: [WjPdfOutline, WjPdfToolbar, WjPdfViewer],
   templateUrl: './host.html',
   styleUrl: './host.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +59,7 @@ export class Host implements HostApi {
   protected readonly fileName = signal<string | null>(null);
   protected readonly fullscreenElement = signal<HTMLElement | null>(null);
   protected readonly searchOpen = signal(false);
+  protected readonly sidePanelOpen = signal(false);
 
   private readonly viewer = viewChild(WjPdfViewer);
   private readonly toolbar = viewChild(WjPdfToolbar);
@@ -112,6 +115,11 @@ export class Host implements HostApi {
         query: viewer?.search.query() ?? '',
       },
       searchOpen: this.searchOpen(),
+      outline: {
+        status: viewer?.outline.status() ?? 'idle',
+        current: viewer?.outline.current()?.title ?? null,
+      },
+      sidePanelOpen: this.sidePanelOpen(),
       outputs: this.outputs,
     };
   }
@@ -185,11 +193,12 @@ export class Host implements HostApi {
   }
 
   private setToolbar(inputs: HostInputs): void {
-    const { toolbar, commands, fileName, fullscreen, searchOpen } = inputs;
+    const { toolbar, commands, fileName, fullscreen, searchOpen, sidePanelOpen } = inputs;
     if (toolbar !== undefined) this.hasToolbar.set(toolbar);
     if (commands !== undefined) this.commands.set(commands);
     if (fileName !== undefined) this.fileName.set(fileName);
     if (searchOpen !== undefined) this.searchOpen.set(searchOpen);
+    if (sidePanelOpen !== undefined) this.sidePanelOpen.set(sidePanelOpen);
     if (fullscreen !== undefined) this.fullscreenElement.set(fullscreen ? this.element : null);
   }
 }

@@ -1,0 +1,53 @@
+<!-- eslint-disable @angular-eslint/template/role-has-required-aria -- the rows mark a place, and select nothing -->
+@if (tree.rows().length > 0) {
+  <div
+    #list
+    class="wj-pdf-outline-tree"
+    role="tree"
+    [attr.aria-label]="texts().outline"
+    [class.wj-pdf-outline-many]="tree.areMany()"
+  >
+    @for (row of tree.rows(); track row.entry) {
+      <div
+        class="wj-pdf-outline-row"
+        role="treeitem"
+        [attr.aria-description]="row.host"
+        [attr.aria-current]="row === tree.mark() ? 'location' : null"
+        [attr.aria-expanded]="row.isOpen"
+        [attr.aria-level]="row.level"
+        [attr.aria-posinset]="row.position"
+        [attr.aria-setsize]="row.count"
+        [style.--indent]="indentOf(row)"
+        [tabindex]="row === tree.stop() ? 0 : -1"
+      >
+        @if (row.isOpen !== null) {
+          <span aria-hidden="true" class="wj-pdf-outline-arrow"></span>
+        }
+        @if (row.entry.url; as url) {
+          <a
+            class="wj-pdf-outline-title"
+            dir="auto"
+            rel="noopener noreferrer"
+            tabindex="-1"
+            target="_blank"
+            [class.wj-pdf-outline-bold]="row.entry.bold"
+            [class.wj-pdf-outline-italic]="row.entry.italic"
+            [href]="url"
+            [title]="row.host"
+            >{{ row.entry.title || '–' }}</a
+          >
+        } @else {
+          <span
+            class="wj-pdf-outline-title"
+            dir="auto"
+            [title]="tree.areMany() ? row.entry.title : ''"
+            [class.wj-pdf-outline-bold]="row.entry.bold"
+            [class.wj-pdf-outline-italic]="row.entry.italic"
+            >{{ row.entry.title || '–' }}</span
+          >
+        }
+      </div>
+    }
+  </div>
+}
+<div class="wj-pdf-outline-line" role="status">{{ tree.line(texts()) }}</div>

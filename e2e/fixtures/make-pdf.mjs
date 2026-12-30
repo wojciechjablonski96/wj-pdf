@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
+import { ENTRIES, OUTLINE_PAGES, TURNED_PAGE } from './outline-source.mjs';
 import { NEEDLES, SEARCH_LINES } from './search-source.mjs';
 
 const FOLDER = new URL('./generated/', import.meta.url);
@@ -269,6 +270,55 @@ export async function searchPages() {
   return document.save();
 }
 
+/** 40 pages, one turned by the file, and the outline that is in outline-source.mjs. */
+export async function outlinePages() {
+  const document = await PDFDocument.create();
+  const { context, catalog } = document;
+  const font = await document.embedFont(StandardFonts.HelveticaBold);
+  const pages = Array.from({ length: OUTLINE_PAGES }, (_, index) => {
+    const page = document.addPage(A4);
+    page.drawText(`Page ${index + 1}`, { x: 80, y: 740, size: 24, font });
+    return page;
+  });
+  pages[TURNED_PAGE - 1].setRotation(degrees(90));
+
+  /** Pages that the document does not have are given by their number. */
+  const destOf = ([page, kind, ...numbers]) => [pages[page - 1]?.ref ?? page, kind, ...numbers];
+  const write = (siblings, Parent) => {
+    const refs = siblings.map(() => context.nextRef());
+    siblings.forEach(({ title, to, url, style = 0, isOpen, children = [] }, index) => {
+      const own = refs[index];
+      const below = write(children, own);
+      context.assign(
+        own,
+        context.obj({
+          Title: PDFString.of(title),
+          Parent,
+          F: style,
+          ...(index > 0 && { Prev: refs[index - 1] }),
+          ...(index < refs.length - 1 && { Next: refs[index + 1] }),
+          ...(to && { Dest: destOf(to) }),
+          ...(url && { A: { S: 'URI', URI: PDFString.of(url) } }),
+          ...(below.length > 0 && {
+            First: below[0],
+            Last: below.at(-1),
+            Count: isOpen ? below.length : -below.length,
+          }),
+        }),
+      );
+    });
+    return refs;
+  };
+  const root = context.nextRef();
+  const refs = write(ENTRIES, root);
+  context.assign(
+    root,
+    context.obj({ Type: 'Outlines', First: refs[0], Last: refs.at(-1), Count: refs.length }),
+  );
+  catalog.set(PDFName.of('Outlines'), root);
+  return document.save();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
@@ -276,4 +326,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
   writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
   writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
+  writeFileSync(new URL('outline.pdf', FOLDER), await outlinePages());
 }

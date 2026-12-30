@@ -7,21 +7,27 @@
       [fullscreenElement]="fullscreenElement()"
       [viewer]="viewer"
       [(searchOpen)]="searchOpen"
+      [(sidePanelOpen)]="sidePanelOpen"
       (downloadFailed)="told('downloadFailed', plain($event))"
       (fileOpened)="opened($event)"
     />
   }
-  <wj-pdf-viewer
-    #viewer
-    [password]="password()"
-    [src]="src()"
-    [wheelZoom]="wheelZoom()"
-    [(page)]="page"
-    [(rotation)]="rotation"
-    [(zoom)]="zoom"
-    (failed)="told('failed', plain($event))"
-    (loaded)="told('loaded', $event)"
-    (pageFailed)="told('pageFailed', $event.page)"
-    (passwordRequired)="asked($event)"
-  />
+  <div class="row">
+    @if (sidePanelOpen()) {
+      <wj-pdf-outline [viewer]="viewer" />
+    }
+    <wj-pdf-viewer
+      #viewer
+      [password]="password()"
+      [src]="src()"
+      [wheelZoom]="wheelZoom()"
+      [(page)]="page"
+      [(rotation)]="rotation"
+      [(zoom)]="zoom"
+      (failed)="told('failed', plain($event))"
+      (loaded)="told('loaded', $event)"
+      (pageFailed)="told('pageFailed', $event.page)"
+      (passwordRequired)="asked($event)"
+    />
+  </div>
 }

@@ -9,10 +9,17 @@ const codeOf = (folder: string) =>
     .map((name) => readFileSync(`${folder}/${name}`, 'utf8'))
     .join('\n');
 
-test('an app without the toolbar does not carry it, nor its texts', () => {
+test('an app without the toolbar and the outline does not carry them, nor their texts', () => {
   const [app, viewerOnly] = ['dist/host-angular', 'dist/host-angular-viewer'].map(codeOf);
   expect(viewerOnly).toContain('wj-pdf-viewer');
-  for (const part of ['wj-pdf-toolbar', 'wj-pdf-search-bar', 'More commands', 'Altri comandi']) {
+  for (const part of [
+    'wj-pdf-toolbar',
+    'wj-pdf-search-bar',
+    'wj-pdf-outline',
+    'This document has no outline',
+    'More commands',
+    'Altri comandi',
+  ]) {
     expect(app).toContain(part);
     expect(viewerOnly).not.toContain(part);
   }

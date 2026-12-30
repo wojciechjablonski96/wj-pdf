@@ -3,6 +3,7 @@ export type HostRotation = 0 | 90 | 180 | 270;
 
 /** The groups of commands of the toolbar. */
 export interface HostCommands {
+  readonly sidePanel?: boolean;
   readonly search?: boolean;
   readonly page?: boolean;
   readonly zoom?: boolean;
@@ -33,6 +34,8 @@ export interface HostInputs {
   readonly fullscreen?: boolean;
   /** Whether the search bar of this toolbar is open. */
   readonly searchOpen?: boolean;
+  /** Whether the app has the outline beside the viewer. The button of the toolbar changes it too. */
+  readonly sidePanelOpen?: boolean;
 }
 
 /** What the app asks to the search of the viewer. Those not named stay as they are. */
@@ -69,6 +72,9 @@ export interface HostState {
     readonly query: string;
   };
   readonly searchOpen: boolean;
+  /** `current` is the title of the entry of the current page. */
+  readonly outline: { readonly status: string; readonly current: string | null };
+  readonly sidePanelOpen: boolean;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
    * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
@@ -79,7 +85,7 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom`, `rotation` and `searchOpen` both ways. The address has what is decided once for the whole app: with
+ * `zoom`, `rotation`, `searchOpen` and `sidePanelOpen` both ways. The address has what is decided once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * and `commands` are those of the toolbar, in JSON. A file that the reader opens from the toolbar goes
  * to the viewer.
