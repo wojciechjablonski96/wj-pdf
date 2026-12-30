@@ -1,0 +1,209 @@
+---
+title: Reference
+description: Everything that is public in the library, name by name.
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+All these names are exported by `@wojciechjablonski/pdf-viewer-angular`. What is not here is not public, and can change at any time.
+
+## Components
+
+### `WjPdfViewer`
+
+`<wj-pdf-viewer>` shows a document. It needs `provideWjPdf()`, and a height given by the app.
+
+Inputs. Those in `[( )]` are bound both ways:
+
+| Input            | Type                  | Default        | What it is                                                                                 |
+| :--------------- | :-------------------- | :------------- | :----------------------------------------------------------------------------------------- |
+| `[src]`          | `WjPdfSource \| null` | `null`         | The document. `null` closes it. See [Where a document comes from](../document/source/)     |
+| `[password]`     | `string \| null`      | `null`         | The password, when the app knows it                                                        |
+| `[(page)]`       | `number`              | `1`            | The page at the top of the window, from 1                                                  |
+| `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
+| `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
+| `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
+
+Outputs:
+
+| Output               | Gives                  | When                                                 |
+| :------------------- | :--------------------- | :--------------------------------------------------- |
+| `(loaded)`           | `WjPdfLoaded`          | The document is open                                 |
+| `(failed)`           | `WjPdfError`           | The document could not be opened                     |
+| `(passwordRequired)` | `WjPdfPasswordRequest` | A password is needed, or the one given was wrong     |
+| `(pageFailed)`       | `WjPdfPageFailed`      | A page could not be drawn. The others go on          |
+
+Signals to read:
+
+| Signal            | Type                 | What it is                                                                        |
+| :---------------- | :------------------- | :-------------------------------------------------------------------------------- |
+| `status()`        | `WjPdfStatus`        | What the viewer is doing                                                          |
+| `error()`         | `WjPdfError \| null` | Why the document could not be opened                                              |
+| `pageCount()`     | `number`             | The number of pages, 0 until the document is open                                 |
+| `progress()`      | `number \| null`     | How much of the file has arrived, from 0 to 1, or `null` when it is not known     |
+| `effectiveZoom()` | `number`             | The zoom in use, where 1 is 100 %, also when `zoom` is a word                     |
+| `downloading()`   | `boolean`            | A download is on its way                                                          |
+
+Methods:
+
+| Method                  | Gives                         | What it does                                                                                         |
+| :---------------------- | :---------------------------- | :--------------------------------------------------------------------------------------------------- |
+| `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
+| `download(fileName?)`   | `Promise<boolean>`            | Gives the file to the reader, and says whether it did. See [Download](../document/download/)         |
+| `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
+
+`download()` and `getData()` wait for the whole file, and fail with a `WjPdfError` when nothing more arrives.
+
+### `WjPdfToolbar`
+
+`<wj-pdf-toolbar>` has the commands of a viewer. See [The toolbar](../toolbar/ready/).
+
+| Input                 | Type                    | Default  | What it is                                                                                            |
+| :-------------------- | :---------------------- | :------- | :---------------------------------------------------------------------------------------------------- |
+| `[viewer]`            | `WjPdfViewer`           | Required | The viewer that it commands                                                                           |
+| `[commands]`          | `WjPdfCommands \| null` | `null`   | Which commands it shows. `provideWjPdf()` decides those that are not named                            |
+| `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
+| `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
+
+| Output             | Gives        | When                                                                   |
+| :----------------- | :----------- | :--------------------------------------------------------------------- |
+| `(fileOpened)`     | `File`       | The reader chose a file. The app opens it, by giving it to the viewer  |
+| `(downloadFailed)` | `WjPdfError` | The file that the reader asked for here could not be given             |
+
+## Configuration
+
+### `provideWjPdf()`
+
+`provideWjPdf(config: WjPdfConfig)` goes in the `providers` of the app. The viewer does not start without it.
+
+### `WjPdfConfig`
+
+| Property       | Type                                                   | Default  | What it is                                                                      |
+| :------------- | :----------------------------------------------------- | :------- | :------------------------------------------------------------------------------ |
+| `assets`       | `string`                                               | Required | The folder with the files of pdf.js. See [Install](../start/install/)           |
+| `renderWorker` | `'auto' \| boolean`                                    | `'auto'` | Whether the pages are drawn in a worker, where the browser can. `false` never does |
+| `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile` | Which commands the toolbars show                                      |
+| `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars                                                       |
+
+The functions run where `inject()` works, and the toolbars follow the signals that they read.
+
+### `WjPdfCommands`
+
+All are `boolean`, and can be missing.
+
+| Name         | What it shows                                        | When nobody says                   |
+| :----------- | :--------------------------------------------------- | :--------------------------------- |
+| `page`       | The page field, and the buttons to change page       | Shown                              |
+| `zoom`       | The zoom list and its buttons                        | Shown                              |
+| `rotation`   | The two turns, in the menu                           | Shown                              |
+| `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
+| `download`   | The download                                         | Shown                              |
+| `openFile`   | The choice of a file of the reader                   | Hidden                             |
+
+### `WjPdfTexts`
+
+| Name                     | In English                                    |
+| :----------------------- | :-------------------------------------------- |
+| `toolbar`                | `PDF toolbar`, for screen readers             |
+| `previousPage`           | `Previous page`                               |
+| `nextPage`               | `Next page`                                   |
+| `firstPage`              | `First page`                                  |
+| `lastPage`               | `Last page`                                   |
+| `page`                   | `Page`, the name of the field                 |
+| `pageCount`              | `of 120`: a function of the number, already written for the reader |
+| `zoomOut`                | `Zoom out`                                    |
+| `zoomIn`                 | `Zoom in`                                     |
+| `zoom`                   | `Zoom`, the name of the list                  |
+| `pageWidth`              | `Page width`                                  |
+| `pageFit`                | `Whole page`                                  |
+| `rotateClockwise`        | `Rotate clockwise`                            |
+| `rotateCounterclockwise` | `Rotate counterclockwise`                     |
+| `enterFullscreen`        | `Full screen`                                 |
+| `exitFullscreen`         | `Exit full screen`                            |
+| `download`               | `Download`                                    |
+| `openFile`               | `Open a file`                                 |
+| `menu`                   | `More commands`                               |
+| `loading`                | `Loading`, the name of the line that shows how much has arrived |
+
+### `WJ_PDF_IT`
+
+The Italian texts: a whole `WjPdfTexts`.
+
+## The document
+
+### `WjPdfSource`
+
+`string | URL | Uint8Array | WjPdfRequest`: an address, the bytes of a file, or a request.
+
+### `WjPdfRequest`
+
+| Property          | Type                               | What it is                                                 |
+| :---------------- | :--------------------------------- | :--------------------------------------------------------- |
+| `url`             | `string \| URL`                    | The address of the document                                |
+| `headers`         | `Readonly<Record<string, string>>` | The headers to send. Optional                              |
+| `withCredentials` | `boolean`                          | Sends the cookies to another origin too. Optional          |
+
+### `WjPdfStatus`
+
+| Value        | What the viewer is doing                               |
+| :----------- | :----------------------------------------------------- |
+| `'idle'`     | There is no document                                   |
+| `'loading'`  | The document is on its way                             |
+| `'password'` | It waits for the password                              |
+| `'ready'`    | The document is open                                   |
+| `'failed'`   | The document could not be opened: `error()` says why   |
+
+### `WjPdfLoaded`
+
+| Property    | Type     | What it is          |
+| :---------- | :------- | :------------------ |
+| `pageCount` | `number` | The number of pages |
+
+### `WjPdfPasswordRequest`
+
+| Member             | Type                  | What it is                                                         |
+| :----------------- | :-------------------- | :----------------------------------------------------------------- |
+| `reason`           | `'needed' \| 'wrong'` | Whether a password was already given                               |
+| `submit(password)` | Nothing               | Answers. Only the first answer to a request counts                 |
+
+## Page and zoom
+
+### `WjPdfZoom`
+
+A number, where 1 is 100 %, or one of these:
+
+| Value          | What the reader sees            |
+| :------------- | :------------------------------ |
+| `'page-width'` | Page 1 fills the width          |
+| `'page-fit'`   | The whole current page          |
+
+### `WjPdfRotation`
+
+`0 | 90 | 180 | 270`: degrees, clockwise.
+
+## Errors
+
+### `WjPdfError`
+
+An `Error`. Its message and its `cause` have the addresses without query, fragment, user name and password.
+
+| Property     | Type                  | What it is                                         |
+| :----------- | :-------------------- | :------------------------------------------------- |
+| `kind`       | `WjPdfErrorKind`      | What happened                                      |
+| `httpStatus` | `number \| undefined` | The answer of the server, when there was one       |
+
+### `WjPdfErrorKind`
+
+| Value       | What happened                                                          |
+| :---------- | :--------------------------------------------------------------------- |
+| `'network'` | The file did not arrive, or not all of it                              |
+| `'invalid'` | The file is not a PDF, or it is damaged                                |
+| `'version'` | The files of pdf.js that the app serves are of another version         |
+| `'unknown'` | Something else: `cause` has the error of pdf.js                        |
+
+### `WjPdfPageFailed`
+
+| Property | Type      | What it is                               |
+| :------- | :-------- | :--------------------------------------- |
+| `page`   | `number`  | The page that was not drawn, from 1      |
+| `cause`  | `unknown` | The error                                |

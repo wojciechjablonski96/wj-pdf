@@ -1,0 +1,112 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+
+import sharedStyles from '../../../wj-pdf-examples/src/styles.css?raw';
+
+interface Props {
+  /** The folder of the example in `wj-pdf-examples`, which is also its route. */
+  name: string;
+  /** Says what the example shows; names its frame. */
+  title: string;
+  /** In rem. The example fills it, and its viewer scrolls. */
+  height?: number;
+  /** Only the example, without its files. */
+  bare?: boolean;
+}
+
+const { name, title, height = 36, bare = false } = Astro.props;
+
+const sources = import.meta.glob<string>('../../../wj-pdf-examples/src/app/*/*.{ts,html,css}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** The class, its template, its styles, then what the class imports. */
+const placeOf = (file: string) => {
+  const place = ['.ts', '.html', '.css'].findIndex((extension) => file === name + extension);
+  return place < 0 ? Infinity : place;
+};
+
+const files = Object.entries(sources)
+  .map(([path, code]) => {
+    const [folder, file] = path.split('/').slice(-2);
+    return { folder, file, language: file.split('.').pop()!, code: code.trimEnd() };
+  })
+  .filter(({ folder }) => folder === name)
+  .toSorted((a, b) => (placeOf(a.file) < placeOf(b.file) ? -1 : 1));
+
+if (files.length === 0) {
+  throw new Error(`No example is called "${name}"`);
+}
+
+const shared = { file: 'styles.css', language: 'css', code: sharedStyles.trimEnd() };
+// Named, so that the server of Astro finds it too: it does not look for the index of a folder.
+const address = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/examples/index.html#/${name}`;
+const frame = {
+  src: address,
+  title,
+  loading: 'lazy',
+  allowfullscreen: true,
+  style: { height: `${height}rem` },
+} as const;
+---
+
+{
+  bare ? (
+    <iframe class="example" {...frame} />
+  ) : (
+    <Tabs>
+      <TabItem label="Example">
+        <iframe class="example" {...frame} />
+        <p class="alone">
+          <a href={address} target="_blank">
+            Open the example in a new tab
+          </a>
+        </p>
+      </TabItem>
+      {[...files, shared].map(({ file, language, code }) => (
+        <TabItem label={file}>
+          <Code code={code} lang={language} />
+        </TabItem>
+      ))}
+    </Tabs>
+  )
+}
+
+<style>
+  .example {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+  }
+
+  .alone {
+    margin-top: 0.5rem;
+    font-size: var(--sl-text-sm);
+  }
+</style>
+
+<script>
+  /** Gives the examples the theme of the page: when they load, and when the reader changes it. */
+  const root = document.documentElement;
+  const frames = document.querySelectorAll<HTMLIFrameElement>('iframe.example');
+
+  function paint(frame: HTMLIFrameElement): void {
+    const example = frame.contentDocument?.documentElement;
+    if (example && root.dataset.theme) {
+      example.dataset.theme = root.dataset.theme;
+    }
+  }
+
+  for (const frame of frames) {
+    paint(frame);
+    frame.addEventListener('load', () => paint(frame));
+  }
+  new MutationObserver(() => frames.forEach(paint)).observe(root, {
+    attributeFilter: ['data-theme'],
+  });
+</script>

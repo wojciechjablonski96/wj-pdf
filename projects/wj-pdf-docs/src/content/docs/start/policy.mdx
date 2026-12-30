@@ -1,0 +1,25 @@
+---
+title: Content Security Policy
+description: The policy that the viewer is tested with, and the option of the build that it needs.
+---
+
+import Policy from '../../../components/Policy.astro';
+import Workspace from '../../../components/Workspace.astro';
+
+The library is tested with this policy, for documents and files of pdf.js on the origin of the app. The examples of this site run with it:
+
+<Policy />
+
+- `'wasm-unsafe-eval'` is for the decoders of images of pdf.js, which are WebAssembly.
+- `'unsafe-inline'` in `style-src` is for the styles of the components, which Angular adds as a `<style>`. A nonce, which Angular can write, was not tried.
+- `blob:` and `data:` are for the images and the fonts inside a document.
+- For documents on another origin, add `connect-src 'self'` and that origin.
+
+## The option of the build
+
+With this policy `ng build` needs one more option. By itself it puts the critical styles in the page, with an inline script that loads the rest: the policy blocks the script, and the
+global stylesheet of the app is never applied. In `angular.json`, in the options of the `build` target, or in its `production` configuration if there is an `optimization` there:
+
+<Workspace option="optimization" />
+
+The part that counts is `inlineCritical`.

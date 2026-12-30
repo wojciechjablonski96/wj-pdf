@@ -1,0 +1,50 @@
+---
+title: Errors
+description: Tell the reader what went wrong, and open the document again.
+---
+
+import Example from '../../../components/Example.astro';
+
+The viewer shows no message. It tells the app what happened, and the app tells the reader, in its own words.
+
+<Example name="errors" title="Documents that do not open, and one that does" />
+
+## The document does not open
+
+`(failed)` gives a `WjPdfError`, and `error()` keeps it until another document is opened. Its `kind` is:
+
+| Kind        | What happened                                                                                 |
+| :---------- | :-------------------------------------------------------------------------------------------- |
+| `'network'` | The file did not arrive, or not all of it. `httpStatus` is there when the server has answered |
+| `'invalid'` | The file is not a PDF, or it is damaged                                                       |
+| `'version'` | The files of pdf.js that the app serves are of another version: often an old copy in a cache  |
+| `'unknown'` | Something else. `cause` has the error of pdf.js                                               |
+
+## A page is not drawn
+
+`(pageFailed)` gives the `page` and the `cause`. The other pages go on, and this one can still be drawn later.
+
+## Open it again
+
+The same address in `src` changes nothing, because an app may make a new object at each render. After a lost connection, close the document, and give the address when Angular has seen it:
+
+```ts
+private readonly injector = inject(Injector);
+
+reopen() {
+  const [src, page] = [this.src(), this.page()];
+  this.src.set(null);
+  afterNextRender(
+    () => {
+      this.src.set(src);
+      this.page.set(page);
+    },
+    { injector: this.injector },
+  );
+}
+```
+
+## Record them
+
+The errors that the viewer gives can go in the records of your app: the addresses in the message and in the `cause` of a `WjPdfError`, and in the `cause` of `(pageFailed)`, have no query, fragment, user name or password. The path stays.
+What pdf.js and the browser write in the console by themselves can have the whole address.

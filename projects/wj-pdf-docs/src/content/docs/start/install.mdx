@@ -1,0 +1,72 @@
+---
+title: Install
+description: Install the viewer, serve the files of pdf.js, and show a first document.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+import Example from '../../../components/Example.astro';
+import Workspace from '../../../components/Workspace.astro';
+
+<Aside type="caution" title="Not on npm yet">
+  The first release is being prepared. Until then, the command of step 1 finds no package.
+</Aside>
+
+<Steps>
+
+1. Install the viewer and pdf.js.
+
+   ```sh
+   npm install @wojciechjablonski/pdf-viewer-angular pdfjs-dist@6
+   ```
+
+2. Serve the files of pdf.js with your app: its workers, the characters, the fonts and the decoders of images. In `angular.json`, add this to the `assets` of the `build` target:
+
+   <Workspace option="assets" />
+
+3. Say where they are, once for the whole app:
+
+   ```ts
+   // main.ts, or app.config.ts
+   import { provideWjPdf } from '@wojciechjablonski/pdf-viewer-angular';
+
+   bootstrapApplication(App, { providers: [provideWjPdf({ assets: '/pdfjs/' })] });
+   ```
+
+4. Put a PDF in the `public` folder of the app, and show it:
+
+   ```ts
+   import { Component, signal } from '@angular/core';
+   import { WjPdfViewer, type WjPdfZoom } from '@wojciechjablonski/pdf-viewer-angular';
+
+   @Component({
+     selector: 'app-root',
+     imports: [WjPdfViewer],
+     template: `<wj-pdf-viewer src="/report.pdf" [(page)]="page" [(zoom)]="zoom" />`,
+     styles: `
+       wj-pdf-viewer {
+         height: 100vh;
+       }
+     `,
+   })
+   export class App {
+     readonly page = signal(1);
+     readonly zoom = signal<WjPdfZoom>('page-width');
+   }
+   ```
+
+</Steps>
+
+**The app gives the height.** The viewer fills the size it gets and has none of its own: without a height nothing is seen.
+
+<Example name="basic" title="A document, with its page and its zoom outside the viewer" />
+
+## When nothing is seen
+
+- **The viewer has no height.** Give it one, or `flex: 1` and `min-height: 0` in a column that has one.
+- **The files of pdf.js are not found.** The network panel of the browser shows a 404 for `pdf.worker.min.mjs`. `assets` in `provideWjPdf()` and `output` in `angular.json` must be the same folder.
+- **The app is served in a folder**, such as `https://example.com/app/`. Write `'pdfjs/'` without the first slash: it follows the `<base>` of the page.
+- **The document is on another origin** that does not allow yours. The server of the document has to answer with `Access-Control-Allow-Origin`.
+- **The app has a Content Security Policy.** It needs a few permissions, and one option of the build: see [Content Security Policy](../policy/).
+
+Listen to `(failed)` while you develop: it says why a document was not opened. See [Errors](../../document/errors/).

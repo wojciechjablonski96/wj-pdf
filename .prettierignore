@@ -1,5 +1,7 @@
 package-lock.json
 dist/
+.astro/
+projects/wj-pdf-docs/public/examples/
 e2e/fixtures/generated/
 test-results/
 playwright-report/

@@ -1,0 +1,101 @@
+---
+title: The toolbar
+description: A ready toolbar for the page, the zoom, the turn, the full screen and the download.
+---
+
+import Example from '../../../components/Example.astro';
+
+`<wj-pdf-toolbar>` has the commands for the page, the zoom, the turn, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
+
+<Example name="toolbar" title="A document with the toolbar, and its options" />
+
+```ts
+import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
+
+@Component({
+  selector: 'app-root',
+  imports: [WjPdfToolbar, WjPdfViewer],
+  template: `
+    <wj-pdf-toolbar [viewer]="viewer" />
+    <wj-pdf-viewer #viewer src="/report.pdf" />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    wj-pdf-viewer {
+      flex: 1;
+      min-height: 0;
+    }
+  `,
+})
+export class App {}
+```
+
+Under 760 px of its own width it has fewer buttons: the page field, the zoom list and the menu stay.
+
+## Which commands
+
+`commands` shows or hides them by group: `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`.
+
+```html
+<wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
+```
+
+```ts
+provideWjPdf({ assets: '/pdfjs/', commands: { rotation: false } });
+// or a function, when it depends on something that changes: open toolbars follow
+provideWjPdf({ assets: '/pdfjs/', commands: () => ({ rotation: !inject(Layout).isSmall() }) });
+```
+
+This is about the look, and protects nothing: see [Download](../../document/download/#it-cannot-be-forbidden). When the answer comes later, start from `false`: `{ download: session()?.canDownload ?? false }`.
+
+Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with `[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
+
+## Full screen
+
+The command is there when the app says what to show, and the browser allows it: an iPhone does it only for videos. Give the element a background, which is black otherwise, and a height.
+
+```html
+<div #frame class="frame">
+  <wj-pdf-toolbar [viewer]="viewer" [fullscreenElement]="frame" />
+  <wj-pdf-viewer #viewer src="/report.pdf" />
+</div>
+```
+
+```css
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: Canvas;
+}
+```
+
+## Open a file
+
+With `{ openFile: true }` the toolbar lets the reader choose a PDF. The app opens it, because `src` is of the app: listen to `(fileOpened)`, read the file, and give its bytes to the viewer. `open()` in the example above does it.
+
+The file stays in the browser, unless the app sends it. It can be any file, also one that is not a PDF: then `(failed)` says so.
+
+## Texts
+
+The texts are in English. `WJ_PDF_IT` is the Italian set. `texts` changes some or all of them, and can be a function too, for an app that changes language while it is open:
+
+```ts
+import { provideWjPdf, WJ_PDF_IT, type WjPdfTexts } from '@wojciechjablonski/pdf-viewer-angular';
+
+const FRENCH: Partial<WjPdfTexts> = { nextPage: 'Page suivante', pageCount: (count) => `sur ${count}` };
+
+provideWjPdf({ assets: '/pdfjs/', texts: () => (inject(Language).isItalian() ? WJ_PDF_IT : FRENCH) });
+```
+
+- Give your own set the type `Partial<WjPdfTexts>`: a new version can add texts, and those that are missing are in English.
+- Numbers are written as in the `LOCALE_ID` of the app, which does not change while the app is open.
+- All the texts are in the [reference](../../reference/#wjpdftexts).
+
+## What stays with the app
+
+The toolbar shows no message and no question. The password and the errors go to the app, with `(passwordRequired)` and `(failed)` of the viewer, and `(downloadFailed)` of the toolbar.

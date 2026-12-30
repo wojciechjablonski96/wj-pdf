@@ -71,7 +71,8 @@ jobs:
           name: playwright-report
           path: playwright-report/
 
-  # The examples with the packed library, served from a folder, in Chromium, Firefox and WebKit.
+  # The site and its examples with the packed library, served from a folder, in Chromium, Firefox and
+  # WebKit.
   examples:
     runs-on: ${{ fromJSON((github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && '"ubuntu-latest"' || '["self-hosted","podman"]') }}
     timeout-minutes: 20
@@ -81,9 +82,13 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            projects/wj-pdf-docs/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run build:examples
+      - run: npm ci --prefix projects/wj-pdf-docs
+      - run: npm run build:docs
       - run: npm run test:examples
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

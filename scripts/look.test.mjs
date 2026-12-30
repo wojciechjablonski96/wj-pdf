@@ -1,4 +1,4 @@
-// The look is described in three places: the styles, the README and the theme file.
+// The look is described in three places: the styles, the site and the theme file.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -37,8 +37,9 @@ test('the property of both components has the same default in both', () => {
   assert.equal(viewer[1], toolbar[1]);
 });
 
-test('the README has all the properties, and no other', () => {
-  const rows = namesIn(read('README.md'), /^\| `--(wj-pdf-[a-z-]+)`/gm).sort();
+test('the site has all the properties, and no other', () => {
+  const page = read('../wj-pdf-docs/src/content/docs/look/colours.mdx');
+  const rows = namesIn(page, /^\| `--(wj-pdf-[a-z-]+)`/gm).sort();
   assert.deepEqual(rows, used);
 });
 

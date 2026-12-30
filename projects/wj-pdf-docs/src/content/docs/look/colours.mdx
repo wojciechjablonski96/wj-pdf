@@ -1,0 +1,49 @@
+---
+title: Colours and shapes
+description: The CSS properties of the viewer and of its toolbar, light and dark.
+---
+
+import Example from '../../../components/Example.astro';
+
+The look is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest with CSS properties, on the viewer, on the toolbar, or on any parent of the two.
+
+<Example name="look" title="A document in three looks, light and dark" />
+
+```css
+wj-pdf-viewer {
+  --wj-pdf-background: #fafafa;
+  --wj-pdf-page-shadow: none;
+}
+```
+
+A colour can have two values, for light and for dark: `light-dark(#dfe8df, #16211a)`.
+
+## The viewer
+
+| Property                         | What it changes                                                                   | Default, light and dark                              |
+| :------------------------------- | :-------------------------------------------------------------------------------- | :--------------------------------------------------- |
+| `--wj-pdf-background`            | What is around the pages                                                          | `#e9e9ee`, `#1b1b1f`                                 |
+| `--wj-pdf-page-border-color`     | The edge of a page                                                                | `#0000001a`, `#ffffff1f`                             |
+| `--wj-pdf-page-shadow`           | The shadow of a page, a `box-shadow`                                              | Two soft shadows, stronger in dark                   |
+| `--wj-pdf-page-border-radius`    | The corners of a page                                                             | `2px`                                                |
+| `--wj-pdf-page-waiting-color`    | The light on a page that waits for its drawing                                    | `#e4e4ea`                                            |
+| `--wj-pdf-selection-background`  | The selected text. The letters stay dark under any colour                         | `rgb(59 91 169 / 30%)`                               |
+| `--wj-pdf-scrollbar-color`       | The scrollbar, a `scrollbar-color`: thumb, then track                             | `#80808a`, `#70707a`, on a transparent track         |
+| `--wj-pdf-link-hover-background` | A link under the pointer                                                          | `rgb(59 91 169 / 12%)`                               |
+| `--wj-pdf-focus-ring-color`      | The ring around the viewer, a link or a command, when the keyboard is there       | `#3b5ba9`, `#a9c0f5`. Around a link always the first |
+
+## The toolbar
+
+| Property                             | What it changes                                                   | Default, light and dark  |
+| :----------------------------------- | :---------------------------------------------------------------- | :----------------------- |
+| `--wj-pdf-toolbar-background`        | The toolbar and its menu                                          | `#f9f9fb`, `#2b2a33`     |
+| `--wj-pdf-toolbar-color`             | Its texts and its icons. What is off has 40 % of it               | `#1b1b1f`, `#ececf1`     |
+| `--wj-pdf-toolbar-border-color`      | Its lower edge, and the edges of the field, the list and the menu | `#cfcfd8`, `#4a4a55`     |
+| `--wj-pdf-toolbar-hover-background`  | A command under the pointer                                       | `#0000000f`, `#ffffff17` |
+| `--wj-pdf-toolbar-active-background` | A command that is pressed, or whose menu is open                  | `#dbe3f6`, `#3a4668`     |
+| `--wj-pdf-toolbar-field-background`  | The page field and the zoom list                                  | `#fff`, `#1f1f26`        |
+| `--wj-pdf-progress-color`            | The line that shows how much of the document has arrived          | `#3b5ba9`, `#a9c0f5`     |
+
+When the system forces its colours, they win over these. Only the paper, its corners and the light of a page that waits stay.
+
+With `provideCssVarNamespacing()`, write `--global--wj-pdf-background` in the styles and the templates of a component. In the global styles the names do not change.

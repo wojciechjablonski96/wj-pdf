@@ -1,0 +1,52 @@
+---
+title: Where a document comes from
+description: An address, a request with headers or cookies, or bytes that the app already has.
+---
+
+import Example from '../../../components/Example.astro';
+
+`src` is an address, a request, or the bytes of a file. `null` closes the document.
+
+```html
+<wj-pdf-viewer src="/report.pdf" />
+```
+
+A new value closes the document that is open and opens the other one, from its first page. The zoom and the rotation stay. An address follows the `<base>` of the page.
+
+## With headers or cookies
+
+```ts
+readonly src = computed<WjPdfSource>(() => ({
+  url: '/api/reports/7',
+  headers: { Authorization: `Bearer ${this.token()}` },
+}));
+```
+
+- `withCredentials: true` sends the cookies to another origin too.
+- You can make a new object each time: only its content counts, and the same content does not open the document again.
+- When the server answers to `Range` requests, the pages that the reader looks at arrive first, and the viewer goes on asking for parts of the file while the document is open. The address and the headers must
+  be good for that long.
+
+The interceptors of `HttpClient` do not see these requests. If yours do something that headers cannot, read the file yourself.
+
+## The bytes
+
+The app reads the file as it wants, and gives a `Uint8Array`:
+
+<Example name="bytes" title="A document that a service of the app has read" />
+
+The viewer does not change them, and does not compare them: another array is another document, even with the same bytes in it.
+`getData()` gives back the bytes of the open document, from wherever it came.
+
+A file that the reader chooses is a case of this one: the [toolbar](../../toolbar/ready/#open-a-file) has a command for it.
+
+## While it opens
+
+`status()` is `'idle'`, `'loading'`, `'password'`, `'ready'` or `'failed'`. `progress()` goes from 0 to 1, or is `null` when the size of the file is not known. `(loaded)` gives the number of pages, and `pageCount()` has it too.
+
+```html
+<wj-pdf-viewer #viewer src="/report.pdf" />
+@if (viewer.status() === 'loading') {
+  <p>Opening the report…</p>
+}
+```

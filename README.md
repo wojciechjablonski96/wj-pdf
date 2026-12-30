@@ -5,8 +5,9 @@ draws the pages; the DOM and the state are ours, with no iframe. React and Vue a
 
 Nothing is published yet. The Angular component shows a document, scrolls, zooms, and lets the reader select and copy the text:
 
-- [How to use it](projects/wj-pdf/README.md)
-- [Examples](projects/wj-pdf-examples/src/app): an app with one page for each. `npm run pack:pdf`, then `npx ng serve examples`
+- [How to use it](projects/wj-pdf/README.md), in short
+- [The site](projects/wj-pdf-docs/README.md): the guide, with its live examples. `npm ci --prefix projects/wj-pdf-docs` once, then `npm run start:docs`
+- [Examples](projects/wj-pdf-examples/src/app): the app that the site shows, with one page for each
 - [Plan](docs/wj-pdf-plan.md): design, milestones and steps
 - [Spike](docs/analysis/spike): the throwaway prototype behind the numbers in the plan
 

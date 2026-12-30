@@ -1,0 +1,83 @@
+---
+import { Code, LinkButton } from '@astrojs/starlight/components';
+
+const { title, tagline } = Astro.locals.starlightRoute.entry.data.hero!;
+const PACKAGE = '@wojciechjablonski/pdf-viewer-angular';
+const REPOSITORY = 'https://github.com/wojciechjablonski96/wj-pdf';
+---
+
+<div class="home">
+  {/* The skip link of Starlight leads here. */}
+  <h1 id="_top">{title}</h1>
+  <p class="tagline">{tagline}</p>
+  <div class="start">
+    <Code code={`npm install ${PACKAGE} pdfjs-dist@6`} lang="sh" frame="none" wrap />
+    <p class="note">Not on npm yet: the first release is being prepared.</p>
+    <div class="links">
+      <LinkButton href="start/install/" icon="right-arrow">Install and show a PDF</LinkButton>
+      <LinkButton href={REPOSITORY} variant="minimal">GitHub</LinkButton>
+    </div>
+  </div>
+</div>
+
+<style>
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem 4rem;
+    padding-block: clamp(1.5rem, 4vw, 3rem) 0.5rem;
+  }
+
+  h1 {
+    max-width: 24ch;
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: clamp(2.125rem, 1.5rem + 2.8vw, 3.5rem);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .tagline {
+    max-width: 34rem;
+    font-size: var(--sl-text-lg);
+    text-wrap: pretty;
+  }
+
+  .start {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .note {
+    font-size: var(--sl-text-sm);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  /* The button that copies the line is there before the pointer is. */
+  .start :global(.copy button) {
+    opacity: 0.75;
+  }
+
+  /* And the line goes on under itself, not under the button. */
+  .start :global(pre) {
+    padding-inline-end: 3rem;
+  }
+
+  @media (min-width: 60rem) {
+    .home {
+      grid-template-columns: minmax(0, 1fr) 30rem;
+    }
+
+    h1 {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

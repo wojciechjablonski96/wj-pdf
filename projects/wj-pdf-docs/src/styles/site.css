@@ -1,0 +1,81 @@
+/* The colours of the viewer's default look. The backgrounds, the texts, the edges and the accent are
+   those of projects/wj-pdf/src/core/viewer.css and toolbar.css: when they change there, change them here.
+   The others are steps between them, for the scale of Starlight. */
+:root {
+  --sl-font: 'Hanken Grotesk Variable';
+
+  /* On each side of a page: the guides, and what is on the page. The rest is for the examples. */
+  --sl-sidebar-width: 15rem;
+  --sl-content-width: 60rem;
+}
+
+/* On paper the colours of Starlight stay, which are dark on white whatever the theme is. */
+@media screen {
+  :root {
+    --sl-color-accent-low: #1f2a47;
+    --sl-color-accent: #4f74cc;
+    --sl-color-accent-high: #a9c0f5;
+    --sl-color-white: #fff;
+    --sl-color-gray-1: #ececf1;
+    --sl-color-gray-2: #bcbcc7;
+    --sl-color-gray-3: #8e8e9b;
+    --sl-color-gray-4: #5a5a66;
+    --sl-color-gray-5: #3c3c47;
+    --sl-color-gray-6: #2b2a33;
+    --sl-color-black: #1b1b1f;
+  }
+
+  :root[data-theme='light'] {
+    --sl-color-accent-low: #dbe3f6;
+    --sl-color-accent: #3b5ba9;
+    --sl-color-accent-high: #24396d;
+    --sl-color-white: #1b1b1f;
+    --sl-color-gray-1: #2a2a30;
+    --sl-color-gray-2: #3f3f49;
+    --sl-color-gray-3: #5c5c69;
+    --sl-color-gray-4: #80808a;
+    --sl-color-gray-5: #cfcfd8;
+    --sl-color-gray-6: #ececf1;
+    --sl-color-gray-7: #f9f9fb;
+    --sl-color-black: #fff;
+  }
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
+}
+
+/* Lines of a length that can be read; the examples and the tables take all the room. */
+.sl-markdown-content > :is(p, ul, ol, h2, h3, aside, .sl-heading-wrapper, .sl-steps) {
+  max-width: 44rem;
+}
+
+/* A long name breaks, so the table does not scroll sideways: a table takes no focus to scroll it. */
+@media (width < 72rem) {
+  .sl-markdown-content :is(th, td) code {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* On a phone, room for the columns in place of the space between them. */
+@media (width < 30rem) {
+  .sl-markdown-content :is(th, td):not(:last-child) {
+    padding-inline-end: 0.5rem;
+  }
+}
+
+/* The mark is as tall as the name beside it. */
+.site-title {
+  gap: 0.625rem;
+}
+
+.site-title img {
+  height: 1.75rem;
+}
+
+/* The name of a file stays on one line: the row of tabs scrolls. */
+[role='tab'] {
+  white-space: nowrap;
+}

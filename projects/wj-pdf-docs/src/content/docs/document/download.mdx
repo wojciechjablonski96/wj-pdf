@@ -1,0 +1,30 @@
+---
+title: Download
+description: Give the reader the file as it was opened.
+---
+
+import Example from '../../../components/Example.astro';
+
+`download()` gives the reader the file as it was opened, also when it needs headers or a password, or was given as bytes. The file is not asked for again: the bytes are those of the open document.
+
+```ts
+try {
+  const isSaved = await viewer.download('Report.pdf');
+} catch (error) {
+  // a WjPdfError, as in (failed)
+}
+```
+
+The [toolbar](../../toolbar/ready/) has a command for it:
+
+<Example name="toolbar" title="A document with the toolbar, and its options" />
+
+- It resolves to `false` when there is no open document, or when it is closed before the file is all here.
+- Without a name, it is the one in the address when that ends in `.pdf`, never with what is after the `?`; otherwise `document.pdf`.
+- One at a time: while a download is on its way, and `downloading()` is `true`, a second call gives no second file.
+- When nothing arrives for 30 seconds, it fails with the kind `'network'`. The open document then cannot get the rest of the file, and must be [opened again](../errors/#open-it-again).
+- It needs about three times the size of the file in memory for a moment. For very large files, offer the address of your server instead.
+
+## It cannot be forbidden
+
+An app can have no command for the download, but **the reader can still get the file**: the browser has it, to show it. Who may have a document is for your server to decide.

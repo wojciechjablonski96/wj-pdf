@@ -1,0 +1,24 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import workspace from '../../../../angular.json';
+
+interface Props {
+  /** The option of the build that the page is about. */
+  option: 'assets' | 'optimization';
+}
+
+/** The options that build the examples of this site: what a page says is what runs. */
+const { assets, optimization } = workspace.projects.examples.architect.build.options;
+const pdfjs = assets.find(({ input }) => input === 'node_modules/pdfjs-dist');
+if (!pdfjs) {
+  throw new Error('The examples have no files of pdf.js in angular.json');
+}
+
+const shown = {
+  assets: JSON.stringify(pdfjs, null, 2),
+  optimization: `"optimization": ${JSON.stringify(optimization, null, 2)}`,
+}[Astro.props.option];
+---
+
+<Code code={shown} lang="json" title="angular.json" />

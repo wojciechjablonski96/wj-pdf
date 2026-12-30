@@ -1,0 +1,13 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import page from '../../../wj-pdf-examples/src/index.html?raw';
+
+/** The policy that the examples of this site run with. */
+const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1];
+if (!policy) {
+  throw new Error('The examples have no Content Security Policy');
+}
+---
+
+<Code code={policy.replaceAll('; ', ';\n')} lang="text" />

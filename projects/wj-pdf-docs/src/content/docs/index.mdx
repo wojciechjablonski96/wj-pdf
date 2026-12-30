@@ -1,0 +1,66 @@
+---
+title: wj-pdf
+description: A PDF viewer component for Angular, on the core of pdf.js, with no iframe.
+template: splash
+hero:
+  title: A PDF viewer that is part of your Angular app
+  tagline: One component, with signals and no iframe. pdf.js draws the pages; the page, the zoom, the look and the commands are yours.
+---
+
+import Example from '../../components/Example.astro';
+import Feature from '../../components/Feature.astro';
+
+<Example name="toolbar" title="A document with the toolbar, and its options" height={40} bare />
+
+Scroll, zoom with Ctrl and the wheel, select some text, follow a link of page 2. Then switch the commands off, one by one.
+
+<Feature
+  title="The state is in your signals"
+  href="reading/page-and-zoom/"
+  link="Page, zoom and rotation"
+  example="basic"
+  label="A document, with its page and its zoom outside the viewer"
+  height={30}
+>
+  The page and the zoom are bound both ways: the reader changes them, and so does your app.
+</Feature>
+
+<Feature
+  title="A toolbar, or your own"
+  href="toolbar/own/"
+  link="A toolbar of your own"
+  example="own-toolbar"
+  label="A document with buttons made by the app"
+  height={30}
+>
+  The ready one uses only public members of the viewer, so yours can do all that it does.
+</Feature>
+
+<Feature
+  title="Your colours"
+  href="look/colours/"
+  link="Colours and shapes"
+  example="look"
+  label="A document in three looks, light and dark"
+  height={32}
+>
+  Custom properties for the colours, light and dark, and a theme file for Angular Material 3.
+</Feature>
+
+<Feature
+  title="Documents that are not for everyone"
+  href="document/password/"
+  link="A password"
+  example="password"
+  label="A document that asks for its password"
+  height={20}
+>
+  Headers and cookies for your server, bytes from a service of yours, and files with a password.
+</Feature>
+
+## Before you choose it
+
+- It needs Angular 22.2 or later, and pdf.js 6. It works with signals and without zone.js.
+- Search, the outline, the thumbnails, printing and forms are not there yet. [Limits](start/limits/) says all that is missing, and which browsers were tried.
+- It works with a [Content Security Policy](start/policy/), and the examples of this site run with it.
+- It is free, with the MIT license.

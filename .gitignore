@@ -7,6 +7,10 @@ dist-*/
 /out-tsc
 .angular/
 
+# The site: what Astro writes, and the examples inside it
+/projects/wj-pdf-docs/.astro/
+/projects/wj-pdf-docs/public/examples/
+
 # Node
 node_modules/
 npm-debug.log

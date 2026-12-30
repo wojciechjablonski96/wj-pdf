@@ -1,0 +1,9 @@
+---
+import DefaultHero from '@astrojs/starlight/components/Hero.astro';
+import Home from './Home.astro';
+
+/** The page of an unknown address has a hero too, and keeps the one of Starlight. */
+const isHome = Astro.locals.starlightRoute.id === '';
+---
+
+{isHome ? <Home /> : <DefaultHero />}

@@ -1,4 +1,4 @@
-// Serves the built examples in a folder, as a static host does, and sends no Content Security Policy:
+// Serves the built site in a folder, as a static host does, and sends no Content Security Policy:
 // that of the examples is in their page. node e2e/examples/serve.mjs <folder> <base> <port>
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -15,6 +15,11 @@ const TYPES = {
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
   '.pdf': 'application/pdf',
 };
@@ -23,7 +28,7 @@ const TYPES = {
 function fileOf(pathname) {
   const path = decodeURIComponent(pathname);
   if (!path.startsWith(base)) return null;
-  const file = join(ROOT, path === base ? 'index.html' : path.slice(base.length));
+  const file = join(ROOT, path.slice(base.length), path.endsWith('/') ? 'index.html' : '');
   return file.startsWith(ROOT + sep) ? file : null;
 }
 

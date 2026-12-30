@@ -36,6 +36,9 @@ module.exports = defineConfig([
     'playwright-report/',
     'test-results/',
     '.angular/',
+    '**/.astro/',
+    'projects/wj-pdf-docs/dist/',
+    'projects/wj-pdf-docs/public/examples/',
   ]),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {

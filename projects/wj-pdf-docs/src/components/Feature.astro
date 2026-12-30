@@ -1,0 +1,59 @@
+---
+import Example from './Example.astro';
+
+interface Props {
+  title: string;
+  /** The guide, from the first page, and the words of its link. */
+  href: string;
+  link: string;
+  /** The example, its name for screen readers, and its height in rem. */
+  example: string;
+  label: string;
+  height: number;
+}
+
+const { title, href, link, example, label, height } = Astro.props;
+---
+
+<section class="feature">
+  <div class="words">
+    <h2>{title}</h2>
+    <slot />
+    <p><a href={href}>{link}</a></p>
+  </div>
+  <div class="piece">
+    <Example name={example} title={label} height={height} bare />
+  </div>
+</section>
+
+<style>
+  .feature {
+    display: grid;
+    gap: 1rem 3rem;
+    margin-top: clamp(2.5rem, 6vw, 4.5rem);
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--sl-color-hairline);
+  }
+
+  .words > :global(* + *) {
+    margin-top: 0.75rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--sl-text-2xl);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .piece {
+    min-width: 0;
+    margin: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .feature {
+      grid-template-columns: 16rem minmax(0, 1fr);
+    }
+  }
+</style>

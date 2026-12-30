@@ -119,7 +119,7 @@
             "index": "projects/wj-pdf-examples/src/index.html",
             "styles": ["projects/wj-pdf-examples/src/styles.css"],
             "outputPath": {
-              "base": "dist/examples",
+              "base": "projects/wj-pdf-docs/public/examples",
               "browser": ""
             },
             "tsConfig": "projects/wj-pdf-examples/tsconfig.json",
@@ -146,6 +146,12 @@
                 "output": "pdfjs"
               }
             ]
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            }
           }
         },
         "serve": {
