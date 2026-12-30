@@ -62,7 +62,9 @@ test('it has a link to the web', async () => {
 });
 
 test('it is what its source prints', async () => {
-  const { texts } = await read(await samplePages());
+  const printed = await read(await samplePages());
+  // Each system has fonts of its own, so the lines end at other words, and lose the space there.
+  const words = ({ texts }) => texts.map((text) => text.replaceAll(/\s/g, ''));
 
-  assert.deepEqual(sample.texts, texts);
+  assert.deepEqual(words(sample), words(printed));
 });
