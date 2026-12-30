@@ -85,9 +85,16 @@ export interface CurrentHit {
   /** Its middle. */
   readonly x: number;
   readonly y: number;
+  /** From the top of the document. */
+  readonly down: number;
   readonly width: number;
   readonly height: number;
   readonly isInside: boolean;
+}
+
+/** Not in the window: hits of different pages can come to the same point of it. */
+function isSamePlace(a: CurrentHit, b: CurrentHit): boolean {
+  return Math.abs(a.x - b.x) < 1 && Math.abs(a.down - b.down) < 1;
 }
 
 /** The app of a framework, open in a browser. It knows the names of `viewer.css`, which all share. */
@@ -178,7 +185,7 @@ export class ViewerPage {
     await this.search({ move });
     const isNew = async () => {
       const hit = await this.currentHit();
-      return hit !== null && hit.isInside && JSON.stringify(hit) !== JSON.stringify(before);
+      return hit !== null && hit.isInside && !(before && isSamePlace(hit, before));
     };
     await expect.poll(isNew, { timeout: 10_000 }).toBe(true);
     return (await this.currentHit())!;
@@ -202,7 +209,9 @@ export class ViewerPage {
         left + box.width <= scroller.clientWidth + 1 &&
         top + box.height <= scroller.clientHeight + 1;
       const middle = { x: left + box.width / 2, y: top + box.height / 2 };
-      return { text: live.toString(), ...middle, width: box.width, height: box.height, isInside };
+      const { width, height } = box;
+      const down = scroller.scrollTop + middle.y;
+      return { text: live.toString(), ...middle, down, width, height, isInside };
     });
   }
 
