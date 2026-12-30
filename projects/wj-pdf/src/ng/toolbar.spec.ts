@@ -219,6 +219,22 @@ describe('WjPdfToolbar', () => {
     }
   });
 
+  it('selects the page at the first click, and then lets the reader place the cursor', async () => {
+    const { field } = (await opened((app) => app.page.set(12))).bar;
+    const selected = () => field.value.slice(field.selectionStart!, field.selectionEnd!);
+    // As WebKit does: it puts the cursor where the click is, after the focus.
+    const click = () => {
+      field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      field.focus();
+      field.setSelectionRange(1, 1);
+      field.click();
+    };
+    click();
+    expect(selected()).toBe('12');
+    click();
+    expect(selected()).toBe('');
+  });
+
   it('keeps Esc for itself only when it has something to undo or to close', async () => {
     const { bar } = await opened();
     // The dialogs of Angular Material listen to the key, and do not ask who has used it.

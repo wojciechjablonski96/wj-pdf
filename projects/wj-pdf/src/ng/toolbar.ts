@@ -60,6 +60,9 @@ export class WjPdfToolbar {
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
 
+  /** The press of the pointer that is going on, or was the last, is what gives the focus to the field. */
+  private isEntering = false;
+
   /** @internal */
   protected readonly rules = new Toolbar(this.viewer);
   /** @internal */
@@ -91,6 +94,19 @@ export class WjPdfToolbar {
   /** @internal */
   protected percentText(percent: number): string {
     return this.percentages.format(percent / 100);
+  }
+
+  /** @internal */
+  protected pressField(field: HTMLInputElement): void {
+    this.isEntering = !field.matches(':focus');
+  }
+
+  /** @internal */
+  protected clickField(field: HTMLInputElement): void {
+    // WebKit puts the cursor where the click is, after the focus has selected the page.
+    if (this.isEntering && field.selectionStart === field.selectionEnd) {
+      field.select();
+    }
   }
 
   /** @internal */
