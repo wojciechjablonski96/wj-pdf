@@ -253,7 +253,7 @@ there must be looked at.
 
 - D15, new: the decisions of the owner.
 - Step 9, "Files" and "Do": add `core/selection.ts`, the focus of K7, and that internal links do not open a new tab.
-- Step 13: the outline shares `core/destinations.ts`. It goes on calling `goTo` (D12), and decides by itself about the focus.
+- Step 13: the outline shares `core/destinations.ts`. It goes to its entries with `outline.goTo` ([O1](13-outline.md)), and decides by itself about the focus.
 - Step 15: the order of `Tab` between far links, and after a link is followed (K7).
 - Risks, "Hostile PDFs": add the limits of K1, and that `unsafeUrl` is never read.
 

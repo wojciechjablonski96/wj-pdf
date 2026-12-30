@@ -127,7 +127,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   browser page, and each viewer adds and removes its own ranges. The search reads the text out of the queue of the drawings, but waits for them, at most half a second
   for each page, unless the reader is going to a hit.
 - **D12. Toolbar, outline and thumbnails are separate components.** They take the viewer as input (`[viewer]="viewer"`), and
-  use only its public members. An app that does not use them does not download them.
+  use only its public members. An app that does not use them does not download them. `viewer.outline` reads the outline only when it is asked. The reasons are in
+  [the analysis](analysis/13-outline.md).
 - **D13. One package per framework.** `@wojciechjablonski/pdf-viewer-angular`, then `pdf-viewer-react`
   and `pdf-viewer-vue`. Each contains the
   shared source; there is no shared npm package. This is #796 D5.
@@ -471,18 +472,20 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 13: Outline
 
 - **Depends on:** 11, its first three parts.
-- **Files:** `core/outline.ts`, `ng/outline.ts`, `public-api.ts`, `e2e/contract/outline.spec.ts`.
-- **Do:** `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), with `core/destinations.ts`. `Enter` calls `goTo`; where the focus goes then is decided here. The entry of the current page is marked. The toolbar gets its button; the state open or closed, which
-  the app can bind (D18), is decided here for the thumbnails too.
+- **Files:** in [the analysis](analysis/13-outline.md).
+- **Do:** `viewer.outline` with `status`, `entries`, `current`, `load()`, `pageOf(entry)` and `goTo(entry)`. `<wj-pdf-outline [viewer]>` as an ARIA tree (D12), whose open branches the app can bind with
+  `openEntries`. `Enter` calls `outline.goTo`, and the focus stays in the tree. The entry of the current page is marked. The toolbar gets the button of the side panel, with the command `sidePanel`, off by default, and
+  `sidePanelOpen`, which serves the thumbnails too.
 - **Fixtures:** nested entries, an entry without destination.
 - **Test:** each fixture; a document without outline; arrow keys, Home, End and Enter.
-- **Done when:** the contract tests pass.
+- **Done when:** the contract tests pass, and 20,000 rows are laid out in 500 ms, measured by hand as in the analysis.
 
 ### Step 14: Thumbnails
 
-- **Depends on:** 11, its first three parts.
+- **Depends on:** 13.
 - **Files:** `core/thumbnails.ts`, `core/render-queue.ts`, `ng/thumbnails.ts`, `public-api.ts`, `e2e/contract/thumbnails.spec.ts`.
-- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16). The toolbar gets its button.
+- **Do:** `<wj-pdf-thumbnails [viewer]>`, a virtual list (D12). Its drawings use the viewer's queue at the lower priority of D5, and follow `rotation` (D16). The side panel of
+  [the mock](analysis/49-toolbar/later.png), with a tab for the outline and one for the thumbnails, over the `sidePanelOpen` of step 13.
 - **Test:** 500 pages with a limited number of thumbnails mounted; the current page is marked and scrolled into view; pages are drawn first.
 - **Done when:** the contract tests pass, and in the bench the median first ink of the viewer is within 10 % of that without thumbnails.
 
@@ -490,7 +493,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 - **Depends on:** 12, 13, 14.
 - **Files:** `core/struct-tree.ts`, `core/texts.ts`, `core/texts-it.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
-- **Do:** a label for the document and for each page; keyboard scrolling; the order of `Tab` between far links, and after a link is followed (D15); `Ctrl+A` when the viewer has the focus; the structure tree of tagged
+- **Do:** a label for the document and for each page; keyboard scrolling; the order of `Tab` between far links, after a link is followed (D15), and from the outline to the document; `Ctrl+A` when the viewer has the focus; the structure tree of tagged
   PDFs, with marked content in the text layer; the keys of these parts in the texts, which exist since the toolbar.
 - **Fixtures:** a tagged document with headings, a list and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.
@@ -509,7 +512,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 - **Depends on:** 15.
 - **Files:** `core/text-layer.ts`, `core/search.ts`, `core/viewer.css`, `e2e/contract/rtl.spec.ts`.
-- **Do:** selection and search in Arabic and Hebrew documents, and a viewer inside a page with `dir="rtl"`. The pages still go from top to
+- **Do:** selection and search in Arabic and Hebrew documents, and a viewer inside a page with `dir="rtl"`, with the keys Right and Left of the outline. The pages still go from top to
   bottom.
 - **Fixtures:** one Arabic and one Hebrew document.
 - **Test:** the copied text is in reading order; a word is found; scrolling and links work inside `dir="rtl"`.
