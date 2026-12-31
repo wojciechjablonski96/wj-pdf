@@ -13,33 +13,6 @@
     />
     Put it where I click
   </label>
-  <button
-    type="button"
-    [attr.aria-pressed]="viewer.notes.tool() === 'highlight'"
-    [disabled]="!ready()"
-    (click)="take('highlight')"
-  >
-    Highlight
-  </button>
-  <button
-    type="button"
-    [attr.aria-pressed]="viewer.notes.tool() === 'text'"
-    [disabled]="!ready()"
-    (click)="take('text')"
-  >
-    Write
-  </button>
-  <button
-    type="button"
-    [attr.aria-pressed]="viewer.notes.tool() === 'drawing'"
-    [disabled]="!ready()"
-    (click)="take('drawing')"
-  >
-    Draw
-  </button>
-  <button type="button" [disabled]="!viewer.notes.canUndo()" (click)="viewer.notes.undo()">
-    Undo
-  </button>
   <span role="status">{{ told() }}</span>
 </form>
 <div aria-label="Notes" class="example-bar" role="group">
@@ -47,4 +20,5 @@
     <button type="button" (click)="viewer.notes.goTo(note.id)">{{ title(note) }}</button>
   }
 </div>
+<wj-pdf-toolbar [commands]="{ notes: ready() }" [viewer]="viewer" />
 <wj-pdf-viewer #viewer src="sample.pdf" (click)="put(words, $event)" (loaded)="load()" />

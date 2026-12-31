@@ -110,6 +110,19 @@
   </div>
 
   <div class="wj-pdf-toolbar-zone wj-pdf-toolbar-end">
+    @if (shown().notes) {
+      @defer (on immediate) {
+        <wj-pdf-note-buttons
+          [format]="format"
+          [percentText]="percentText"
+          [rules]="notes"
+          [texts]="texts()"
+        />
+      }
+      @if (shown().fullscreen || shown().download) {
+        <span class="wj-pdf-toolbar-line wj-pdf-toolbar-roomy"></span>
+      }
+    }
     @if (shown().fullscreen) {
       <button
         class="wj-pdf-toolbar-button wj-pdf-toolbar-wide"

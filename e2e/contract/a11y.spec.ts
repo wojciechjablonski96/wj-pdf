@@ -37,6 +37,15 @@ for (const scheme of ['light', 'dark']) {
       expect(await problemsOf(page)).toEqual([]);
     });
 
+    test('in the tools for the notes', async ({ page, viewer }) => {
+      await viewer.start({ commands: { notes: true } });
+      await viewer.read({ src: LINKS, zoom: 1, toolbar: true });
+      await viewer.drawnWithText(1);
+      await button(page, 'Draw').click();
+      await expect(page.getByRole('slider', { name: 'Thickness' })).toBeVisible();
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
     test('in the side panel', async ({ page, viewer }) => {
       await viewer.read({ src: OUTLINE, zoom: 1, toolbar: true, sidePanelOpen: true });
       await expect(page.locator('.wj-pdf-thumbnails canvas').first()).toBeVisible();

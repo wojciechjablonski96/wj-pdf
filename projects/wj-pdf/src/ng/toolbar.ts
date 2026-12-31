@@ -19,10 +19,13 @@ import {
 import { shownCommands, type WjPdfCommands } from '../core/commands';
 import type { WjPdfError } from '../core/errors';
 import { FullScreen } from '../core/full-screen';
+import { NoteCommands } from '../core/note-commands';
+import type { WjPdfNoteTool } from '../core/note-types';
 import { SearchRules } from '../core/search-rules';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
 import { injectLocale } from './locale';
+import { NoteButtons } from './note-buttons';
 import { WJ_PDF_CONFIG } from './provide';
 import { SearchBar } from './search-bar';
 import { injectTexts, readIn } from './texts';
@@ -33,12 +36,12 @@ import { watchIn } from './watch';
 let toolbars = 0;
 
 /**
- * The commands of a viewer: side panel, search, page, zoom, rotation, full screen, download. It is optional: it uses only
- * the public members of the viewer, so an app can have a toolbar of its own instead.
+ * The commands of a viewer: side panel, search, page, zoom, notes, rotation, full screen, download. It is optional: it
+ * uses only the public members of the viewer, so an app can have a toolbar of its own instead.
  */
 @Component({
   selector: 'wj-pdf-toolbar',
-  imports: [Icon, SearchBar],
+  imports: [Icon, NoteButtons, SearchBar],
   templateUrl: './toolbar.html',
   styleUrl: '../core/toolbar.css',
   // The styles are shared with the toolbars of the other frameworks, and use class names only.
@@ -48,7 +51,7 @@ let toolbars = 0;
     class: 'wj-pdf-toolbar',
     role: 'group',
     '[attr.aria-label]': 'texts().toolbar',
-    '(keydown.escape)': 'keepEscape($event)',
+    '(keydown)': 'press($event)',
   },
 })
 export class WjPdfToolbar {
@@ -65,6 +68,8 @@ export class WjPdfToolbar {
   readonly fileName = input<string | null>(null);
   /** Whether the downloaded file has the notes that are shown, if there are any. */
   readonly downloadNotes = input(true);
+  /** The tools of the command `notes`, in this order. Without them, all. */
+  readonly noteTools = input<readonly WjPdfNoteTool[] | null>(null);
   /** Whether the search bar is open. Without the command `search` it is always `false`. */
   readonly searchOpen = model(false);
   /**
@@ -86,6 +91,7 @@ export class WjPdfToolbar {
   private readonly numbers = new Intl.NumberFormat(this.locale);
   private readonly percentages = new Intl.NumberFormat(this.locale, { style: 'percent' });
 
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
   private readonly searchBar = viewChild(SearchBar);
@@ -99,7 +105,11 @@ export class WjPdfToolbar {
   /** @internal */
   protected readonly search = new SearchRules(this.viewer, this.searchOpen);
   /** @internal */
+  protected readonly notes = new NoteCommands(this.viewer, this.noteTools);
+  /** @internal */
   protected readonly format = (value: number) => this.numbers.format(value);
+  /** @internal */
+  protected readonly percentText = (percent: number) => this.percentages.format(percent / 100);
   /** @internal */
   protected readonly fullScreen = new FullScreen(this.fullscreenElement);
   /** @internal */
@@ -155,11 +165,6 @@ export class WjPdfToolbar {
    */
   openSearch(): void {
     untracked(() => this.searchBar()?.open());
-  }
-
-  /** @internal */
-  protected percentText(percent: number): string {
-    return this.percentages.format(percent / 100);
   }
 
   /** @internal */
@@ -222,10 +227,15 @@ export class WjPdfToolbar {
   }
 
   /** @internal */
-  protected keepEscape(event: Event): void {
-    // The browser closes the menu by itself, and only the menu.
-    if (this.menu()?.nativeElement.matches(':popover-open')) {
+  protected press(event: KeyboardEvent): void {
+    const isMenuOpen = !!this.element.nativeElement.querySelector(
+      '.wj-pdf-toolbar-menu:popover-open',
+    );
+    if (event.key === 'Escape' && isMenuOpen) {
+      // The browser closes the menu by itself, and only the menu.
       event.stopPropagation();
+    } else if (this.shown().notes) {
+      this.notes.press(event);
     }
   }
 

@@ -52,6 +52,19 @@ export interface WjPdfTexts {
   readonly thumbnails: string;
   /** The name of a thumbnail, for screen readers. */
   readonly thumbnail: (page: string) => string;
+  /** The button that opens the tools for the notes, where the toolbar is narrow. */
+  readonly notes: string;
+  /** The buttons that take a tool for the notes. */
+  readonly highlightTool: string;
+  readonly textTool: string;
+  readonly drawingTool: string;
+  /** What a new note begins with. */
+  readonly noteColor: string;
+  readonly noteThickness: string;
+  readonly noteOpacity: string;
+  readonly noteSize: string;
+  readonly undo: string;
+  readonly redo: string;
   /** The name of the outline, and of its tab. */
   readonly outline: string;
   readonly noOutline: string;
@@ -228,6 +241,16 @@ const english = (): WjPdfTexts => ({
   sidePanel: 'Side panel',
   thumbnails: 'Pages',
   thumbnail: (page) => `Page ${page}`,
+  notes: 'Notes',
+  highlightTool: 'Highlight',
+  textTool: 'Write',
+  drawingTool: 'Draw',
+  noteColor: 'Colour',
+  noteThickness: 'Thickness',
+  noteOpacity: 'Opacity',
+  noteSize: 'Size',
+  undo: 'Undo',
+  redo: 'Redo',
   outline: 'Outline',
   noOutline: 'This document has no outline',
   outlineFailed: 'The outline cannot be read',

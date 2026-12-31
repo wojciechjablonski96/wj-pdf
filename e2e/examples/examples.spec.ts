@@ -274,7 +274,7 @@ test('place: begins from the first page when what is kept is not good', async ({
 });
 
 /** What the example of the notes says: the viewer has a status of its own, for screen readers. */
-const told = (page: Page) => page.locator('[role="status"]:not(.wj-pdf-spoken)');
+const told = (page: Page) => page.locator('.example-bar [role="status"]');
 
 test('notes: are saved by themselves, and come back', async ({ example, page }) => {
   await example.open('notes');

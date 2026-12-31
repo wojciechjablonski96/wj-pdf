@@ -16,6 +16,11 @@ export interface WjPdfCommands {
   readonly zoom?: boolean;
   /** The two turns. On by default. */
   readonly rotation?: boolean;
+  /**
+   * The tools for the notes, the undo and the redo. Off by default: what the reader writes is lost, if
+   * the app does not save it.
+   */
+  readonly notes?: boolean;
   /** Needs the `fullscreenElement` of the toolbar, and a browser that allows it. On by default. */
   readonly fullscreen?: boolean;
   /** On by default. */
@@ -32,6 +37,7 @@ const DEFAULTS: ShownCommands = {
   page: true,
   zoom: true,
   rotation: true,
+  notes: false,
   fullscreen: true,
   download: true,
   openFile: false,
@@ -49,6 +55,7 @@ export function shownCommands(
     page: isShown('page'),
     zoom: isShown('zoom'),
     rotation: isShown('rotation'),
+    notes: isShown('notes'),
     fullscreen: isShown('fullscreen'),
     download: isShown('download'),
     openFile: isShown('openFile'),

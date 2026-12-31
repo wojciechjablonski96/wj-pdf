@@ -462,6 +462,16 @@ never be deleted when its replacement is not written.
 - New texts, in English and Italian, and new `--wj-pdf-*` properties. The engine takes the few it needs, such as the name of the first layer, from the texts of the viewer.
 - The look is chosen by the owner on a picture, before steps C and D.
 
+**As built in the first part of D1** (the owner chose look A on the pictures: one toolbar, not a second bar for the notes):
+
+- The tools, the undo and the redo are at the end of the toolbar, before the full screen. Under 1000 px of the toolbar there is one button for all, and its menu has the tools with their names.
+- Under the button of the tool in use there is what a new note begins with, for that tool only: `notes.style` is written at once. It opens when the reader takes the tool, not when the app does, and closes at the first press on the page, which already draws or writes.
+- The highlighter has the colour only: it marks text, so it has no thickness, which the picture showed.
+- With the keyboard the text tool opens its field on the page, so the choices stay closed: the arrow down on the button opens them.
+- The lines on the numbers are narrower than what a note can have: size from 6 to 72, thickness from 1 to 20, opacity from 10 %. A value of the app outside of them stays, until the reader moves the line.
+- The keys of the undo, and `Escape` for the tool, work in the whole toolbar when the command `notes` is on. In its fields they are of the field.
+- The buttons come with `@defer`: an app without them does not download them.
+
 ### W13. What is downloaded
 
 The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The first

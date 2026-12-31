@@ -1,0 +1,108 @@
+@for (tool of rules().tools(); track tool) {
+  <button
+    class="wj-pdf-toolbar-button wj-pdf-toolbar-tool wj-pdf-toolbar-roomy"
+    type="button"
+    [attr.aria-disabled]="!rules().isReady()"
+    [attr.aria-expanded]="rules().inUse() === tool ? isLookOpen() : null"
+    [attr.aria-label]="texts()[rules().text(tool)]"
+    [attr.aria-pressed]="rules().inUse() === tool"
+    [title]="texts()[rules().text(tool)]"
+    (click)="take($event, tool)"
+    (keydown.arrowDown)="openLook($event, tool)"
+  >
+    <wj-pdf-icon [name]="rules().icon(tool)" />
+  </button>
+  @if (rules().inUse() === tool) {
+    <div
+      #look
+      class="wj-pdf-toolbar-menu wj-pdf-toolbar-look wj-pdf-toolbar-roomy"
+      popover
+      role="group"
+      [attr.aria-label]="texts()[rules().text(tool)]"
+      (toggle)="isLookOpen.set($event.newState === 'open')"
+    >
+      <wj-pdf-note-look
+        [format]="format()"
+        [percentText]="percentText()"
+        [rules]="rules()"
+        [texts]="texts()"
+      />
+    </div>
+  }
+}
+@if (rules().tools().length > 0) {
+  <span class="wj-pdf-toolbar-line wj-pdf-toolbar-roomy"></span>
+}
+<button
+  class="wj-pdf-toolbar-button wj-pdf-toolbar-roomy"
+  type="button"
+  [attr.aria-disabled]="!rules().canUndo()"
+  [attr.aria-label]="texts().undo"
+  [title]="texts().undo"
+  (click)="rules().undo()"
+>
+  <wj-pdf-icon name="undo" />
+</button>
+<button
+  class="wj-pdf-toolbar-button wj-pdf-toolbar-roomy"
+  type="button"
+  [attr.aria-disabled]="!rules().canRedo()"
+  [attr.aria-label]="texts().redo"
+  [title]="texts().redo"
+  (click)="rules().redo()"
+>
+  <wj-pdf-icon name="redo" />
+</button>
+
+<button
+  class="wj-pdf-toolbar-button wj-pdf-toolbar-tight"
+  type="button"
+  [attr.aria-label]="name()"
+  [attr.popovertarget]="menuId"
+  [class.wj-pdf-toolbar-on]="rules().inUse()"
+  [title]="name()"
+>
+  <wj-pdf-icon [name]="icon()" />
+</button>
+<div #menu class="wj-pdf-toolbar-menu wj-pdf-toolbar-tight" popover [id]="menuId">
+  @for (tool of rules().tools(); track tool) {
+    <button
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+      type="button"
+      [attr.aria-disabled]="!rules().isReady()"
+      [attr.aria-pressed]="rules().inUse() === tool"
+      (click)="take($event, tool)"
+    >
+      <wj-pdf-icon [name]="rules().icon(tool)" />{{ texts()[rules().text(tool)] }}
+    </button>
+  }
+  @if (rules().inUse()) {
+    <hr class="wj-pdf-toolbar-rule" />
+    <wj-pdf-note-look
+      [format]="format()"
+      [percentText]="percentText()"
+      [rules]="rules()"
+      [texts]="texts()"
+    />
+  }
+  @if (rules().tools().length > 0) {
+    <hr class="wj-pdf-toolbar-rule" />
+  }
+  <button
+    class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+    type="button"
+    [attr.aria-disabled]="!rules().canUndo()"
+    (click)="rules().undo()"
+  >
+    <wj-pdf-icon name="undo" />{{ texts().undo }}
+  </button>
+  <button
+    class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+    type="button"
+    [attr.aria-disabled]="!rules().canRedo()"
+    (click)="rules().redo()"
+  >
+    <wj-pdf-icon name="redo" />{{ texts().redo }}
+  </button>
+</div>
+<span class="wj-pdf-toolbar-spoken" role="status">{{ spoken() }}</span>

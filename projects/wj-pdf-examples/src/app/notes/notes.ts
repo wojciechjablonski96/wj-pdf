@@ -1,9 +1,5 @@
 import { Component, computed, effect, signal, viewChild } from '@angular/core';
-import {
-  WjPdfViewer,
-  type WjPdfNote,
-  type WjPdfNoteTool,
-} from '@wojciechjablonski/pdf-viewer-angular';
+import { WjPdfToolbar, WjPdfViewer, type WjPdfNote } from '@wojciechjablonski/pdf-viewer-angular';
 
 import { keepNotes, readNotes } from './saved-notes';
 
@@ -15,10 +11,10 @@ const MARGIN = 36;
 /** `pageSize()` is in CSS pixels, 96 to an inch, and the places of the notes in points, 72 to an inch. */
 const POINTS = 72 / 96;
 
-/** Notes made with `viewer.notes` only. They are saved a moment after each change. */
+/** Notes made with the toolbar, and with `viewer.notes`. They are saved a moment after each change. */
 @Component({
   selector: 'example-notes',
-  imports: [WjPdfViewer],
+  imports: [WjPdfToolbar, WjPdfViewer],
   templateUrl: './notes.html',
 })
 export class Notes {
@@ -72,11 +68,6 @@ export class Notes {
     if (!this.placing()) return;
     const place = this.viewer().notes.placeAt(event.clientX, event.clientY);
     if (place) this.add(words, place);
-  }
-
-  /** Takes a tool, or puts it down. The highlighter also marks what is already selected. */
-  protected take(wanted: WjPdfNoteTool): void {
-    this.viewer().notes.tool.update((tool) => (tool === wanted ? null : wanted));
   }
 
   protected title(note: WjPdfNote): string {

@@ -7,20 +7,21 @@ const USUAL = {
   page: true,
   zoom: true,
   rotation: true,
+  notes: false,
   fullscreen: true,
   download: true,
   openFile: false,
 };
 
 describe('shownCommands', () => {
-  it('has all of them but the side panel and the files of the reader, when nobody says anything', () => {
+  it('has all but the side panel, the notes and the files of the reader, when nobody says anything', () => {
     expect(shownCommands(null, undefined)).toEqual(USUAL);
     expect(shownCommands({}, {})).toEqual(USUAL);
   });
 
   it('asks the toolbar first, then the app, one by one', () => {
     const shown = shownCommands(
-      { page: true, zoom: false, openFile: true, sidePanel: true },
+      { page: true, zoom: false, notes: true, openFile: true, sidePanel: true },
       { search: false, page: false, rotation: false, download: false, fullscreen: false },
     );
     expect(shown).toEqual({
@@ -29,6 +30,7 @@ describe('shownCommands', () => {
       page: true,
       zoom: false,
       rotation: false,
+      notes: true,
       fullscreen: false,
       download: false,
       openFile: true,

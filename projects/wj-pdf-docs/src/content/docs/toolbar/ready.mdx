@@ -1,11 +1,11 @@
 ---
 title: The toolbar
-description: A ready toolbar for the search, the page, the zoom, the turn, the full screen and the download.
+description: A ready toolbar for the search, the page, the zoom, the turn, the notes, the full screen and the download.
 ---
 
 import Example from '../../../components/Example.astro';
 
-`<wj-pdf-toolbar>` has the commands for the search, the page, the zoom, the turn, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
+`<wj-pdf-toolbar>` has the commands for the search, the page, the zoom, the turn, the notes, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
 
 <Example name="toolbar" title="A document with the toolbar, and its options" />
 
@@ -34,11 +34,11 @@ import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular
 export class App {}
 ```
 
-Under 760 px of its own width it has fewer buttons: the side panel, the search, the page field, the zoom list and the menu stay.
+Under 1000 px of its own width one button opens all the tools for the notes. Under 760 px it has fewer buttons: the side panel, the search, the page field, the zoom list, the notes and the menu stay.
 
 ## Which commands
 
-`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile` and `sidePanel`.
+`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `notes`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`, `sidePanel` and `notes`.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -113,6 +113,22 @@ export class App {
 ```
 
 An app with a search of its own turns the command off, with `{ search: false }`. Then `openSearch()` does nothing: do not take `Ctrl+F` from the browser for it.
+
+## The notes
+
+With `{ notes: true }` there are a button for each tool, the undo and the redo. They are off until you ask, because what the reader writes is lost if your app does not [save it](../../reading/notes/#saving-and-applying-again).
+
+```html
+<wj-pdf-toolbar [viewer]="viewer" [commands]="{ notes: true }" [noteTools]="['highlight', 'drawing']" />
+```
+
+- A press takes a tool, and shows what a new note begins with: the colour, the size of a text, the thickness and the opacity of a line. A second press, or `Escape`, puts it down. The arrow down shows it again, for the tool in use.
+- **`[noteTools]`** says which tools there are, and in which order: `'highlight'`, `'text'` and `'drawing'`. Without it, all. With an empty list only the undo and the redo stay.
+- The buttons and your app use the same signals: `viewer.notes.tool` and `viewer.notes.style`.
+- The keys of the undo work in the toolbar too, but not in its fields.
+- An app that does not turn them on does not download them.
+
+The downloaded file has the notes that are shown. With `[downloadNotes]="false"` it is as it was.
 
 ## Full screen
 

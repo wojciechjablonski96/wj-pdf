@@ -77,6 +77,7 @@ Methods:
 | `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
 | `[downloadNotes]`     | `boolean`               | `true`   | Whether the downloaded file has the [notes](../reading/notes/#a-pdf-with-the-notes) that are shown      |
+| `[noteTools]`         | `readonly WjPdfNoteTool[] \| null` | `null` | Which tools for the notes it shows with the command `notes`, in this order. Without it, all |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
 | `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
@@ -136,7 +137,7 @@ Methods:
 | :------------- | :----------------------------------------------------- | :------- | :------------------------------------------------------------------------------ |
 | `assets`       | `string`                                               | Required | The folder with the files of pdf.js. See [Install](../start/install/)           |
 | `renderWorker` | `'auto' \| boolean`                                    | `'auto'` | Whether the pages are drawn in a worker, where the browser can. `false` never does |
-| `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile` and `sidePanel` | Which commands the toolbars show                                      |
+| `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile`, `sidePanel` and `notes` | Which commands the toolbars show                                      |
 | `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars and of the side panels                                                      |
 
 The functions run where `inject()` works, and the components follow the signals that they read.
@@ -152,6 +153,7 @@ All are `boolean`, and can be missing.
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
 | `rotation`   | The two turns, in the menu                           | Shown                              |
+| `notes`      | The tools for the notes, the undo and the redo       | Hidden                             |
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
 | `download`   | The download                                         | Shown                              |
 | `openFile`   | The choice of a file of the reader                   | Hidden                             |
@@ -197,6 +199,10 @@ All are `boolean`, and can be missing.
 | `sidePanel`              | `Side panel`, the button of the panel, and the name of its tabs |
 | `thumbnails`             | `Pages`, the thumbnails and their tab         |
 | `thumbnail`              | `Page 4`, for screen readers: a function of the number, already written as in the language |
+| `notes` | `Notes`, the button that opens the tools for the notes, where the toolbar is narrow |
+| `highlightTool`, `textTool`, `drawingTool` | `Highlight`, `Write` and `Draw`, the buttons of the tools |
+| `noteColor`, `noteThickness`, `noteOpacity`, `noteSize` | `Colour`, `Thickness`, `Opacity` and `Size`, what a new note begins with |
+| `undo`, `redo` | `Undo` and `Redo`, the buttons for the notes |
 | `outline`                | `Outline`, the outline and its tab            |
 | `noOutline`              | `This document has no outline`                |
 | `outlineFailed`          | `The outline cannot be read`                  |

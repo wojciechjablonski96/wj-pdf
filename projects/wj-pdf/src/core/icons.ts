@@ -20,6 +20,12 @@ export const ICONS = {
   close: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
   comment: 'M3.5 4.5h13v9.5h-7l-3.5 3v-3h-2.5z',
   delete: 'M4 6h12M8 6V3.8h4V6M5.6 6l.7 10.2h7.4L14.4 6M8.6 9v4.4M11.4 9v4.4',
+  highlight: 'M11.5 3.5l5 5l-6.5 6.5h-3.5l-1.5-1.5v-3.5zM3.5 17h13',
+  text: 'M4.5 6V4.5h11V6M10 4.5v11M8 15.5h4',
+  drawing: 'M4 16l1-4l8.5-8.5l3 3l-8.5 8.5zM11.5 5.5l3 3',
+  notes: 'M4 3.5h12v9l-3.5 4h-8.5zM16 12.5h-3.5v4M7 7.5h6M7 10.5h3',
+  undo: 'M7 4.5l-3.5 3.5l3.5 3.5M3.5 8h8a4 4 0 0 1 0 8h-3',
+  redo: 'M13 4.5l3.5 3.5l-3.5 3.5M16.5 8h-8a4 4 0 0 0 0 8h3',
   menu: 'M5 5.5h10M5 10h10M5 14.5h10',
 } as const;
 

@@ -22,6 +22,7 @@ export const WJ_PDF_IT: WjPdfTexts;
 export interface WjPdfCommands {
     readonly download?: boolean;
     readonly fullscreen?: boolean;
+    readonly notes?: boolean;
     readonly openFile?: boolean;
     readonly page?: boolean;
     readonly rotation?: boolean;
@@ -443,6 +444,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly drawingNote: string;
     // (undocumented)
+    readonly drawingTool: string;
+    // (undocumented)
     readonly enterFullscreen: string;
     // (undocumented)
     readonly exitFullscreen: string;
@@ -454,6 +457,7 @@ export interface WjPdfTexts {
     readonly highlightAll: string;
     readonly highlighted: string;
     readonly highlightNote: string;
+    readonly highlightTool: string;
     // (undocumented)
     readonly largerNote: string;
     // (undocumented)
@@ -474,10 +478,18 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly noResults: string;
     readonly notDrawn: string;
+    readonly noteColor: string;
     readonly noteComment: string;
     // (undocumented)
     readonly noteDeleted: string;
     readonly noteLayer: string;
+    // (undocumented)
+    readonly noteOpacity: string;
+    readonly notes: string;
+    // (undocumented)
+    readonly noteSize: string;
+    // (undocumented)
+    readonly noteThickness: string;
     readonly noteTools: string;
     readonly notHighlighted: string;
     readonly notWritten: string;
@@ -505,6 +517,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly red: string;
     // (undocumented)
+    readonly redo: string;
+    // (undocumented)
     readonly redone: string;
     // (undocumented)
     readonly rotateClockwise: string;
@@ -521,9 +535,13 @@ export interface WjPdfTexts {
     readonly smallerNote: string;
     // (undocumented)
     readonly textNote: string;
+    // (undocumented)
+    readonly textTool: string;
     readonly thumbnail: (page: string) => string;
     readonly thumbnails: string;
     readonly toolbar: string;
+    // (undocumented)
+    readonly undo: string;
     // (undocumented)
     readonly undone: string;
     // (undocumented)
@@ -563,6 +581,7 @@ export class WjPdfToolbar {
     readonly fileName: InputSignal<string | null>;
     readonly fileOpened: OutputEmitterRef<File>;
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
+    readonly noteTools: InputSignal<readonly WjPdfNoteTool[] | null>;
     openSearch(): void;
     readonly searchOpen: ModelSignal<boolean>;
     readonly sidePanelOpen: ModelSignal<boolean>;
@@ -591,6 +610,11 @@ export class WjPdfToolbar {
         };
         "downloadNotes": {
             "alias": "downloadNotes";
+            "required": false;
+            "isSignal": true;
+        };
+        "noteTools": {
+            "alias": "noteTools";
             "required": false;
             "isSignal": true;
         };

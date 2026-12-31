@@ -1,0 +1,30 @@
+<div aria-hidden="true" class="wj-pdf-toolbar-label">{{ texts().noteColor }}</div>
+<div class="wj-pdf-toolbar-colors" role="group" [attr.aria-label]="texts().noteColor">
+  @for (one of rules().colors(); track one.color) {
+    <button
+      class="wj-pdf-toolbar-color"
+      type="button"
+      [attr.aria-label]="texts()[one.name]"
+      [attr.aria-pressed]="one.color === rules().color()"
+      [style.--color]="one.color"
+      [title]="texts()[one.name]"
+      (click)="rules().paint(one.color)"
+    ></button>
+  }
+</div>
+@for (range of rules().ranges(); track range.name) {
+  <label class="wj-pdf-toolbar-label">
+    {{ texts()[range.text] }}
+    <input
+      #slider
+      class="wj-pdf-toolbar-range"
+      type="range"
+      [attr.aria-valuetext]="textOf(range.name)"
+      [max]="range.max"
+      [min]="range.min"
+      [step]="range.step"
+      [value]="rules().amount(range.name)"
+      (input)="rules().setRange(range.name, slider.valueAsNumber)"
+    />
+  </label>
+}

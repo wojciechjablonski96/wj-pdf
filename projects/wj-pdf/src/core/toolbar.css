@@ -26,11 +26,12 @@
   --hover: var(--global--wj-pdf-toolbar-hover-background, light-dark(#0000000f, #ffffff17));
   --active: var(--global--wj-pdf-toolbar-active-background, light-dark(#dbe3f6, #3a4668));
   --off: color-mix(in srgb, currentcolor 40%, transparent);
-  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  --accent: var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  --focus-ring: 2px solid var(--accent);
 
   container-type: inline-size;
   anchor-name: --wj-pdf-toolbar;
-  anchor-scope: --wj-pdf-toolbar;
+  anchor-scope: --wj-pdf-toolbar, --wj-pdf-tool;
   background: var(--background);
   color: var(--text);
 }
@@ -122,7 +123,9 @@
   background: var(--active);
 }
 
-/* What is open has a line too: the background alone is not seen by everybody. */
+/* What is open or in use has a line too: the background alone is not seen by everybody. */
+.wj-pdf-toolbar-on,
+.wj-pdf-toolbar-button[aria-pressed='true']:not(.wj-pdf-toolbar-switch),
 .wj-pdf-toolbar-button[aria-expanded='true'],
 .wj-pdf-toolbar-button:has(+ .wj-pdf-toolbar-menu:popover-open) {
   background: var(--active);
@@ -204,8 +207,75 @@
   border-block-start: var(--edge);
 }
 
-.wj-pdf-search-bar {
+.wj-pdf-search-bar,
+.wj-pdf-note-buttons {
   display: contents;
+}
+
+.wj-pdf-toolbar-tool[aria-pressed='true'] {
+  anchor-name: --wj-pdf-tool;
+}
+
+.wj-pdf-toolbar-look {
+  position-anchor: --wj-pdf-tool;
+}
+
+.wj-pdf-toolbar-choices {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+}
+
+.wj-pdf-toolbar-label {
+  display: grid;
+  gap: 6px;
+}
+
+.wj-pdf-toolbar-colors {
+  display: flex;
+  gap: 4px;
+  margin-inline: -4px;
+}
+
+.wj-pdf-toolbar-color {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  inline-size: 32px;
+  block-size: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wj-pdf-toolbar-color::before {
+  box-sizing: border-box;
+  inline-size: 20px;
+  block-size: 20px;
+  border: 1px solid light-dark(#0000004d, #ffffff80);
+  border-radius: 50%;
+  background: var(--color);
+  content: '';
+
+  /* The button is this colour, for everybody. */
+  forced-color-adjust: none;
+}
+
+.wj-pdf-toolbar-color[aria-pressed='true']::before {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+.wj-pdf-toolbar-range {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 /* Over the start of the pages, which do not move, and never wider than the toolbar. */
@@ -331,6 +401,18 @@
 }
 
 /* Of the toolbar, not of the window: a viewer in a panel is narrow in a large window. */
+@container (inline-size < 1000px) {
+  .wj-pdf-toolbar-roomy {
+    display: none;
+  }
+}
+
+@container (inline-size >= 1000px) {
+  .wj-pdf-toolbar-tight {
+    display: none;
+  }
+}
+
 @container (inline-size < 760px) {
   .wj-pdf-toolbar-wide {
     display: none;
@@ -348,8 +430,10 @@
     background: Highlight;
   }
 
-  .wj-pdf-toolbar-switch[aria-pressed='true'],
-  .wj-pdf-toolbar-button[aria-expanded='true'],
+  /* Also with the pointer over it, which has its own background. */
+  .wj-pdf-toolbar-button.wj-pdf-toolbar-on.wj-pdf-toolbar-on,
+  .wj-pdf-toolbar-button.wj-pdf-toolbar-button[aria-pressed='true'],
+  .wj-pdf-toolbar-button.wj-pdf-toolbar-button[aria-expanded='true'],
   .wj-pdf-toolbar-button:has(+ .wj-pdf-toolbar-menu:popover-open) {
     forced-color-adjust: none;
     background: Highlight;

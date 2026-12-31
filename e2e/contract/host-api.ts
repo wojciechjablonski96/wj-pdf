@@ -11,6 +11,7 @@ export interface HostCommands {
   readonly page?: boolean;
   readonly zoom?: boolean;
   readonly rotation?: boolean;
+  readonly notes?: boolean;
   readonly fullscreen?: boolean;
   readonly download?: boolean;
   readonly openFile?: boolean;
