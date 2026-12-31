@@ -497,6 +497,15 @@ never be deleted when its replacement is not written.
 - The button puts down the tool in use, and the picture gets the focus, so that the arrows move it.
 - The panel looks as the picture that the owner chose. The lock of a `'fixed'` layer is a picture, not a button.
 
+**As built in the second part of E**, the signatures:
+
+- All are pictures, the drawn ones too. A drawing note would take the thickness and the colours of the pen, its size could not change without its lines, and what an app saves would have two forms. The picture has four pixels for each one of the pad, and no background.
+- `[(signatures)]` is a model of the toolbar, which has the button, not of the viewer. An entry is `{ id, name, data }`. What comes from the app is checked as the pictures of the notes are, so an address on the network is never loaded. The declared pixels are counted before anything is decoded. What is wrong is not shown, and stays in the list of the app.
+- The window is a `<dialog>` of the browser: what is behind it is inert, and `Escape` closes it. It is downloaded when the reader presses the button.
+- Drawing needs a pointer, so there are two other ways, to type and to load. The typed one takes the handwriting font that the system has: none comes with the library.
+- It is about as large as people sign, 150 points wide and at most 50 high. For this `addPicture()` takes a `width`.
+- To keep a signature is a choice of the reader, off at the start: a computer may be shared.
+
 ### W13. What is downloaded
 
 The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The first

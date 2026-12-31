@@ -59,14 +59,24 @@ function seenPart({ window, turn, pages }: View): PagePart | null {
   return seen;
 }
 
-/** The place of something of this size, in pixels: in the middle of what is seen, and upright. */
-function middleOf({ page, rotation, x, y, width, height }: PagePart, size: Size): PagePart {
+/** An app without types can give anything. */
+const isWidth = (value: unknown): value is number => Number.isFinite(value) && Number(value) > 0;
+
+/**
+ * The place of something of this size, in pixels: in the middle of what is seen, and upright. `wanted`
+ * is how wide it is to be, in points.
+ */
+function middleOf(
+  { page, rotation, x, y, width, height }: PagePart,
+  size: Size,
+  wanted?: number,
+): PagePart {
   // On a page that lies on its side, what is wide goes along the height of the file.
   const [across, down] = rotation % 180 ? [size.height, size.width] : [size.width, size.height];
-  const natural = Math.min(NATURAL, (SHARE * width) / across, (SHARE * height) / down);
+  const all = Math.min(width / across, height / down);
+  const usual = isWidth(wanted) ? wanted / size.width : Math.min(NATURAL, SHARE * all);
   // A thin one keeps its shape, and grows only while all of it is seen.
-  const enough = Math.min(SMALLEST / Math.min(across, down), width / across, height / down);
-  const scale = Math.max(natural, enough);
+  const scale = Math.min(Math.max(usual, SMALLEST / Math.min(across, down)), all);
   const [wide, high] = [across, down].map((side) => rounded(Math.max(1, side * scale)));
   return {
     page,
@@ -81,10 +91,14 @@ function middleOf({ page, rotation, x, y, width, height }: PagePart, size: Size)
 export type NewPicture = Extract<WjPdfNewNote, { readonly kind: 'picture' }>;
 
 /** What a note of the picture in this file has. `view` is asked when the file is read. */
-export async function newPicture(file: Blob, view: () => View | null): Promise<NewPicture | null> {
+export async function newPicture(
+  file: Blob,
+  view: () => View | null,
+  width?: number,
+): Promise<NewPicture | null> {
   // The file may be gone, and a browser may not know what is in it.
   const picture = await readPicture(file).catch(() => null);
   const now = picture && view();
   const seen = now && seenPart(now);
-  return seen && { kind: 'picture', data: picture.data, ...middleOf(seen, picture) };
+  return seen && { kind: 'picture', data: picture.data, ...middleOf(seen, picture, width) };
 }

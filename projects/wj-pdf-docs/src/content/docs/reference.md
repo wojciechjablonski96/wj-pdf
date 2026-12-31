@@ -78,6 +78,7 @@ Methods:
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
 | `[downloadNotes]`     | `boolean`               | `true`   | Whether the downloaded file has the [notes](../reading/notes/#a-pdf-with-the-notes) that are shown      |
 | `[noteTools]`         | `readonly WjPdfNoteButton[] \| null` | `null` | Which buttons for the notes it shows with the command `notes`, in this order. Without it, all |
+| `[(signatures)]` | `readonly WjPdfSignature[]` | `[]` | The [signatures](../reading/notes/#the-signatures) that the reader has kept. The app saves them |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
 | `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
@@ -223,6 +224,13 @@ All are `boolean`, and can be missing.
 | `layerDeleted`, `moved` | `Layer deleted` and `Moved`: what was done, for screen readers |
 | `highlightTool`, `textTool`, `drawingTool` | `Highlight`, `Write` and `Draw`, the buttons of the tools |
 | `addPicture`, `pictureNotAdded` | `Add a picture`, the button, and what it says of a file that it cannot add |
+| `addSignature`, `signatureNotAdded` | `Add a signature`, the button and the title of its window, and what it says when there is no room |
+| `signatures`, `deleteSignature` | `Kept signatures`, the name of their list, and `Delete`, before the name of one |
+| `signatureWay`, `drawSignature`, `typeSignature`, `loadSignature` | `How to make it`, over `Draw`, `Type` and `Picture` |
+| `signaturePad`, `clearSignature` | `Draw here with the mouse, a pen or a finger`, and `Clear`, its button |
+| `signatureText`, `choosePicture`, `pictureNotRead` | `Your name`, `Choose a picture`, and what it says of a file that is not one |
+| `signatureColor`, `signatureName`, `signature` | `Ink`, `Description` and `Signature`, the usual description |
+| `keepSignature`, `placeSignature`, `cancel` | `Keep it in the list`, `Add` and `Cancel` |
 | `noteColor`, `noteThickness`, `noteOpacity`, `noteSize` | `Colour`, `Thickness`, `Opacity` and `Size`, what a new note begins with |
 | `undo`, `redo` | `Undo` and `Redo`, the buttons for the notes |
 | `outline`                | `Outline`, the outline and its tab            |
@@ -429,7 +437,7 @@ Signals to write:
 | `moveLayer(id, index)` | `boolean` | Puts it at this place, from 0, the lowest |
 | `removeLayer(id)` | `boolean` | Takes it away with its notes |
 | `add(note)` | `string \| null` | Adds a note over the others of its layer, or of the current one, and gives its `id` |
-| `addPicture(file, options?)` | `Promise<string \| null>` | Puts the PNG, the JPEG or the WebP in this `Blob` in the middle of what the reader sees, selects it, and gives its `id`. `{ alt }` describes it. `null` when it cannot be added |
+| `addPicture(file, options?)` | `Promise<string \| null>` | Puts the PNG, the JPEG or the WebP in this `Blob` in the middle of what the reader sees, selects it, and gives its `id`. `{ alt }` describes it, and `{ width }` says how wide it is, in points. `null` when it cannot be added |
 | `change(id, change)` | `boolean` | Makes all of the change, or nothing. With `layer` the note goes to another one |
 | `remove(id)` | `boolean` | Takes a note away |
 | `selected()` | `string \| null` | The id of the selected note, the one with the frame |
@@ -607,11 +615,22 @@ Each member is optional. Without a list there are the five colours of the librar
 
 ### `WjPdfNoteButton`
 
-What `[noteTools]` of the toolbar takes: each [`WjPdfNoteTool`](#wjpdfnotetool), for the button that takes that tool, and
+What `[noteTools]` of the toolbar takes: each [`WjPdfNoteTool`](#wjpdfnotetool), for the button that takes that tool, and these
 
 | Value | What the button does |
 | :- | :- |
 | `'picture'` | Adds a picture from a file |
+| `'signature'` | Opens the window for a signature |
+
+### `WjPdfSignature`
+
+A [signature](../reading/notes/#the-signatures) that the reader has kept. It is a picture, and proves nothing.
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `id` | `string` | A different one for each |
+| `name` | `string` | What screen readers say of it, and the `alt` of the notes made from it |
+| `data` | `string` | A PNG, a JPEG or a WebP, as an address that begins with `data:` |
 
 ### `WjPdfNoteTool`
 

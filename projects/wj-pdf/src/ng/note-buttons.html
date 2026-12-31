@@ -1,14 +1,28 @@
 @for (button of rules().buttons(); track button) {
   @if (button === 'picture') {
     <button
-      class="wj-pdf-toolbar-button wj-pdf-toolbar-picture wj-pdf-toolbar-roomy"
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-roomy"
       type="button"
       [attr.aria-disabled]="!rules().isReady()"
       [attr.aria-label]="texts().addPicture"
+      [class.wj-pdf-toolbar-picture]="failed() === 'picture'"
       [title]="texts().addPicture"
       (click)="pick(picker)"
     >
       <wj-pdf-icon name="picture" />
+    </button>
+  } @else if (button === 'signature') {
+    <button
+      aria-haspopup="dialog"
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-roomy"
+      type="button"
+      [attr.aria-disabled]="!rules().isReady()"
+      [attr.aria-label]="texts().addSignature"
+      [class.wj-pdf-toolbar-picture]="failed() === 'signature'"
+      [title]="texts().addSignature"
+      (click)="sign()"
+    >
+      <wj-pdf-icon name="signature" />
     </button>
   } @else {
     <button
@@ -88,6 +102,16 @@
       >
         <wj-pdf-icon name="picture" />{{ texts().addPicture }}
       </button>
+    } @else if (button === 'signature') {
+      <button
+        aria-haspopup="dialog"
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+        type="button"
+        [attr.aria-disabled]="!rules().isReady()"
+        (click)="sign()"
+      >
+        <wj-pdf-icon name="signature" />{{ texts().addSignature }}
+      </button>
     } @else {
       <button
         class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
@@ -135,9 +159,19 @@
   class="wj-pdf-toolbar-picker"
   type="file"
   [attr.aria-label]="texts().addPicture"
-  (change)="add(picker, failure)"
+  (change)="add(picker)"
 />
 <p #failure class="wj-pdf-toolbar-menu wj-pdf-toolbar-failure" popover>
-  {{ texts().pictureNotAdded }}
+  {{ failed() === 'signature' ? texts().signatureNotAdded : texts().pictureNotAdded }}
 </p>
+@if (isSigning()) {
+  @defer (on immediate) {
+    <wj-pdf-signature-window
+      [texts]="texts()"
+      [(signatures)]="signatures"
+      (closed)="isSigning.set(false)"
+      (placed)="addSignature($event)"
+    />
+  }
+}
 <span class="wj-pdf-toolbar-spoken" role="status">{{ spoken() }}</span>

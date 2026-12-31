@@ -8,6 +8,7 @@
       [viewer]="viewer"
       [(searchOpen)]="searchOpen"
       [(sidePanelOpen)]="sidePanelOpen"
+      [(signatures)]="signatures"
       (downloadFailed)="told('downloadFailed', plain($event))"
       (fileOpened)="opened($event)"
     />

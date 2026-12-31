@@ -22,6 +22,7 @@ import { FullScreen } from '../core/full-screen';
 import { NoteCommands } from '../core/note-commands';
 import type { WjPdfNoteButton } from '../core/note-types';
 import { SearchRules } from '../core/search-rules';
+import type { WjPdfSignature } from '../core/signatures';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
 import { injectLocale } from './locale';
@@ -70,6 +71,11 @@ export class WjPdfToolbar {
   readonly downloadNotes = input(true);
   /** The buttons of the command `notes`, in this order. Without them, all. */
   readonly noteTools = input<readonly WjPdfNoteButton[] | null>(null);
+  /**
+   * The signatures that the reader has kept, to use again. They belong to a person, and not to a
+   * document: the library stores them nowhere, and the app decides whether to save them, and where.
+   */
+  readonly signatures = model<readonly WjPdfSignature[]>([]);
   /** Whether the search bar is open. Without the command `search` it is always `false`. */
   readonly searchOpen = model(false);
   /**

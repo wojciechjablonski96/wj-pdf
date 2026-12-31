@@ -54,7 +54,7 @@ const undoKeys = { key: 'z', code: 'KeyZ', ctrlKey: true };
 describe('NoteCommands, the tools', () => {
   it('has all of them, or those that the app wants, in its order', () => {
     const { commands, tools } = rules();
-    expect(commands.buttons()).toEqual(['highlight', 'text', 'drawing', 'picture']);
+    expect(commands.buttons()).toEqual(['highlight', 'text', 'drawing', 'picture', 'signature']);
     tools.set(['picture', 'drawing', 'highlight', 'drawing']);
     expect(commands.buttons()).toEqual(['picture', 'drawing', 'highlight']);
     tools.set([]);
@@ -65,7 +65,7 @@ describe('NoteCommands, the tools', () => {
     const { commands, tools } = rules(['eraser', 'text'] as unknown as WjPdfNoteButton[]);
     expect(commands.buttons()).toEqual(['text']);
     tools.set('text' as unknown as WjPdfNoteButton[]);
-    expect(commands.buttons()).toHaveLength(4);
+    expect(commands.buttons()).toHaveLength(5);
   });
 
   it('takes a tool, changes it, and puts it down', () => {
@@ -138,12 +138,14 @@ describe('NoteCommands, the tools', () => {
       'text',
       'drawing',
       'picture',
+      'signature',
     ]);
     expect(commands.buttons().map((button) => commands.text(button))).toEqual([
       'highlightTool',
       'textTool',
       'drawingTool',
       'addPicture',
+      'addSignature',
     ]);
   });
 });
@@ -160,6 +162,16 @@ describe('NoteCommands, a picture', () => {
     expect(addPicture).toHaveBeenCalledExactlyOnceWith(file);
     expect(goTo).toHaveBeenCalledExactlyOnceWith('new', { focus: true });
     expect(commands.said()).toBeNull();
+  });
+
+  it('can be a signature, which says so when it fails', async () => {
+    const { addPicture, commands } = rules();
+    const options = { alt: 'Ada', width: 150 };
+    expect(await commands.addSignature({ file, options })).toBe(true);
+    expect(addPicture).toHaveBeenCalledExactlyOnceWith(file, options);
+    addPicture.mockResolvedValue(null);
+    expect(await commands.addSignature({ file, options })).toBe(false);
+    expect(commands.said()).toMatchObject({ text: 'signatureNotAdded' });
   });
 
   it('does not take the focus from who has taken a tool meanwhile', async () => {

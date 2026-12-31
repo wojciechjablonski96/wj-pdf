@@ -362,7 +362,7 @@ export class Engine {
       layerName: () => this.inputs?.noteLayer() ?? '',
       show: (note, isFocused) => this.showNote(note, isFocused),
       placeAt: (x, y) => this.placeAt(x, y),
-      picture: (file) => this.newPicture(file),
+      picture: (file, width) => this.newPicture(file, width),
       write: (notes) => this.withNotes(notes),
     });
     this.wholeCopy = new WholeCopy({
@@ -702,11 +702,11 @@ export class Engine {
   }
 
   /** What a note of the picture in this file has, in the middle of what the reader sees. */
-  private async newPicture(file: Blob): Promise<NewPicture | null> {
+  private async newPicture(file: Blob, width?: number): Promise<NewPicture | null> {
     const part = await import('./new-picture').catch((cause: unknown) => {
       this.config.warn?.(`The picture cannot be added: ${String(cause)}`);
     });
-    return part ? part.newPicture(file, () => this.view()) : null;
+    return part ? part.newPicture(file, () => this.view(), width) : null;
   }
 
   private view(): View | null {

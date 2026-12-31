@@ -117,15 +117,17 @@ An app with a search of its own turns the command off, with `{ search: false }`.
 
 ## The notes
 
-With `{ notes: true }` there are a button for each tool, one for the pictures, the undo and the redo. They are off until you ask, because what the reader writes is lost if your app does not [save it](../../reading/notes/#saving-and-applying-again).
+With `{ notes: true }` there are a button for each tool, one for the pictures, one for the signatures, the undo and the redo. They are off until you ask, because what the reader writes is lost if your app does not [save it](../../reading/notes/#saving-and-applying-again).
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ notes: true }" [noteTools]="['highlight', 'drawing']" />
 ```
 
 - A press takes a tool, and shows what a new note begins with: the colour, the size of a text, the thickness and the opacity of a line. A second press, or `Escape`, puts it down. The arrow down shows it again, for the tool in use.
-- **`[noteTools]`** says which buttons there are, and in which order: `'highlight'`, `'text'`, `'drawing'` and `'picture'`. Without it, all. With an empty list only the undo and the redo stay.
+- **`[noteTools]`** says which buttons there are, and in which order: `'highlight'`, `'text'`, `'drawing'`, `'picture'` and `'signature'`. Without it, all. With an empty list only the undo and the redo stay.
 - The button of the pictures opens the window for the files, and puts [the picture](../../reading/notes/#the-pictures) in the middle of what the reader sees, selected and with the focus: the mouse, a finger or the arrows move it from there. When the file has no picture that can be added, a message says so.
+- The button of the signatures opens a window where the reader draws, types or loads [a signature](../../reading/notes/#the-signatures), which goes on the page in the same way.
+- **`[(signatures)]`** has the signatures that the reader wants to use again. The toolbar does not save them: [your app does](../../reading/notes/#the-signatures).
 - The buttons and your app use the same signals: `viewer.notes.tool` and `viewer.notes.style`.
 - **`viewer.notes.colors`** has [the colours to choose from](../../reading/notes/#the-colours-to-choose-from).
 - The keys of the undo work in the toolbar too, but not in its fields.

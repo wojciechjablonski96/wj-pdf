@@ -91,6 +91,23 @@ describe('a picture that the reader adds', () => {
     expect(noteIn(host)).toMatchObject({ width: 8, height: 8 });
   });
 
+  it.each([0, 90] as const)('is as wide as the app says, on a page turned by %i', async (turn) => {
+    const host = await opened({ src: emptyPages([[600, 800]]), zoom: 0.5, rotation: turn });
+    const { notes } = host.engine;
+    const widthOf = async (width: unknown) => {
+      const id = await notes.addPicture(await pictureOf('png', 60, 20), { width: width as number });
+      const note = notes.notes().find((one) => one.id === id) as WjPdfPicture;
+      return turn ? note.height : note.width;
+    };
+    expect(await widthOf(150)).toBe(150);
+    const { seen } = await boxes(host);
+    // The zoom is a half.
+    expect(await widthOf(9000)).toBeCloseTo(((seen.right - seen.left) * 72) / 96 / 0.5, 0);
+    for (const wrong of [0, -5, Number.NaN, Infinity, '150', null]) {
+      expect(await widthOf(wrong)).toBe(45);
+    }
+  });
+
   it('keeps the shape of a thin one, and is wider for it', async () => {
     const host = await opened({ src: emptyPages([[600, 800]]), zoom: 0.5 });
     await host.engine.notes.addPicture(await pictureOf('png', 1000, 20));

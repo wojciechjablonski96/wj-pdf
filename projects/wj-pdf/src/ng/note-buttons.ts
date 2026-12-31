@@ -8,14 +8,18 @@ import {
   Injector,
   input,
   linkedSignal,
+  model,
+  signal,
   viewChild,
 } from '@angular/core';
 
 import type { NoteCommands } from '../core/note-commands';
 import type { WjPdfNoteTool } from '../core/note-types';
+import type { PlacedSignature, WjPdfSignature } from '../core/signatures';
 import type { WjPdfTexts } from '../core/texts';
 import { Icon } from './icon';
 import { NoteLook } from './note-look';
+import { SignatureWindow } from './signature-window';
 
 /** For the names of the elements, in a page with more than one toolbar. */
 let menus = 0;
@@ -23,7 +27,7 @@ let menus = 0;
 /** The part of the toolbar for the notes: a button for each tool, or one for all where it is narrow. */
 @Component({
   selector: 'wj-pdf-note-buttons',
-  imports: [Icon, NoteLook],
+  imports: [Icon, NoteLook, SignatureWindow],
   templateUrl: './note-buttons.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'wj-pdf-note-buttons' },
@@ -34,10 +38,13 @@ export class NoteButtons {
   /** Write a number, and a part of one, for the reader. */
   readonly format = input.required<(value: number) => string>();
   readonly percentText = input.required<(percent: number) => string>();
+  /** Those that the reader has kept. */
+  readonly signatures = model.required<readonly WjPdfSignature[]>();
 
   private readonly injector = inject(Injector);
   private readonly look = viewChild<ElementRef<HTMLElement>>('look');
   private readonly menu = viewChild.required<ElementRef<HTMLElement>>('menu');
+  private readonly failure = viewChild.required<ElementRef<HTMLElement>>('failure');
 
   protected readonly menuId = `wj-pdf-toolbar-notes-${++menus}`;
   protected readonly icon = computed(() => {
@@ -55,6 +62,9 @@ export class NoteButtons {
     source: () => this.rules().inUse(),
     computation: () => false,
   });
+  protected readonly isSigning = signal(false);
+  /** What could not be added, the last time. */
+  protected readonly failed = signal<'picture' | 'signature'>('picture');
   /** Two that are the same must still be two texts, or the second is not said. */
   protected readonly spoken = computed(() => {
     const said = this.rules().said();
@@ -69,13 +79,34 @@ export class NoteButtons {
     }
   }
 
-  protected async add(picker: HTMLInputElement, failure: HTMLElement): Promise<void> {
+  /** As above, the menu would stay over it. */
+  protected sign(): void {
+    if (this.rules().isReady()) {
+      this.menu().nativeElement.hidePopover();
+      this.isSigning.set(true);
+    }
+  }
+
+  protected async addSignature(signature: PlacedSignature): Promise<void> {
+    if (!(await this.rules().addSignature(signature))) {
+      this.tell('signature');
+    }
+  }
+
+  protected async add(picker: HTMLInputElement): Promise<void> {
     const file = picker.files?.[0];
     // Or the browser would say nothing when the reader takes the same file again.
     picker.value = '';
-    const isAdded = !file || (await this.rules().addPicture(file));
+    if (file && !(await this.rules().addPicture(file))) {
+      this.tell('picture');
+    }
+  }
+
+  private tell(what: 'picture' | 'signature'): void {
+    this.failed.set(what);
+    const failure = this.failure().nativeElement;
     // The app may have taken the toolbar away meanwhile.
-    if (!isAdded && failure.isConnected) {
+    if (failure.isConnected) {
       failure.showPopover();
     }
   }

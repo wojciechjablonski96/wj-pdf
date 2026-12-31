@@ -34,6 +34,7 @@ export type { WjPdfDocumentOutline, WjPdfOutlineEntry, WjPdfOutlineStatus } from
 export type { WjPdfRotation } from './core/rotation';
 export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';
 export type { WjPdfSidePanelTab } from './core/side-panel';
+export type { WjPdfSignature } from './core/signatures';
 export type { WjPdfTexts } from './core/texts';
 export { WJ_PDF_IT } from './core/texts-it';
 export { WjPdfNotesPanel } from './ng/notes-panel';

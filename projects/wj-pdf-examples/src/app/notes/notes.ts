@@ -1,7 +1,13 @@
 import { Component, computed, effect, signal, viewChild } from '@angular/core';
-import { WjPdfNotesPanel, WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
+import {
+  WjPdfNotesPanel,
+  WjPdfToolbar,
+  WjPdfViewer,
+  type WjPdfSignature,
+} from '@wojciechjablonski/pdf-viewer-angular';
 
 import { keepNotes, readNotes } from './saved-notes';
+import { readSignatures, saveSignatures } from './saved-signatures';
 
 /** One for each document, so that each has its notes. */
 const KEY = 'wj-pdf-example:notes of sample.pdf';
@@ -24,6 +30,8 @@ export class Notes {
   /** One at a time: an older save that arrives last would write over a newer one. */
   private saving: Promise<void> = Promise.resolve();
 
+  /** Those that the reader has kept, for each document. */
+  protected readonly signatures = signal(readSignatures());
   /** What was saved is there: the reader can write, and nothing is lost when it arrives. */
   protected readonly ready = signal(false);
   protected readonly placing = signal(false);
@@ -52,6 +60,11 @@ export class Notes {
     const saved = await readNotes(KEY);
     if (saved !== null) this.viewer().notes.apply(saved);
     this.ready.set(true);
+  }
+
+  protected keepSignatures(signatures: readonly WjPdfSignature[]): void {
+    this.signatures.set(signatures);
+    saveSignatures(signatures);
   }
 
   protected addToPage(words: HTMLInputElement): void {

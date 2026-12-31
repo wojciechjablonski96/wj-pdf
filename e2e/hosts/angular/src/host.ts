@@ -18,6 +18,7 @@ import {
   type WjPdfPasswordRequest,
   type WjPdfRotation,
   type WjPdfSidePanelTab,
+  type WjPdfSignature,
   type WjPdfSource,
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
@@ -75,6 +76,7 @@ export class Host implements HostApi {
   protected readonly fullscreenElement = signal<HTMLElement | null>(null);
   protected readonly searchOpen = signal(false);
   protected readonly sidePanelOpen = signal(false);
+  protected readonly signatures = signal<readonly WjPdfSignature[]>([]);
   protected readonly tabs = signal<readonly WjPdfSidePanelTab[]>([]);
   protected readonly tab = signal<WjPdfSidePanelTab>('thumbnails');
   /** The pages. */

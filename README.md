@@ -159,8 +159,7 @@ export class Report {
 | **The look**     | [colours and shapes](https://wojciechjablonski96.github.io/wj-pdf/look/colours/), [Angular Material](https://wojciechjablonski96.github.io/wj-pdf/look/material/)                                                                                                                                                                                                                                                                                                                                                 |
 | **Everybody**    | [keyboard and screen readers](https://wojciechjablonski96.github.io/wj-pdf/reading/accessibility/)                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-Not there yet, and planned before 1.0: a [panel for the notes](https://github.com/wojciechjablonski96/wj-pdf/issues/74),
-[pictures and signatures](https://github.com/wojciechjablonski96/wj-pdf/issues/75), then
+Not there yet, and planned before 1.0:
 [printing, forms and reading modes](https://github.com/wojciechjablonski96/wj-pdf/issues/51). React and Vue come later, on the same engine.
 
 ## Status

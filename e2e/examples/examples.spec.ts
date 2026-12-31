@@ -315,6 +315,27 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
   await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
 });
 
+test('notes: a signature is there the next time too', async ({ example, page }) => {
+  await example.open('notes');
+  await example.expectPage(COVER);
+  await expect(told(page)).toHaveText('Saved');
+  const signing = page.getByRole('dialog', { name: 'Add a signature' });
+  await example.button('Add a signature').click();
+  await signing.getByRole('radio', { name: 'Type' }).check();
+  await signing.getByLabel('Your name').fill('Ada Lovelace');
+  await signing.getByLabel('Keep it in the list').check();
+  await signing.getByRole('button', { name: 'Add', exact: true }).click();
+  const signed = page.getByRole('img', { name: 'Picture, Ada Lovelace', exact: true });
+  await expect(signed).toHaveCount(1);
+  await expect(told(page)).toHaveText('Saved');
+
+  await page.reload();
+  await expect(signed).toHaveCount(1);
+  await example.button('Add a signature').click();
+  await signing.getByRole('button', { name: 'Ada Lovelace', exact: true }).click();
+  await expect(signed).toHaveCount(2);
+});
+
 test('notes: what is selected is highlighted', async ({ example, page }) => {
   await example.open('notes');
   await example.expectPage(COVER);

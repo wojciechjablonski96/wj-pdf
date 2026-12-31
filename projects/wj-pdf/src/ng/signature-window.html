@@ -1,0 +1,173 @@
+<dialog #dialog class="wj-pdf-signature" [attr.aria-labelledby]="id" (close)="closed.emit()">
+  <h2 class="wj-pdf-signature-title" [id]="id">{{ texts().addSignature }}</h2>
+  @if (kept().length > 0) {
+    <ul class="wj-pdf-signature-list" role="list" [attr.aria-label]="texts().signatures">
+      @for (each of kept(); track each.one.id) {
+        <li class="wj-pdf-signature-kept">
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-signature-use"
+            type="button"
+            [title]="each.label"
+            (click)="place(each.one)"
+          >
+            <img
+              class="wj-pdf-signature-paper wj-pdf-signature-picture"
+              [alt]="each.label"
+              [src]="each.one.data"
+            />
+          </button>
+          <button
+            class="wj-pdf-toolbar-button"
+            type="button"
+            [attr.aria-label]="`${texts().deleteSignature} ${each.label}`"
+            [title]="texts().deleteSignature"
+            (click)="forget(each.one)"
+          >
+            <wj-pdf-icon name="delete" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  <form class="wj-pdf-signature-form" (submit)="submit($event)">
+    <div
+      class="wj-pdf-signature-row wj-pdf-signature-ways"
+      role="radiogroup"
+      [attr.aria-label]="texts().signatureWay"
+    >
+      @for (one of ways; track one.way) {
+        <label class="wj-pdf-signature-choice">
+          <input
+            type="radio"
+            [checked]="rules.way() === one.way"
+            [name]="id"
+            (change)="rules.choose(one.way)"
+          />
+          {{ texts()[one.text] }}
+        </label>
+      }
+    </div>
+
+    @switch (rules.way()) {
+      @case ('draw') {
+        <div class="wj-pdf-signature-paper wj-pdf-signature-pad">
+          @if (rules.pad.isEmpty()) {
+            <span aria-hidden="true" class="wj-pdf-signature-hint">{{ texts().signaturePad }}</span>
+          }
+          <svg
+            class="wj-pdf-signature-lines"
+            role="img"
+            [attr.aria-label]="texts().signaturePad"
+            [style.color]="rules.color()"
+            (lostpointercapture)="rules.pad.release($event)"
+            (pointerdown)="rules.pad.press($event)"
+            (pointermove)="rules.pad.move($event)"
+          >
+            <path [attr.d]="rules.pad.path()" [attr.stroke-width]="ink" />
+          </svg>
+        </div>
+      }
+      @case ('type') {
+        <label class="wj-pdf-toolbar-label">
+          {{ texts().signatureText }}
+          <input
+            #typed
+            autocomplete="name"
+            class="wj-pdf-toolbar-field wj-pdf-signature-paper wj-pdf-signature-typed"
+            maxlength="100"
+            spellcheck="false"
+            type="text"
+            [style.color]="rules.color()"
+            [style.font-family]="handwriting"
+            [value]="rules.text()"
+            (input)="rules.text.set(typed.value)"
+          />
+        </label>
+      }
+      @case ('load') {
+        @if (rules.loaded(); as data) {
+          <div class="wj-pdf-signature-paper wj-pdf-signature-pad">
+            <img alt="" class="wj-pdf-signature-picture" [src]="data" />
+          </div>
+        }
+        <button
+          class="wj-pdf-toolbar-button wj-pdf-signature-button"
+          type="button"
+          (click)="picker.click()"
+        >
+          {{ texts().choosePicture }}
+        </button>
+        <input
+          #picker
+          accept="image/png,image/jpeg,image/webp"
+          class="wj-pdf-toolbar-picker"
+          type="file"
+          [attr.aria-label]="texts().choosePicture"
+          (change)="load(picker)"
+        />
+      }
+    }
+    <p class="wj-pdf-signature-wrong" role="alert">
+      {{ rules.way() === 'load' && rules.isWrong() ? texts().pictureNotRead : '' }}
+    </p>
+
+    @if (rules.way() !== 'load') {
+      <div class="wj-pdf-signature-row">
+        <div class="wj-pdf-toolbar-colors" role="group" [attr.aria-label]="texts().signatureColor">
+          @for (one of inks; track one.color) {
+            <button
+              class="wj-pdf-toolbar-color"
+              type="button"
+              [attr.aria-label]="texts()[one.text]"
+              [attr.aria-pressed]="one.color === rules.color()"
+              [style.--color]="one.color"
+              [title]="texts()[one.text]"
+              (click)="rules.color.set(one.color)"
+            ></button>
+          }
+        </div>
+        @if (rules.way() === 'draw') {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-signature-button"
+            type="button"
+            [attr.aria-disabled]="rules.pad.isEmpty()"
+            (click)="rules.pad.clear()"
+          >
+            {{ texts().clearSignature }}
+          </button>
+        }
+      </div>
+    }
+    @if (rules.way() !== 'type') {
+      <label class="wj-pdf-toolbar-label">
+        {{ texts().signatureName }}
+        <input
+          #name
+          autocomplete="off"
+          class="wj-pdf-toolbar-field wj-pdf-signature-name"
+          maxlength="100"
+          type="text"
+          [placeholder]="texts().signature"
+          [value]="rules.name()"
+          (input)="rules.name.set(name.value)"
+        />
+      </label>
+    }
+    <label class="wj-pdf-signature-choice">
+      <input #keep type="checkbox" [checked]="isKeeping()" (change)="isKeeping.set(keep.checked)" />
+      {{ texts().keepSignature }}
+    </label>
+    <div class="wj-pdf-signature-row wj-pdf-signature-end">
+      <button class="wj-pdf-toolbar-button wj-pdf-signature-button" type="button" (click)="close()">
+        {{ texts().cancel }}
+      </button>
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-signature-button wj-pdf-signature-main"
+        type="submit"
+        [attr.aria-disabled]="!rules.isReady()"
+      >
+        {{ texts().placeSignature }}
+      </button>
+    </div>
+  </form>
+</dialog>

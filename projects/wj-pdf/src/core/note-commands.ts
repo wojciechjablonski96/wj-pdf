@@ -10,6 +10,7 @@ import type {
   WjPdfNoteTool,
 } from './note-types';
 import { computed, signal, type Signal, type WritableSignal } from './signals';
+import type { PlacedSignature } from './signatures';
 import type { NoteTexts } from './texts';
 import { undoKey } from './undo-keys';
 
@@ -24,7 +25,10 @@ export interface NotesViewer {
     readonly canRedo: Signal<boolean>;
     undo(): boolean;
     redo(): boolean;
-    addPicture(file: Blob): Promise<string | null>;
+    addPicture(
+      file: Blob,
+      options?: { readonly alt?: string; readonly width?: number },
+    ): Promise<string | null>;
     goTo(id: string, options?: { readonly focus?: boolean }): boolean;
   };
 }
@@ -60,7 +64,7 @@ const OPACITY: NoteRange = {
 
 interface NoteButton {
   readonly icon: IconName;
-  readonly text: 'highlightTool' | 'textTool' | 'drawingTool' | 'addPicture';
+  readonly text: 'highlightTool' | 'textTool' | 'drawingTool' | 'addPicture' | 'addSignature';
   readonly ranges: readonly NoteRange[];
 }
 
@@ -69,6 +73,7 @@ const BUTTONS: Readonly<Record<WjPdfNoteButton, NoteButton>> = {
   text: { icon: 'text', text: 'textTool', ranges: [SIZE] },
   drawing: { icon: 'drawing', text: 'drawingTool', ranges: [THICKNESS, OPACITY] },
   picture: { icon: 'picture', text: 'addPicture', ranges: [] },
+  signature: { icon: 'signature', text: 'addSignature', ranges: [] },
 };
 
 const ALL = Object.keys(BUTTONS) as readonly WjPdfNoteButton[];
@@ -78,7 +83,7 @@ function isButton(value: unknown): value is WjPdfNoteButton {
   return typeof value === 'string' && Object.hasOwn(BUTTONS, value);
 }
 
-type Said = 'undone' | 'redone' | 'pictureNotAdded';
+type Said = 'undone' | 'redone' | 'pictureNotAdded' | 'signatureNotAdded';
 
 /** The browser closes it with the same key, and only it. */
 function hasOpenMenu(toolbar: EventTarget | null): boolean {
@@ -152,13 +157,26 @@ export class NoteCommands {
   }
 
   /** Adds the picture in this file, and gives it the focus: the keys move it. Whether it is there. */
-  async addPicture(file: Blob): Promise<boolean> {
+  addPicture(file: Blob): Promise<boolean> {
+    return this.put(file, 'pictureNotAdded');
+  }
+
+  /** The same, for a signature. */
+  addSignature({ file, options }: PlacedSignature): Promise<boolean> {
+    return this.put(file, 'signatureNotAdded', options);
+  }
+
+  private async put(
+    file: Blob,
+    failure: Said,
+    options?: PlacedSignature['options'],
+  ): Promise<boolean> {
     const { notes } = this.viewer();
     // Or the next press on the page would write, and not move the picture.
     notes.tool.set(null);
-    const id = await notes.addPicture(file);
+    const id = await (options ? notes.addPicture(file, options) : notes.addPicture(file));
     if (id === null) {
-      this.tell('pictureNotAdded');
+      this.tell(failure);
       return false;
     }
     // Unless the reader has gone on: a large file takes a while.
@@ -187,8 +205,15 @@ export class NoteCommands {
     return this.say(this.viewer().notes.redo(), 'redone');
   }
 
-  /** The same keys as over the pages. */
+  /** The same keys as over the pages, but not in a window of the toolbar, which is in front of them. */
   press(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest('dialog.wj-pdf-signature')) {
+      if (event.key === 'Escape') {
+        // The browser closes the window. A dialog of the app around the toolbar must stay.
+        event.stopPropagation();
+      }
+      return;
+    }
     const key = undoKey(event);
     const isLeaving = event.key === 'Escape' && !event.isComposing && !event.defaultPrevented;
     if (key && this[key]()) {

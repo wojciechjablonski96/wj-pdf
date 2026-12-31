@@ -52,6 +52,29 @@ for (const scheme of ['light', 'dark']) {
       expect(await problemsOf(page)).toEqual([]);
     });
 
+    test('in the window for a signature', async ({ page, viewer }) => {
+      await viewer.start({ commands: { notes: true } });
+      await viewer.read({ src: LINKS, zoom: 1, toolbar: true });
+      await viewer.drawnWithText(1);
+      const window = page.getByRole('dialog', { name: 'Add a signature' });
+      await button(page, 'Add a signature').click();
+      await expect(window).toBeVisible();
+      expect(await problemsOf(page)).toEqual([]);
+      await window.getByRole('radio', { name: 'Type' }).check();
+      await window.getByLabel('Your name').fill('Ada');
+      await window.getByLabel('Keep it in the list').check();
+      expect(await problemsOf(page)).toEqual([]);
+      await window.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(window).toHaveCount(0);
+      await button(page, 'Add a signature').click();
+      await expect(window.getByRole('button', { name: 'Delete Ada' })).toBeVisible();
+      await window.getByRole('radio', { name: 'Picture' }).check();
+      const words = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('words') };
+      await window.locator('input[type="file"]').setInputFiles(words);
+      await expect(window.getByRole('alert')).toContainText('must be a PNG');
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
     test('in the side panel', async ({ page, viewer }) => {
       await viewer.read({ src: OUTLINE, zoom: 1, toolbar: true, sidePanelOpen: true });
       await expect(page.locator('.wj-pdf-thumbnails canvas').first()).toBeVisible();

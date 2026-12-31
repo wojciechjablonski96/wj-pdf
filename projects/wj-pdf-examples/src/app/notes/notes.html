@@ -15,7 +15,12 @@
   </label>
   <span role="status">{{ told() }}</span>
 </form>
-<wj-pdf-toolbar [commands]="{ notes: ready() }" [viewer]="viewer" />
+<wj-pdf-toolbar
+  [commands]="{ notes: ready() }"
+  [signatures]="signatures()"
+  [viewer]="viewer"
+  (signaturesChange)="keepSignatures($event)"
+/>
 <div class="row">
   <wj-pdf-notes [viewer]="viewer" />
   <wj-pdf-viewer #viewer src="sample.pdf" (click)="put(words, $event)" (loaded)="load()" />

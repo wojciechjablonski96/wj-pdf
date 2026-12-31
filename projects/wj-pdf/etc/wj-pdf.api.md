@@ -110,7 +110,7 @@ export type WjPdfNote = WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPic
 export type WjPdfNoteAccess = 'open' | 'locked' | 'fixed';
 
 // @public
-export type WjPdfNoteButton = WjPdfNoteTool | 'picture';
+export type WjPdfNoteButton = WjPdfNoteTool | 'picture' | 'signature';
 
 // @public
 export type WjPdfNoteChange<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNote ? Partial<Omit<N, 'id' | 'kind' | 'created' | 'changed'>> : never;
@@ -175,6 +175,7 @@ export interface WjPdfNotes {
     addLayer(layer?: WjPdfNewNoteLayer): string | null;
     addPicture(file: Blob, options?: {
         readonly alt?: string;
+        readonly width?: number;
     }): Promise<string | null>;
     apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
     readonly author: WritableSignal<string | null>;
@@ -455,6 +456,14 @@ export class WjPdfSidePanel {
 // @public
 export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes';
 
+// @public
+export interface WjPdfSignature {
+    readonly data: string;
+    // (undocumented)
+    readonly id: string;
+    readonly name: string;
+}
+
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 
@@ -479,10 +488,17 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly addLayer: string;
     readonly addPicture: string;
+    readonly addSignature: string;
     // (undocumented)
     readonly black: string;
     // (undocumented)
     readonly blue: string;
+    // (undocumented)
+    readonly cancel: string;
+    // (undocumented)
+    readonly choosePicture: string;
+    // (undocumented)
+    readonly clearSignature: string;
     // (undocumented)
     readonly closeSearch: string;
     readonly copied: string;
@@ -494,6 +510,7 @@ export interface WjPdfTexts {
     readonly deleteLayer: string;
     // (undocumented)
     readonly deleteNote: string;
+    readonly deleteSignature: string;
     readonly document: string;
     readonly documentPage: (page: string, count: string) => string;
     // (undocumented)
@@ -502,6 +519,8 @@ export interface WjPdfTexts {
     readonly drawingNote: string;
     // (undocumented)
     readonly drawingTool: string;
+    // (undocumented)
+    readonly drawSignature: string;
     // (undocumented)
     readonly enterFullscreen: string;
     // (undocumented)
@@ -517,6 +536,8 @@ export interface WjPdfTexts {
     readonly highlightNote: string;
     readonly highlightTool: string;
     // (undocumented)
+    readonly keepSignature: string;
+    // (undocumented)
     readonly largerNote: string;
     // (undocumented)
     readonly lastPage: string;
@@ -526,6 +547,8 @@ export interface WjPdfTexts {
     readonly layerName: string;
     readonly linkToPage: (page: string) => string;
     readonly loading: string;
+    // (undocumented)
+    readonly loadSignature: string;
     // (undocumented)
     readonly lockLayer: string;
     // (undocumented)
@@ -586,7 +609,11 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly pictureNote: string;
     // (undocumented)
+    readonly pictureNotRead: string;
+    // (undocumented)
     readonly pink: string;
+    // (undocumented)
+    readonly placeSignature: string;
     // (undocumented)
     readonly previousPage: string;
     // (undocumented)
@@ -614,6 +641,17 @@ export interface WjPdfTexts {
     readonly showLayer: string;
     readonly sidePanel: string;
     // (undocumented)
+    readonly signature: string;
+    // (undocumented)
+    readonly signatureColor: string;
+    readonly signatureName: string;
+    // (undocumented)
+    readonly signatureNotAdded: string;
+    readonly signaturePad: string;
+    readonly signatures: string;
+    readonly signatureText: string;
+    readonly signatureWay: string;
+    // (undocumented)
     readonly smallerNote: string;
     // (undocumented)
     readonly textNote: string;
@@ -622,6 +660,8 @@ export interface WjPdfTexts {
     readonly thumbnail: (page: string) => string;
     readonly thumbnails: string;
     readonly toolbar: string;
+    // (undocumented)
+    readonly typeSignature: string;
     // (undocumented)
     readonly undo: string;
     // (undocumented)
@@ -667,6 +707,7 @@ export class WjPdfToolbar {
     openSearch(): void;
     readonly searchOpen: ModelSignal<boolean>;
     readonly sidePanelOpen: ModelSignal<boolean>;
+    readonly signatures: ModelSignal<readonly WjPdfSignature[]>;
     readonly viewer: InputSignal<WjPdfViewer>;
     // (undocumented)
     static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfToolbar, "wj-pdf-toolbar", never, {
@@ -700,6 +741,11 @@ export class WjPdfToolbar {
             "required": false;
             "isSignal": true;
         };
+        "signatures": {
+            "alias": "signatures";
+            "required": false;
+            "isSignal": true;
+        };
         "searchOpen": {
             "alias": "searchOpen";
             "required": false;
@@ -711,6 +757,7 @@ export class WjPdfToolbar {
             "isSignal": true;
         };
     }, {
+        "signatures": "signaturesChange";
         "searchOpen": "searchOpenChange";
         "sidePanelOpen": "sidePanelOpenChange";
         "fileOpened": "fileOpened";

@@ -193,7 +193,46 @@ async drop(file: File) {
 - The current layer is shown, if it was hidden. The author is that of `notes.author`.
 - Nothing is sent anywhere: the picture is in the data of the notes, that your app saves.
 
+With `{ width }` it is this wide, in points as the reader sees the page, and never larger than what is seen.
+
 For a picture in a place of your choice, use `add()` with its data and `placeAt()`, as below.
+
+## The signatures
+
+The toolbar has [a button](../../toolbar/ready/#the-notes) for a signature. In its window the reader draws one with the mouse, a pen or a finger, types their name, or loads a picture. It goes in the middle of what they see, and they move it from there. One that is drawn or typed has no background. One that is loaded keeps all that is in its picture, also the paper.
+
+**It is only a picture.** It does not say who has signed, nor that the document has not changed since. Where the law asks for more, use a service for digital signatures.
+
+The reader can keep a signature, to use it again. The library stores nothing: `[(signatures)]` gives the list to your app, which saves it where it wants. The list is plain data, for `JSON.stringify()`:
+
+```ts
+@Component({
+  imports: [WjPdfToolbar, WjPdfViewer],
+  template: `
+    <wj-pdf-toolbar
+      [viewer]="viewer"
+      [commands]="{ notes: true }"
+      [signatures]="signatures()"
+      (signaturesChange)="save($event)"
+    />
+    <wj-pdf-viewer #viewer src="/contract.pdf" />
+  `,
+})
+export class App {
+  protected readonly signatures = signal<readonly WjPdfSignature[]>(readMine());
+
+  protected save(signatures: readonly WjPdfSignature[]) {
+    this.signatures.set(signatures);
+    // On your server, or in the browser.
+    saveMine(signatures);
+  }
+}
+```
+
+- **A signature is personal data.** Save it for its reader only, and take it away when somebody else signs in.
+- The toolbar shows only the entries that are right: with a name, and a PNG, a JPEG or a WebP of at most 4 million pixels in a `data:` address, never a link. It shows the last 100, or fewer when they are large. Those that it does not show stay in the list of your app.
+- Without `[(signatures)]` those that the reader keeps last as long as the toolbar.
+- To offer no signatures, leave `'signature'` out of [`[noteTools]`](../../toolbar/ready/#the-notes).
 
 ## Going to a note, and placing one
 

@@ -61,6 +61,32 @@ export interface WjPdfTexts {
   /** The button that adds a picture from a file, and what it says of a file that it cannot add. */
   readonly addPicture: string;
   readonly pictureNotAdded: string;
+  /** The button that opens the window for a signature, and the name of that window. */
+  readonly addSignature: string;
+  readonly signatureNotAdded: string;
+  /** The name of the list of the signatures that the reader has kept. */
+  readonly signatures: string;
+  /** The name of the signature comes after. */
+  readonly deleteSignature: string;
+  /** The three ways to make one, and the name of their group. */
+  readonly signatureWay: string;
+  readonly drawSignature: string;
+  readonly typeSignature: string;
+  readonly loadSignature: string;
+  /** Where the reader draws, and the button that begins again. */
+  readonly signaturePad: string;
+  readonly clearSignature: string;
+  /** The field where the reader types it. */
+  readonly signatureText: string;
+  readonly choosePicture: string;
+  readonly pictureNotRead: string;
+  readonly signatureColor: string;
+  /** What screen readers will say of it: the usual one is `signature`. */
+  readonly signatureName: string;
+  readonly signature: string;
+  readonly keepSignature: string;
+  readonly placeSignature: string;
+  readonly cancel: string;
   /** What a new note begins with. */
   readonly noteColor: string;
   readonly noteThickness: string;
@@ -278,6 +304,26 @@ const english = (): WjPdfTexts => ({
   addPicture: 'Add a picture',
   pictureNotAdded:
     'The picture was not added. It must be a PNG, a JPEG or a WebP, not too large, with a page in sight.',
+  addSignature: 'Add a signature',
+  signatureNotAdded:
+    'The signature was not added. There must be a page in sight, and room in the notes.',
+  signatures: 'Kept signatures',
+  deleteSignature: 'Delete',
+  signatureWay: 'How to make it',
+  drawSignature: 'Draw',
+  typeSignature: 'Type',
+  loadSignature: 'Picture',
+  signaturePad: 'Draw here with the mouse, a pen or a finger',
+  clearSignature: 'Clear',
+  signatureText: 'Your name',
+  choosePicture: 'Choose a picture',
+  pictureNotRead: 'It must be a PNG, a JPEG or a WebP, not too large.',
+  signatureColor: 'Ink',
+  signatureName: 'Description',
+  signature: 'Signature',
+  keepSignature: 'Keep it in the list',
+  placeSignature: 'Add',
+  cancel: 'Cancel',
   noteColor: 'Colour',
   noteThickness: 'Thickness',
   noteOpacity: 'Opacity',

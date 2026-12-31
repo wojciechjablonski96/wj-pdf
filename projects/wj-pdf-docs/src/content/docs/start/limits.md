@@ -7,9 +7,8 @@ description: What is not there yet, what to know before you choose the viewer, a
 
 All of this is planned before 1.0, in this order:
 
-1. Signatures as notes.
-2. Printing, forms, two pages side by side, attachments, properties of the file.
-3. Server-side rendering; texts written from right to left, in selection and search.
+1. Printing, forms, two pages side by side, attachments, properties of the file.
+2. Server-side rendering; texts written from right to left, in selection and search.
 
 The [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md) has the details. It can change.
 

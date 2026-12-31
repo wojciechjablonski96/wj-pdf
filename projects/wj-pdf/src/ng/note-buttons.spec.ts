@@ -28,7 +28,7 @@ class App {
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
-const TOOLS = ['Highlight', 'Write', 'Draw', 'Add a picture'];
+const TOOLS = ['Highlight', 'Write', 'Draw', 'Add a picture', 'Add a signature'];
 
 async function opened(prepare?: (app: App) => void) {
   TestBed.configureTestingModule({

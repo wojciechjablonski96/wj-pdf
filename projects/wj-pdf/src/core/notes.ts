@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import type { NewPicture } from './new-picture';
+import { newId } from './new-id';
 import { checkLayer, checkNote, isName, isRecord, weightOf } from './note-check';
 import { NoteHistory, touches } from './note-history';
 import { fill, FORMAT, openData, VERSION, type DocumentMark } from './note-reader';
@@ -100,8 +101,14 @@ export interface WjPdfNotes {
    * selects it. The current layer is shown. The picture is drawn again, without what else is in the
    * file, and a large one is made smaller. Resolves to the `id` of its note, or to `null` when the
    * file is not such a picture, when it is too large, or when there is no page or no room for it.
+   *
+   * `width` is in points, as the reader sees the page, and at most what is seen. Without it, the
+   * picture is as large as the browser would show it, and takes at most half of what is seen.
    */
-  addPicture(file: Blob, options?: { readonly alt?: string }): Promise<string | null>;
+  addPicture(
+    file: Blob,
+    options?: { readonly alt?: string; readonly width?: number },
+  ): Promise<string | null>;
 
   /**
    * One step of the undo for all that `run` does before it returns, or none with `undo: false`. What
@@ -143,7 +150,7 @@ export interface NotesOptions {
   readonly show: (note: WjPdfNote, isFocused: boolean) => void;
   readonly placeAt: (clientX: number, clientY: number) => WjPdfNotePlace | null;
   /** What a note of the picture in this file has, in the middle of what the reader sees. */
-  readonly picture: (file: Blob) => Promise<NewPicture | null>;
+  readonly picture: (file: Blob, width?: number) => Promise<NewPicture | null>;
   /** The file of the document of this moment, with these notes. */
   readonly write: (notes: readonly WjPdfNote[]) => Promise<Uint8Array | null>;
 }
@@ -230,12 +237,6 @@ function newState({ fingerprints, numPages }: PDFDocumentProxy): State {
     losses: signal(0),
     pastLosses: signal(0),
   };
-}
-
-/** `randomUUID()` does not exist on a page without `https`. */
-function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 const isGiven = (value: unknown) => value !== undefined && value !== null;
@@ -473,9 +474,12 @@ export class Notes implements WjPdfNotes {
     return this.act(null, () => this.options.placeAt(clientX, clientY));
   }
 
-  async addPicture(file: Blob, options?: { readonly alt?: string } | null): Promise<string | null> {
+  async addPicture(
+    file: Blob,
+    options?: { readonly alt?: string; readonly width?: number } | null,
+  ): Promise<string | null> {
     const state = untracked(this.state);
-    const picture = state && (await this.options.picture(file));
+    const picture = state && (await this.options.picture(file, options?.width));
     // Another document may have come meanwhile.
     if (!picture || state !== untracked(this.state)) {
       return null;
