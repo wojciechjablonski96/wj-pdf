@@ -64,6 +64,9 @@ export interface HostNote {
   readonly [member: string]: unknown;
 }
 
+/** What the reader writes notes with. */
+export type HostTool = 'highlight';
+
 /** A place of a page, in the units of the file. */
 export interface HostPlace {
   readonly page: number;
@@ -133,6 +136,8 @@ export interface HostApi {
   /** Returns the name of the note, or `null` when the viewer refuses it. */
   addNote(note: HostNote): string | null;
   goToNote(id: string): boolean;
+  /** Gives the reader a tool for the notes, or takes it away. */
+  takeTool(tool: HostTool | null): void;
   /** Shows the file with the notes in the place of the one that is open. */
   openWithNotes(): Promise<void>;
   /** What is under a point of the window. */

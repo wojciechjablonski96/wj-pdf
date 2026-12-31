@@ -71,7 +71,10 @@ export interface WjPdfTexts {
   readonly textNote: string;
   readonly drawingNote: string;
   readonly pictureNote: string;
-  /** For screen readers, after what the reader has done to the notes with the keys. */
+  /** For screen readers, after what the reader has done to the notes. */
+  readonly highlighted: string;
+  /** Some of the selected pages are not ready, or are too many. */
+  readonly notHighlighted: string;
   readonly noteDeleted: string;
   readonly undone: string;
   readonly redone: string;
@@ -131,6 +134,8 @@ export type ViewerTexts = NoteTexts &
     | 'textNote'
     | 'drawingNote'
     | 'pictureNote'
+    | 'highlighted'
+    | 'notHighlighted'
     | 'noteDeleted'
     | 'undone'
     | 'redone'
@@ -149,6 +154,8 @@ const VIEWER: ViewerTexts = {
   textNote: 'Text note',
   drawingNote: 'Drawing',
   pictureNote: 'Picture',
+  highlighted: 'Highlighted',
+  notHighlighted: 'Not highlighted: select less text',
   noteDeleted: 'Note deleted',
   undone: 'Undone',
   redone: 'Redone',

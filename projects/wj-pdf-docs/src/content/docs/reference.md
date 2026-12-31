@@ -206,7 +206,8 @@ All are `boolean`, and can be missing.
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
 | `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text note`, `Drawing` and `Picture`: what a note is, for screen readers |
-| `noteDeleted`, `undone`, `redone` | `Note deleted`, `Undone` and `Redone`: what a key did, for screen readers |
+| `highlighted`, `noteDeleted`, `undone`, `redone` | `Highlighted`, `Note deleted`, `Undone` and `Redone`: what was done, for screen readers |
+| `notHighlighted` | `Not highlighted: select less text`, for screen readers, when some selected pages are not ready |
 | `noteTools` | `Selected note`, the name of its bar for screen readers |
 | `smallerNote`, `largerNote`, `noteComment`, `deleteNote` | `Smaller`, `Larger`, `Comment` and `Delete the note`, its buttons |
 | `yellow`, `green`, `blue`, `pink`, `coral`, `black`, `red` | `Yellow`, `Green`, `Blue`, `Pink`, `Coral`, `Black` and `Red`, the colours of a note |
@@ -380,10 +381,12 @@ See [Notes](../reading/notes/).
 | `unsaved()` | `boolean` | There is something to save |
 | `incomplete()` | `boolean` | An `apply()` refused its data or left something out: saving now would lose it. Ends when other data takes the place of all the notes, or with `markSaved()` |
 
-A signal to write:
+Signals to write:
 
 | Signal | Type | What it is |
 | :- | :- | :- |
+| `tool` | `WjPdfNoteTool \| null` | What the reader is writing with. `null` again with `Escape` and with another document |
+| `author` | `string \| null` | Written in each new note of the reader. It stays with another document |
 | `style` | `WjPdfNoteStyle` | What a new note begins with. It stays with another document |
 
 | Method | Gives | What it does |
@@ -551,6 +554,12 @@ A `WjPdfNoteLayer` where each member is optional, without its `id`. What is left
 | `highlight` | `{ color, opacity }` | `#ffdd57`, 1 |
 | `text` | `{ color, size }` | `#000000`, 14 |
 | `drawing` | `{ color, opacity, thickness }` | `#e03131`, 1, 2 |
+
+### `WjPdfNoteTool`
+
+| Value | What the reader does with it |
+| :- | :- |
+| `'highlight'` | Selects text, which is highlighted |
 
 ### `WjPdfNotesData`
 

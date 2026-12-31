@@ -19,8 +19,17 @@ import type {
   WjPdfNotesExportOptions,
   WjPdfNotesStatus,
   WjPdfNoteStyle,
+  WjPdfNoteTool,
 } from './note-types';
-import { batch, computed, signal, untracked, type Signal, type WritableSignal } from './signals';
+import {
+  batch,
+  computed,
+  linkedSignal,
+  signal,
+  untracked,
+  type Signal,
+  type WritableSignal,
+} from './signals';
 
 /**
  * The notes over the open document. Another document forgets them. A method that cannot do what it
@@ -35,6 +44,13 @@ export interface WjPdfNotes {
   readonly currentLayer: Signal<string | null>;
   /** What a new note begins with. A wrong value counts as the one of the library. */
   readonly style: WritableSignal<WjPdfNoteStyle>;
+  /**
+   * What the reader is writing with. It stays on until `Escape`, and is `null` again with another
+   * document. A wrong value counts as `null`.
+   */
+  readonly tool: WritableSignal<WjPdfNoteTool | null>;
+  /** Written in each new note of the reader. One without a name in it counts as `null`. */
+  readonly author: WritableSignal<string | null>;
   /** Only a layer that is open can be the current one. */
   setCurrentLayer(id: string | null): boolean;
 
@@ -111,7 +127,7 @@ export interface NotesOptions {
 }
 
 /** What the reader has just done, for who does not see it. */
-export type NoteDeed = 'noteDeleted' | 'undone' | 'redone';
+export type NoteDeed = 'highlighted' | 'notHighlighted' | 'noteDeleted' | 'undone' | 'redone';
 
 /** The selected note, and whether the reader can change it: the app always can. */
 export interface PickedNote {
@@ -234,6 +250,11 @@ function shownIn(store: NoteStore): WjPdfNote[] {
 
 export class Notes implements WjPdfNotes {
   readonly style = signal<WjPdfNoteStyle>(NOTE_STYLE);
+  readonly tool: WritableSignal<WjPdfNoteTool | null> = linkedSignal({
+    source: () => this.options.document(),
+    computation: () => null,
+  });
+  readonly author = signal<string | null>(null);
 
   /** Made again for each document, so that no method can meet the notes of another one. */
   private readonly state: Signal<State | null> = computed(() => {
@@ -327,18 +348,33 @@ export class Notes implements WjPdfNotes {
   }
 
   add(note: WjPdfNewNote): string | null {
+    return this.addAll([note])?.[0] ?? null;
+  }
+
+  /** All of them in one step of the undo, or none. Their `id`s, in this order. */
+  addAll(notes: readonly WjPdfNewNote[]): string[] | null {
     return this.act(null, (state) => {
       const { store, chosen } = state;
-      if (!isRecord(note)) return null;
-      const given = note.layer ?? untracked(this.currentLayer);
-      const layer = given === null ? this.newLayer({}) : store.layer(given);
-      const good = layer && this.newNote(note, layer.id, state.mark.pages);
-      const added = Number(given === null);
-      if (!good || store.note(good.id) || !store.hasRoom(1, weightOf(good), added)) return null;
-      const moves = given === null ? store.addLayer(layer) : [];
-      if (given === null) chosen.set(layer.id);
-      this.done(state, [...moves, ...store.add(good)]);
-      return good.id;
+      const current = untracked(this.currentLayer);
+      const made = current === null ? this.newLayer({}) : null;
+      const good: WjPdfNote[] = [];
+      const weight = { characters: 0, numbers: 0 };
+      for (const given of notes) {
+        const name = isRecord(given) ? (given.layer ?? current) : null;
+        const layer = name === null ? made : store.layer(name);
+        const note = layer && isRecord(given) && this.newNote(given, layer.id, state.mark.pages);
+        if (!note || store.note(note.id)) return null;
+        const { characters, numbers } = weightOf(note);
+        weight.characters += characters;
+        weight.numbers += numbers;
+        good.push(note);
+      }
+      const isNew = made !== null && good.some(({ layer }) => layer === made.id);
+      if (!store.hasRoom(good.length, weight, Number(isNew))) return null;
+      const moves = isNew ? store.addLayer(made) : [];
+      if (isNew) chosen.set(made.id);
+      this.done(state, [...moves, ...good.flatMap((note) => store.add(note))]);
+      return good.map(({ id }) => id);
     });
   }
 

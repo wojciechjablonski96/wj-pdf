@@ -411,7 +411,7 @@ never be deleted when its replacement is not written.
 **As built in the third part of C1**, the small bar:
 
 - It has five colours, smaller and larger, the comment, and delete. A highlight has no size and a picture no colour. A note of a colour that is not among the five has it first, to go back to.
-- The light colours are for the highlights, the dark ones for the texts and the drawings. The app cannot choose them yet: it is to decide with the tools (C2, D1), which show the same ones.
+- The light colours are for the highlights, the dark ones for the texts and the drawings. The app cannot choose them yet: it is to decide with the buttons of the toolbar (D1), which show the same ones.
 - It is a part of the page and not of the sheet, so it stays upright on a page that is turned. It is under the note, above it at the end of the page, and over a note as tall as the page. It stays in the window while the note does, and is hidden during a drag.
 - It does not move while the pointer is on it: who presses "larger" twice finds the button still there.
 - It is over the links and over the frame. A press that begins in it and ends on the page, as when the reader selects what is written in the field, selects no other note.
@@ -421,6 +421,16 @@ never be deleted when its replacement is not written.
 - In a layer that is not open there is only the comment, to read. Without a comment there is no bar.
 - It takes the colours of the toolbar, with no new properties.
 - `placeAt()` answers `null` on the bar, so a click there does not write a note in an app that puts one where the reader clicks.
+
+**As built in C2**, the highlighter:
+
+- A line is as tall as its letters and goes along them, also when they are turned or oblique. The pieces of a line that are near are one, so that the colour has no holes between the words.
+- The text is highlighted after the click that ends the selection: during it, the click would select the new note. The new note is not selected, and the caret stays at the end of the words.
+- With three clicks the line takes the place of the word that the second one has highlighted.
+- A finger selects with a long press, which does not end as a press of the mouse: there the reader selects first, and then chooses the tool.
+- Another document takes the tool away, so an app that wants it on from the start sets it after `(loaded)`.
+- When a page has no room for its note, no page has one.
+- A press highlights only what it has selected itself: one on a scrollbar or on a link leaves an old selection alone.
 
 ### W12. Commands and components
 

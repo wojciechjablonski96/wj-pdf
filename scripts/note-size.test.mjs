@@ -7,9 +7,10 @@ import { build } from 'esbuild';
 
 /**
  * In bytes, compressed. Raise it only for something worth it: it was 5,666 when it was written, and
- * 6,089 with the selected note and the steps of a key that is held.
+ * 6,089 with the selected note and the steps of a key that is held, and 6,256 with the tool and the
+ * author of the reader, and with more notes added all or none.
  */
-const LIMIT = 6_200;
+const LIMIT = 6_400;
 
 test('the notes in the engine stay small', async () => {
   const { outputFiles } = await build({

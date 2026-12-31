@@ -35,6 +35,7 @@ import { mountPage } from './mounted-page';
 import { partOfNote } from './note-shapes';
 import type { WjPdfNote, WjPdfNotePlace } from './note-types';
 import { followNotes } from './note-input';
+import { followTools } from './note-tools';
 import { Notes } from './notes';
 import type { NotesView } from './notes-view';
 import { PageExchange } from './page-exchange';
@@ -388,6 +389,7 @@ export class Engine {
         this.followSelection(scroller),
         followTab(scroller, this.hosts),
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
+        this.followTools(scroller),
         ...this.startWatches(drawScale),
       ];
       let isAttached = true;
@@ -803,6 +805,28 @@ export class Engine {
       missing: (count) => this.warnOfCopy(count),
       allCopied: (first) => this.wholeCopy.start(first),
     });
+  }
+
+  private followTools(scroller: HTMLElement): () => void {
+    const { hosts, notes, arrivedPages: pages } = this;
+    return followTools(
+      {
+        scroller,
+        hosts,
+        notes,
+        pageCount: () => untracked(this.pageCount),
+        turnOf: (index) => {
+          const page = pages.get(index);
+          return page ? (pageViewport(page, 1, this.turn()).rotation as WjPdfRotation) : null;
+        },
+        placeOn: (index, box, [x, y]) => {
+          const page = pages.get(index);
+          return page ? placeIn(page, this.turn(), box, { x, y }) : null;
+        },
+      },
+      this.watch,
+      (problem) => this.config.warn?.(problem),
+    );
   }
 
   private warnOfCopy(missing: number): void {

@@ -154,6 +154,7 @@ export interface WjPdfNotes {
     add(note: WjPdfNewNote): string | null;
     addLayer(layer?: WjPdfNewNoteLayer): string | null;
     apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
+    readonly author: WritableSignal<string | null>;
     // (undocumented)
     readonly canRedo: Signal<boolean>;
     // (undocumented)
@@ -182,6 +183,7 @@ export interface WjPdfNotes {
     readonly selected: Signal<string | null>;
     setCurrentLayer(id: string | null): boolean;
     readonly style: WritableSignal<WjPdfNoteStyle>;
+    readonly tool: WritableSignal<WjPdfNoteTool | null>;
     toPdf(options?: {
         readonly layers?: readonly string[];
     }): Promise<Uint8Array | null>;
@@ -248,6 +250,9 @@ export interface WjPdfNoteStyle {
         readonly size: number;
     };
 }
+
+// @public
+export type WjPdfNoteTool = 'highlight';
 
 // @public
 export class WjPdfOutline {
@@ -447,6 +452,7 @@ export interface WjPdfTexts {
     readonly green: string;
     // (undocumented)
     readonly highlightAll: string;
+    readonly highlighted: string;
     readonly highlightNote: string;
     // (undocumented)
     readonly largerNote: string;
@@ -468,9 +474,11 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly noResults: string;
     readonly noteComment: string;
+    // (undocumented)
     readonly noteDeleted: string;
     readonly noteLayer: string;
     readonly noteTools: string;
+    readonly notHighlighted: string;
     // (undocumented)
     readonly openFile: string;
     readonly otherColor: string;

@@ -2,7 +2,7 @@
  * The signals of the engine, and the only file of core/ that imports a framework (D3). The builds
  * for React and Vue replace it with signals of our own.
  */
-export { computed, signal, untracked } from '@angular/core';
+export { computed, linkedSignal, signal, untracked } from '@angular/core';
 export type { Signal, WritableSignal } from '@angular/core';
 
 /**

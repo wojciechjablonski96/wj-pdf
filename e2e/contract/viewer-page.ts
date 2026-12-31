@@ -11,6 +11,7 @@ import type {
   HostRotation,
   HostSearch,
   HostState,
+  HostTool,
 } from './host-api';
 
 export const MIXED = '/fixtures/mixed.pdf';
@@ -199,6 +200,10 @@ export class ViewerPage {
     return this.page.evaluate((given) => window.host.goToNote(given), id);
   }
 
+  takeTool(tool: HostTool | null): Promise<void> {
+    return this.page.evaluate((given) => window.host.takeTool(given), tool);
+  }
+
   /** Shows the file with the notes in the place of the one that is open, which has them over it. */
   async openWithNotes(): Promise<void> {
     await this.page.evaluate(() => window.host.openWithNotes());
@@ -213,6 +218,15 @@ export class ViewerPage {
   /** The box of the title of a page of text.pdf, from 1. */
   async titleBox(page: number): Promise<Box> {
     return (await this.text(page).locator('span').first().boundingBox())!;
+  }
+
+  /** Selects from the title of a page of text.pdf to that of another, without the pointer. */
+  async selectTitles(first: number, last = first): Promise<void> {
+    const title = (page: number) => this.text(page).locator('span').first();
+    const end = await title(last).elementHandle();
+    await title(first).evaluate((from, to) => {
+      getSelection()!.setBaseAndExtent(from.firstChild!, 0, to!, to!.childNodes.length);
+    }, end);
   }
 
   /** Highlights what is in a part of the window, on one page. */

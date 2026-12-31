@@ -148,6 +148,9 @@ export interface WjPdfNoteStyle {
   };
 }
 
+/** What the reader writes notes with. */
+export type WjPdfNoteTool = 'highlight';
+
 /** The notes of a document as plain data, to save. */
 export interface WjPdfNotesData {
   readonly format: 'wj-pdf-notes';

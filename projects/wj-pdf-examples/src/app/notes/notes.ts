@@ -70,8 +70,14 @@ export class Notes {
     if (place) this.add(words, place);
   }
 
+  /** What is selected, or what the reader selects from now on. */
+  protected highlight(): void {
+    this.viewer().notes.tool.update((tool) => (tool ? null : 'highlight'));
+  }
+
   protected title(note: WjPdfNote): string {
-    return `Page ${note.page}: ${note.kind === 'text' ? note.text : note.kind}`;
+    const words = note.kind === 'text' || note.kind === 'highlight' ? note.text : note.kind;
+    return `Page ${note.page}: ${words}`;
   }
 
   private add(words: HTMLInputElement, place: { page: number; x: number; y: number }): void {

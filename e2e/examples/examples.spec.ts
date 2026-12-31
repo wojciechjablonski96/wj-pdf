@@ -306,6 +306,22 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
   await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
 });
 
+test('notes: what is selected is highlighted', async ({ example, page }) => {
+  await example.open('notes');
+  await example.expectPage(COVER);
+  await expect(told(page)).toHaveText('Saved');
+  const words = page.locator('.wj-pdf-text span').first();
+  await words.click({ clickCount: 2 });
+  const selected = await page.evaluate(() => String(getSelection()).trim());
+  expect(selected).not.toBe('');
+  // The button leaves the selection where it is.
+  await example.button('Highlight').click();
+  await expect(
+    page.getByRole('img', { name: `Highlight, ${selected}`, exact: true }),
+  ).toBeVisible();
+  await expect(example.button('Highlight')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('notes: what cannot be read is not written over', async ({ example, page }) => {
   await page.addInitScript(() => localStorage.setItem('wj-pdf-example:notes of sample.pdf', '{'));
   await example.open('notes');

@@ -63,7 +63,7 @@ export function pagesToKeep(selection: Selection | null, hosts: PageHosts): Page
 }
 
 /** The part of a text layer that is in the range, with a new line where pdf.js has one. */
-function textIn(layer: Element, range: Range): string {
+export function textIn(layer: Element, range: Range): string {
   const nodes = document.createTreeWalker(layer, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   let text = '';
   while (nodes.nextNode()) {

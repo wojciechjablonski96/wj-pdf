@@ -1,5 +1,6 @@
+import { isTool } from './note-tools';
 import type { WjPdfNotePlace } from './note-types';
-import type { NoteDeed, PickedNote } from './notes';
+import type { NoteDeed, Notes, PickedNote } from './notes';
 import type { NotesView } from './notes-view';
 import { isOnFrame, isOnLink, isOnNoteBar } from './selection';
 import { undoKey } from './undo-keys';
@@ -15,6 +16,7 @@ export interface NoteInput {
     readonly undo: () => boolean;
     readonly redo: () => boolean;
     readonly say: (what: NoteDeed) => void;
+    readonly tool: Notes['tool'];
   };
 }
 
@@ -75,6 +77,11 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     if (isLeaving && notes.picked()) {
       event.preventDefault();
       select(null);
+      return;
+    }
+    if (isLeaving && isTool(notes.tool())) {
+      event.preventDefault();
+      notes.tool.set(null);
       return;
     }
     const key = undoKey(event);

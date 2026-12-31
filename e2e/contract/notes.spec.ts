@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { NOTES, RED } from './note-samples';
-import { LINKS, SMALL, TEXT, type Box, type Colour, type ViewerPage } from './viewer-page';
+import { LINKS, ROTATED, SMALL, TEXT, type Box, type Colour, type ViewerPage } from './viewer-page';
 import { test } from './viewer-test';
 
 const YELLOW = [255, 221, 87];
@@ -290,4 +290,79 @@ test('the bar is used with the keys alone', async ({ page, viewer }) => {
   await page.keyboard.press('Space');
   await expect(viewer.note('Highlight, Page 1')).toHaveCount(0);
   await expect(viewer.noteBar).toHaveCount(0);
+});
+
+test.describe('the highlighter', () => {
+  test('highlights what the reader selects, until Escape', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    const title = await viewer.titleBox(1);
+    const middle = title.y + title.height / 2;
+    const drag = async () => {
+      await page.mouse.move(title.x + 1, middle);
+      await page.mouse.down();
+      await page.mouse.move(title.x + title.width / 2, middle, { steps: 3 });
+      await page.mouse.move(title.x + title.width - 1, middle, { steps: 3 });
+      await page.mouse.up();
+    };
+    await viewer.takeTool('highlight');
+    const note = viewer.note('Highlight, Page 1');
+    // The tool comes from the network the first time: what is selected before it comes counts too.
+    await drag();
+    await expect(note).toHaveCount(1);
+    expect(distance(await note.boundingBox(), title)).toBeLessThan(2);
+    await expect(page.getByRole('status').filter({ hasText: 'Highlighted' })).toHaveCount(1);
+    await expect(viewer.selectedNote).toHaveCount(0);
+
+    // A click selects the note, and writes nothing.
+    await page.mouse.click(title.x + title.width / 2, middle);
+    await expect(viewer.selectedNote).toBeFocused();
+    await expect(note).toHaveCount(1);
+    await page.keyboard.press('Delete');
+    await expect(note).toHaveCount(0);
+
+    await drag();
+    await expect(note).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(note).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await drag();
+    expect(await page.evaluate(() => String(getSelection()))).toContain('Page 1');
+    await expect(note).toHaveCount(0);
+  });
+
+  test('highlights over two pages, in one step of the undo', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 0.5 });
+    await viewer.drawnWithText(1);
+    await viewer.drawnWithText(2);
+    await viewer.selectTitles(1, 2);
+    await viewer.takeTool('highlight');
+    const notes = page.locator('.wj-pdf-notes [role="img"]');
+    await expect(notes).toHaveCount(2);
+    await expect(viewer.note('Highlight, Page 2')).toHaveCount(1);
+    await page.locator('.wj-pdf-scroller').focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(notes).toHaveCount(0);
+  });
+
+  test('stays on the words of the pages that are turned', async ({ page, viewer }) => {
+    await viewer.read({ src: ROTATED, zoom: 0.5 });
+    for (const rotation of [0, 90] as const) {
+      await viewer.turn(rotation);
+      for (const number of [1, 2, 3, 4]) {
+        await viewer.goTo(number);
+        await viewer.drawnWithText(number);
+        await viewer.selectTitles(number);
+        await viewer.takeTool('highlight');
+        const note = page.locator('.wj-pdf-notes [role="img"]');
+        await expect(note).toHaveCount(1);
+        const title = await viewer.titleBox(number);
+        await expect.poll(async () => distance(await note.boundingBox(), title)).toBeLessThan(1.5);
+        await viewer.takeTool(null);
+        await page.locator('.wj-pdf-scroller').focus();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(note).toHaveCount(0);
+      }
+    }
+  });
 });

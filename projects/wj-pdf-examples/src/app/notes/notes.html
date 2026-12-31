@@ -13,6 +13,14 @@
     />
     Put it where I click
   </label>
+  <button
+    type="button"
+    [attr.aria-pressed]="viewer.notes.tool() === 'highlight'"
+    [disabled]="!ready()"
+    (click)="highlight()"
+  >
+    Highlight
+  </button>
   <button type="button" [disabled]="!viewer.notes.canUndo()" (click)="viewer.notes.undo()">
     Undo
   </button>

@@ -29,6 +29,7 @@ import type {
   HostPlace,
   HostSearch,
   HostState,
+  HostTool,
 } from '../../../contract/host-api';
 
 /** The inputs as in a viewer without them, for those that a test does not name. */
@@ -190,6 +191,10 @@ export class Host implements HostApi {
 
   goToNote(id: string): boolean {
     return this.viewer()?.notes.goTo(id) ?? false;
+  }
+
+  takeTool(tool: HostTool | null): void {
+    this.viewer()?.notes.tool.set(tool);
   }
 
   async openWithNotes(): Promise<void> {
