@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { WjPdfCommands } from '../core/commands';
 import type { WjPdfSource } from '../core/loader';
 import type { WjPdfNoteButton } from '../core/note-types';
+import { deferred } from '../../testing/deferred';
 import { pictureOf } from '../../testing/pictures';
 import { provideWjPdf } from './provide';
 import { WjPdfToolbar } from './toolbar';
@@ -245,9 +246,14 @@ describe('The buttons for the notes, a picture', () => {
   it('shows nothing when the toolbar is gone meanwhile', async () => {
     const { app, bar, fixture } = await opened();
     const show = vi.spyOn(HTMLElement.prototype, 'showPopover');
-    choose(bar, new File(['words'], 'flag.png'));
+    const file = new File(['words'], 'flag.png');
+    const bytes = deferred<ArrayBuffer>();
+    const read = vi.spyOn(file, 'arrayBuffer').mockReturnValue(bytes.promise);
+    choose(bar, file);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
     app.commands.set({ notes: false });
     await fixture.whenStable();
+    bytes.resolve(new ArrayBuffer(5));
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(show).not.toHaveBeenCalled();
   });
