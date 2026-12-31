@@ -1,6 +1,6 @@
 import type { PageRange } from './layout';
 import { LINKS_CLASS } from './links';
-import { isAllSelected, isSelectAllKey, selectAll } from './select-all';
+import { isAllSelected, isField, isSelectAllKey, selectAll } from './select-all';
 import {
   NO_PAGES,
   pagesToKeep,
@@ -9,7 +9,7 @@ import {
   type PageHosts,
   type SelectedText,
 } from './selected-pages';
-import { FRAME_CLASS } from './tab-order';
+import { FRAME_CLASS, NOTE_BAR_CLASS } from './tab-order';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
@@ -42,6 +42,11 @@ export function isOnFrame(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${FRAME_CLASS}`);
 }
 
+/** The buttons of the selected note, and the field of its comment. */
+export function isOnNoteBar(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest(`.${NOTE_BAR_CLASS}`);
+}
+
 /**
  * Without the class, the browser selects up to the end of the page over each blank, and back at the
  * next line: the selection flashes.
@@ -72,7 +77,8 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
       button === 0 &&
       target instanceof Node &&
       scroller.contains(target) &&
-      !isOnFrame(target);
+      !isOnFrame(target) &&
+      !isOnNoteBar(target);
     // Not on a link: the browser would find no link to click at the end.
     if (isDown && !isOnLink(target)) {
       scroller.classList.add(DRAGGING_CLASS);
@@ -109,7 +115,9 @@ export function followSelection(scroller: HTMLElement, options: SelectionOptions
       !!selection &&
       scroller.contains(selection.anchorNode) &&
       scroller.contains(selection.focusNode);
-    if (event.defaultPrevented || !event.clipboardData || !isInside) {
+    // In a field, the copy is of what is written there.
+    const isOther = event.defaultPrevented || isField(event.composedPath()[0]);
+    if (isOther || !event.clipboardData || !isInside) {
       return;
     }
     const isAll = isAllSelected(selection, scroller) && pageCount() > 0;

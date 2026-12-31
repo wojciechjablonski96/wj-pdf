@@ -70,6 +70,10 @@ for (const scheme of ['light', 'dark']) {
       await page.mouse.click(x + width / 2, y + height / 2);
       await expect(viewer.selectedNote).toBeFocused();
       expect(await problemsOf(page)).toEqual([]);
+      // And its bar, with the field of the comment.
+      await viewer.noteBar.getByRole('button', { name: 'Comment' }).click();
+      await expect(viewer.noteBar.getByRole('textbox', { name: 'Comment' })).toBeFocused();
+      expect(await problemsOf(page)).toEqual([]);
     });
 
     test('in a page that cannot be shown', async ({ page, viewer }) => {

@@ -158,6 +158,7 @@ export class WjPdfViewer {
         linkToPage: (page) => this.texts().linkToPage(this.format(page)),
         noteLayer: () => this.texts().noteLayer,
         noteKind: (kind) => this.texts()[`${kind}Note`],
+        noteTexts: this.texts,
       }),
     );
     // Neither of these runs on the server.

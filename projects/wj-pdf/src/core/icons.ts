@@ -1,4 +1,4 @@
-/** The icons of the toolbar and of the side panel, as lines on a grid of 20. They are ours, and need no font and no file. */
+/** The icons of the toolbar, of the side panel and of the notes, as lines on a grid of 20. They are ours, and need no font and no file. */
 export const ICONS = {
   previous: 'M5 12.5l5-5l5 5',
   next: 'M5 7.5l5 5l5-5',
@@ -18,6 +18,8 @@ export const ICONS = {
     'M4 4h4.5v4.5h-4.5zM11.5 4h4.5v4.5h-4.5zM4 11.5h4.5v4.5h-4.5zM11.5 11.5h4.5v4.5h-4.5z',
   outline: 'M4 5h12M7 10h9M7 15h9',
   close: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
+  comment: 'M3.5 4.5h13v9.5h-7l-3.5 3v-3h-2.5z',
+  delete: 'M4 6h12M8 6V3.8h4V6M5.6 6l.7 10.2h7.4L14.4 6M8.6 9v4.4M11.4 9v4.4',
   menu: 'M5 5.5h10M5 10h10M5 14.5h10',
 } as const;
 

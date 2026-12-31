@@ -1,7 +1,7 @@
 import type { WjPdfNotePlace } from './note-types';
 import type { NoteDeed, PickedNote } from './notes';
 import type { NotesView } from './notes-view';
-import { isOnFrame, isOnLink } from './selection';
+import { isOnFrame, isOnLink, isOnNoteBar } from './selection';
 import { undoKey } from './undo-keys';
 
 /** What the pointer and the keys of the reader need of the notes. */
@@ -42,10 +42,16 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     // Now: the next key may come before who watches the notes.
     views.forEach((view) => view.showFrame());
   };
+  // A drag that selects what is written in the field can end on the page: the click is of neither.
+  let isFromBar = false;
+  const down = (event: PointerEvent) => {
+    isFromBar = isOnNoteBar(event.composedPath()[0]);
+  };
   const clicked = (event: MouseEvent) => {
     // In a shadow root, the `target` is only its host.
     const [target] = event.composedPath();
-    if (event.defaultPrevented || event.button !== 0 || isOnLink(target)) {
+    const isOther = isFromBar || isOnLink(target) || isOnNoteBar(target);
+    if (event.defaultPrevented || event.button !== 0 || isOther) {
       return;
     }
     const isFrame = isOnFrame(target);
@@ -65,7 +71,8 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     }
   };
   const pressed = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && notes.picked()) {
+    const isLeaving = event.key === 'Escape' && !event.isComposing && !event.defaultPrevented;
+    if (isLeaving && notes.picked()) {
       event.preventDefault();
       select(null);
       return;
@@ -78,6 +85,8 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     }
   };
 
+  // Before the app, which may stop it.
+  scroller.addEventListener('pointerdown', down, { capture: true, signal });
   scroller.addEventListener('click', clicked, { signal });
   scroller.addEventListener('keydown', pressed, { signal });
   return () => stop.abort();

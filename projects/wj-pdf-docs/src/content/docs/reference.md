@@ -207,6 +207,10 @@ All are `boolean`, and can be missing.
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
 | `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text note`, `Drawing` and `Picture`: what a note is, for screen readers |
 | `noteDeleted`, `undone`, `redone` | `Note deleted`, `Undone` and `Redone`: what a key did, for screen readers |
+| `noteTools` | `Selected note`, the name of its bar for screen readers |
+| `smallerNote`, `largerNote`, `noteComment`, `deleteNote` | `Smaller`, `Larger`, `Comment` and `Delete the note`, its buttons |
+| `yellow`, `green`, `blue`, `pink`, `coral`, `black`, `red` | `Yellow`, `Green`, `Blue`, `Pink`, `Coral`, `Black` and `Red`, the colours of a note |
+| `otherColor` | `Another colour`: that of a note, when it is none of these |
 | `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
 | `copied`                 | `Copied`, for screen readers, after it        |
 | `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |
@@ -395,7 +399,7 @@ A signal to write:
 | `selected()` | `string \| null` | The id of the selected note, the one with the frame |
 | `select(id)` | `boolean` | Selects a note, or none with `null`. `false` when there is no such note, or its layer is hidden |
 | `goTo(id)` | `boolean` | Brings the reader to a note, and selects it. `false` when there is no such note, or its layer is hidden |
-| `placeAt(clientX, clientY)` | `WjPdfNotePlace \| null` | The place in the document under a point of the window, as an event gives it. `null` when the reader sees no page there |
+| `placeAt(clientX, clientY)` | `WjPdfNotePlace \| null` | The place in the document under a point of the window, as an event gives it. `null` when the reader sees no page there, or the bar of the selected note |
 | `edit(run, options?)` | Nothing | Makes one step of the undo of all that `run` does, or none with `{ undo: false }` |
 | `undo()` | `boolean` | Undoes the last step that can be undone |
 | `redo()` | `boolean` | Makes again the last step that was undone |

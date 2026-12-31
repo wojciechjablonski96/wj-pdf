@@ -2,6 +2,7 @@ import type { LoaderConfig } from '../src/core/config';
 import { Engine, type EngineEvents, type EngineInputs } from '../src/core/engine';
 import type { WjPdfPasswordRequest } from '../src/core/loader';
 import { computed } from '../src/core/signals';
+import { resolveViewerTexts } from '../src/core/texts';
 import type { Watch } from '../src/core/watch';
 
 /** Runs `act` if what it reads has changed. Returns whether it did. */
@@ -44,6 +45,7 @@ export class EngineHost {
     linkToPage: (page) => `Page ${page}`,
     noteLayer: () => 'Notes',
     noteKind: (kind) => kind,
+    noteTexts: resolveViewerTexts,
   };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();

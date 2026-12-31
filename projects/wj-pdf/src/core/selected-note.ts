@@ -1,12 +1,14 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
+import { NoteBar } from './note-bar';
 import { NoteFrame } from './note-frame';
 import type { Corner } from './note-grip';
 import { boxAround, boxOf, cornersOf, rightOf, type NoteBox } from './note-shapes';
 import { changeOf, moveBy, shiftedBox, sizeBy, type NoteShift } from './note-shift';
-import type { WjPdfNote } from './note-types';
+import type { WjPdfNote, WjPdfNoteChange } from './note-types';
 import type { NotesViewOptions } from './notes-view';
 import { pageViewport } from './page-viewport';
+import type { WjPdfRotation } from './rotation';
 
 /** A note as it is on the page now. */
 export interface DrawnNote {
@@ -36,9 +38,13 @@ interface Drag extends DrawnNote {
   shift: NoteShift | null;
 }
 
-/** The selected note of a page: its frame, and what the reader does to it with the keys and the pointer. */
+/** How many times as large a button makes a note. */
+const LARGER = 1.1;
+
+/** The selected note of a page: its frame, its bar, and what the reader does to it. */
 export class SelectedNote {
   private frame: NoteFrame | null = null;
+  private bar: NoteBar | null = null;
   private dragged: Drag | null = null;
 
   constructor(
@@ -48,7 +54,7 @@ export class SelectedNote {
     private readonly drawings: NoteDrawings,
   ) {}
 
-  /** Puts the frame around the note, if it is on this page. */
+  /** Puts the frame and the bar around the note, if it is on this page. */
   show(): void {
     const picked = this.options.picked();
     const drawn = picked && this.drawings.drawn(picked.note.id);
@@ -64,6 +70,10 @@ export class SelectedNote {
     this.frame ??= new NoteFrame(this.sheet, {
       move: (right, up, isMore) => this.move(right, up, isMore),
       remove: () => this.delete(),
+      next: () => {
+        this.bar?.focus();
+        return !!this.bar;
+      },
       take: (corner, event) => this.take(corner, event),
       drag: (event) => this.drag(event),
       drop: (isKept) => {
@@ -78,20 +88,87 @@ export class SelectedNote {
       box: this.placeOf(shift ? shiftedBox(box, shift) : box),
       isMovable: picked.isOpen && note.kind !== 'highlight',
     });
+    this.showBar(note, picked.isOpen);
   }
 
   focus(): void {
     this.frame?.focus();
   }
 
-  /** Takes away the frame. */
+  /** Takes away the frame and the bar. */
   remove(): void {
     if (this.frame) {
       this.drop(false);
       this.frame.remove();
       this.frame = null;
+      this.removeBar();
       this.options.frameRemoved();
     }
+  }
+
+  private showBar(note: WjPdfNote, isOpen: boolean): void {
+    // The reader may still read the comment of a note that is not to change.
+    const isWanted = isOpen || !!note.comment;
+    if (this.bar && !(isWanted && this.bar.isOf(note, isOpen))) {
+      this.removeBar();
+      this.options.frameRemoved();
+    }
+    if (!isWanted) {
+      return;
+    }
+    this.bar ??= new NoteBar(this.sheet, note, isOpen, this.options.texts(), {
+      paint: (color) => this.change(note.id, { color }),
+      size: (isLarger) => this.size(isLarger),
+      comment: (text) => this.change(note.id, { comment: text || undefined }),
+      remove: () => this.delete(),
+      leave: () => this.focus(),
+    });
+    this.bar.update({
+      note,
+      box: this.placeOf(boxOf(note, this.drawings.textWidth(note)), this.options.turn()),
+      canShrink: !!this.sizeOf(note, false),
+      canGrow: !!this.sizeOf(note, true),
+    });
+  }
+
+  private removeBar(): void {
+    const { bar } = this;
+    this.bar = null;
+    bar?.remove();
+  }
+
+  /** Changes the note, and draws it now while it is the selected one. */
+  private change(id: string, change: WjPdfNoteChange): boolean {
+    const picked = this.options.picked();
+    const isClosed = picked?.note.id === id && !picked.isOpen;
+    if (isClosed || !this.options.actions.change(id, change)) {
+      return false;
+    }
+    const now = this.changeable();
+    // Without a bar, all this is going away.
+    if (this.bar && now?.id === id) {
+      this.drawings.redraw(now);
+    }
+    return true;
+  }
+
+  /** As a drag of the corner at the bottom right, for who cannot drag. */
+  private size(isLarger: boolean): void {
+    const note = this.changeable();
+    const change = note && this.sizeOf(note, isLarger);
+    if (change) {
+      this.change(note.id, change);
+    }
+  }
+
+  private sizeOf(note: WjPdfNote, isLarger: boolean): WjPdfNoteChange | null {
+    const turn = this.options.turn();
+    const textWidth = this.drawings.textWidth(note);
+    const seen = this.seenBox(boxOf(note, textWidth), turn);
+    const fixed = pageViewport(this.page, 1, turn).convertToPdfPoint(seen.left, seen.bottom);
+    const scale = isLarger ? LARGER : 1 / LARGER;
+    const shift = sizeBy(note, scale, fixed as number[], this.page.view, textWidth);
+    return shift && changeOf(note, shift);
   }
 
   /** The note that the reader may change now. Another key may have changed it since it was drawn. */
@@ -135,6 +212,8 @@ export class SelectedNote {
   }
 
   private take(corner: Corner | null, event: PointerEvent): boolean {
+    // A comment that is being written changes the note.
+    this.bar?.save();
     const note = this.changeable();
     const drawn = note && this.drawings.drawn(note.id);
     if (!drawn || drawn.note !== note || note.kind === 'highlight') {
@@ -159,6 +238,7 @@ export class SelectedNote {
       this.show();
       return false;
     }
+    this.bar?.hide(true);
     const { note, element, transform, textWidth } = dragged;
     dragged.shift = this.shiftOf(dragged, this.placeUnder(event));
     const { scale, right, up } = dragged.shift ?? { scale: 1, right: 0, up: 0 };
@@ -188,6 +268,7 @@ export class SelectedNote {
       return;
     }
     this.dragged = null;
+    this.bar?.hide(false);
     const { note, element, transform, shift } = dragged;
     if (transform === null) {
       element.removeAttribute('transform');
@@ -195,11 +276,8 @@ export class SelectedNote {
       element.setAttribute('transform', transform);
     }
     const change = isKept && shift && this.changeable() === note ? changeOf(note, shift) : null;
-    if (change && this.options.actions.change(note.id, change)) {
-      const now = this.changeable();
-      if (now) {
-        this.drawings.redraw(now);
-      }
+    if (change) {
+      this.change(note.id, change);
     }
   }
 
@@ -223,18 +301,18 @@ export class SelectedNote {
     ) as number[];
   }
 
-  /** In the sheet at a zoom of 1: there `bottom` is the side with the smaller number, at the top. */
-  private seenBox(box: NoteBox): NoteBox {
-    const viewport = pageViewport(this.page, 1);
+  /** In the sheet at a zoom of 1, or as the reader has turned it: there `bottom` is the side with the smaller number, at the top. */
+  private seenBox(box: NoteBox, turn: WjPdfRotation = 0): NoteBox {
+    const viewport = pageViewport(this.page, 1, turn);
     return boxAround(
       cornersOf(box).map(([x, y]) => viewport.convertToViewportPoint(x, y) as number[]),
     );
   }
 
-  /** From the top left corner of the sheet, as a part of its sides. */
-  private placeOf(box: NoteBox): NoteBox {
-    const { width, height } = pageViewport(this.page, 1);
-    const { left, right, bottom, top } = this.seenBox(box);
+  /** From the top left corner of the sheet, or of the page as the reader has turned it, as a part of its sides. */
+  private placeOf(box: NoteBox, turn?: WjPdfRotation): NoteBox {
+    const { width, height } = pageViewport(this.page, 1, turn);
+    const { left, right, bottom, top } = this.seenBox(box, turn);
     return { left: left / width, right: right / width, top: bottom / height, bottom: top / height };
   }
 }

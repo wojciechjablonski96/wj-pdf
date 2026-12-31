@@ -229,6 +229,11 @@ export class ViewerPage {
     expect(id).not.toBeNull();
   }
 
+  /** What changes the selected note. */
+  get noteBar(): Locator {
+    return this.page.locator('.wj-pdf-note-bar');
+  }
+
   /** The frame of the note that is selected, which has the focus of the keyboard. */
   get selectedNote(): Locator {
     return this.page.locator('.wj-pdf-note-frame');

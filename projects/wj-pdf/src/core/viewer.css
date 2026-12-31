@@ -268,6 +268,157 @@
   }
 }
 
+/* As wide as the page, and as tall as the note with its bar: the bar stays in the window while they do. */
+.wj-pdf-note-bar-area {
+  position: absolute;
+  right: 0;
+  left: 0;
+
+  /* Over the links, and over the frame of a note that is as tall as the page. */
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.wj-pdf-note-bar-area[hidden] {
+  display: none;
+}
+
+/* The place of the note is counted from the left. */
+.wj-pdf-note-bar-area:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
+.wj-pdf-note-bar-above {
+  align-items: flex-start;
+}
+
+.wj-pdf-note-bar {
+  --hover: var(--global--wj-pdf-toolbar-hover-background, light-dark(#0000000f, #ffffff17));
+  --active: var(--global--wj-pdf-toolbar-active-background, light-dark(#dbe3f6, #3a4668));
+  --edge: 1px solid var(--global--wj-pdf-toolbar-border-color, light-dark(#cfcfd8, #4a4a55));
+
+  position: sticky;
+  inset: 8px;
+  flex: none;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 4px;
+  border: var(--edge);
+  border-radius: 10px;
+  background: var(--global--wj-pdf-toolbar-background, light-dark(#f9f9fb, #2b2a33));
+  color: var(--global--wj-pdf-toolbar-color, light-dark(#1b1b1f, #ececf1));
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  pointer-events: auto;
+  user-select: none;
+
+  /* It is not of the paper. */
+  forced-color-adjust: auto;
+}
+
+.wj-pdf-note-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.wj-pdf-note-tools > button {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .wj-pdf-note-tools > button:hover:not([aria-disabled='true']) {
+    background: var(--hover);
+  }
+}
+
+.wj-pdf-note-tools > button:active:not([aria-disabled='true']) {
+  background: var(--active);
+}
+
+/* As in the toolbar: what is open has a line too. */
+.wj-pdf-note-tools > button[aria-expanded='true'] {
+  background: var(--active);
+  box-shadow: inset 0 -2px currentcolor;
+}
+
+.wj-pdf-note-tools > button[aria-disabled='true'] {
+  color: color-mix(in srgb, currentcolor 40%, transparent);
+  cursor: default;
+}
+
+.wj-pdf-note-tools svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wj-pdf-note-color::before {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1px solid light-dark(#0000004d, #ffffff80);
+  border-radius: 50%;
+  background: var(--color);
+  content: '';
+
+  /* The button is this colour, for everybody. */
+  forced-color-adjust: none;
+}
+
+.wj-pdf-note-color[aria-pressed='true']::before {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+.wj-pdf-note-bar > textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--global--wj-pdf-toolbar-field-border-color, light-dark(#85858f, #82828e));
+  border-radius: 6px;
+  background: var(--global--wj-pdf-toolbar-field-background, light-dark(#fff, #1f1f26));
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+  user-select: text;
+}
+
+.wj-pdf-note-bar > textarea[hidden] {
+  display: none;
+}
+
+.wj-pdf-note-tools + textarea {
+  margin-top: 4px;
+}
+
+.wj-pdf-note-bar :is(button, textarea):focus-visible {
+  outline: var(--focus-ring);
+}
+
 /* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
 .wj-pdf-page-message {
   position: absolute;
@@ -519,6 +670,23 @@
 
   .wj-pdf-note-handle::before {
     border-color: Highlight;
+  }
+
+  .wj-pdf-note-tools > button[aria-disabled='true'] {
+    color: GrayText;
+  }
+
+  /* No shadow is drawn. */
+  .wj-pdf-note-tools > button[aria-expanded='true'] {
+    border-bottom: 2px solid;
+  }
+
+  .wj-pdf-note-color::before {
+    border-color: CanvasText;
+  }
+
+  .wj-pdf-note-color[aria-pressed='true']::before {
+    outline-color: CanvasText;
   }
 }
 

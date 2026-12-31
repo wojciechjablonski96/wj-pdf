@@ -4,6 +4,7 @@ import { addStyles, EngineHost, frames } from '../../testing/engine-host';
 import type { EngineInputs } from './engine';
 import type { WjPdfError } from './errors';
 import { computed } from './signals';
+import { resolveViewerTexts } from './texts';
 
 const SMALL = '/wj-test/small.pdf';
 const FIFTY = '/wj-test/fifty.pdf';
@@ -232,6 +233,7 @@ describe('Engine, life', () => {
           linkToPage: String,
           noteLayer: () => 'Notes',
           noteKind: (kind) => kind,
+          noteTexts: resolveViewerTexts,
         }),
       () => engine.goTo(3),
       () => engine.keepPlace(),

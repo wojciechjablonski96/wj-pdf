@@ -15,6 +15,7 @@ import { pictureSize } from './picture-size';
 import type { WjPdfRotation } from './rotation';
 import { SelectedNote } from './selected-note';
 import type { Signal } from './signals';
+import type { NoteTexts } from './texts';
 
 /** In characters, for each part of the name of a note. */
 const MAX_NAME = 200;
@@ -37,8 +38,10 @@ const NEAR = 4;
 export interface NotesViewOptions {
   /** The name of a kind of note, for screen readers. */
   readonly kindName: (kind: WjPdfNote['kind']) => string;
+  /** What the bar of the selected note says. */
+  readonly texts: () => NoteTexts;
   /** How the reader has turned the pages. */
-  readonly turn: () => WjPdfRotation;
+  readonly turn: Signal<WjPdfRotation>;
   /** The selected note, on any page, as it is now. */
   readonly picked: Signal<PickedNote | null>;
   /** What the reader does to it. */
@@ -146,7 +149,7 @@ export class NotesView {
     this.showFrame();
   }
 
-  /** Puts the frame around the selected note, if it is on this page. */
+  /** Puts the frame and the bar around the selected note, if it is on this page. */
   showFrame(): void {
     this.selected.show();
   }

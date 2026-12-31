@@ -6,7 +6,9 @@ import type { WjPdfNote } from './note-types';
 import type { NotesView } from './notes-view';
 import { NO_NOTES, showNotes, type NotesPart } from './page-notes';
 import { Part } from './part';
+import type { WjPdfRotation } from './rotation';
 import { signal, type Signal } from './signals';
+import { resolveViewerTexts } from './texts';
 
 /** Stands for `NotesView`: only what it is told. */
 const told: string[] = [];
@@ -34,6 +36,7 @@ function shownPage() {
   const views = new Map<number, NotesView>();
   const notes = (() => NO_NOTES) as Signal<readonly WjPdfNote[]>;
   const picked = signal(null);
+  const turn = signal<WjPdfRotation>(0);
   const stop = showNotes(document.createElement('div'), { pageNumber: 3 } as PDFPageProxy, {
     notes,
     picked,
@@ -41,14 +44,15 @@ function shownPage() {
     watch: (read: unknown, act: unknown) => {
       if (read === picked) {
         pick = act as typeof pick;
-      } else {
+      } else if (read !== turn) {
         give = (now) => (act as (value: object) => void)({ now });
       }
       return () => told.push('unwatched');
     },
     views,
     kindName: String,
-    turn: () => 0,
+    texts: resolveViewerTexts,
+    turn,
     actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
     frameRemoved: vi.fn(),
   });
@@ -94,7 +98,7 @@ describe('the notes of a page, while their code arrives', () => {
     give([note('a')]);
     stop();
     await arrive();
-    expect(told).toEqual(['unwatched', 'unwatched']);
+    expect(told).toEqual(['unwatched', 'unwatched', 'unwatched']);
   });
 
   it('is told of a note that is selected, and is found by its page', async () => {

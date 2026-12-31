@@ -6,12 +6,15 @@ import { emptyPages } from '../../testing/raw-pdf';
 import type { WjPdfNote } from './note-types';
 import { MAX_PAGE_LINES, MAX_PAGE_PIXELS, NotesView, type NotesViewOptions } from './notes-view';
 import { pageSize, pageViewport } from './page-viewport';
+import type { WjPdfRotation } from './rotation';
 import { signal } from './signals';
+import { resolveViewerTexts } from './texts';
 
 /** Nobody selects a note here. */
 const OPTIONS: NotesViewOptions = {
   kindName: (kind) => `A ${kind}`,
-  turn: () => 0,
+  texts: resolveViewerTexts,
+  turn: signal<WjPdfRotation>(0),
   picked: signal(null),
   actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
   frameRemoved: vi.fn(),

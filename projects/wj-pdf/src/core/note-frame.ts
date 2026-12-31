@@ -1,6 +1,6 @@
 import { followGrip, type Corner, type GripActions } from './note-grip';
 import type { NoteBox } from './note-shapes';
-import { FRAME_CLASS } from './tab-order';
+import { FRAME_CLASS, isPlainTab } from './tab-order';
 
 /** On the frame of a note that the reader can move: the pointer takes it. */
 const MOVABLE_CLASS = 'wj-pdf-note-movable';
@@ -25,6 +25,8 @@ export interface FrameActions extends GripActions {
   /** Whether the note can move. By this much to the reader's right and up, in points. */
   readonly move: (right: number, up: number, isMore: boolean) => boolean;
   readonly remove: () => boolean;
+  /** Gives the focus to the bar. Whether there is one. */
+  readonly next: () => boolean;
 }
 
 /** What tells who looks, and who listens, which note is selected. */
@@ -102,7 +104,10 @@ export class NoteFrame {
 }
 
 /** Whether the key was for the note. */
-function isDone(event: KeyboardEvent, { move, remove }: FrameActions): boolean {
+function isDone(event: KeyboardEvent, { move, remove, next }: FrameActions): boolean {
+  if (isPlainTab(event)) {
+    return next();
+  }
   const { key, shiftKey, ctrlKey, altKey, metaKey, repeat, defaultPrevented } = event;
   if (ctrlKey || altKey || metaKey || defaultPrevented) {
     return false;

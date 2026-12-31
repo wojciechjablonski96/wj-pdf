@@ -75,6 +75,23 @@ export interface WjPdfTexts {
   readonly noteDeleted: string;
   readonly undone: string;
   readonly redone: string;
+  /** The name of the bar of the selected note, for screen readers. */
+  readonly noteTools: string;
+  readonly smallerNote: string;
+  readonly largerNote: string;
+  /** The button that opens the comment of a note, and the name of its field. */
+  readonly noteComment: string;
+  readonly deleteNote: string;
+  /** The colours of a note. */
+  readonly yellow: string;
+  readonly green: string;
+  readonly blue: string;
+  readonly pink: string;
+  readonly coral: string;
+  readonly black: string;
+  readonly red: string;
+  /** The one that a note has, when it is none of these. */
+  readonly otherColor: string;
   /** For screen readers, while the text of the whole document is read for a copy. */
   readonly copying: string;
   /** For screen readers, after a copy of the whole document. */
@@ -83,25 +100,44 @@ export interface WjPdfTexts {
   readonly copiedPart: (missing: string) => string;
 }
 
-/** Those of the viewer itself. */
-export type ViewerTexts = Pick<
+/** Those of the bar of a note. */
+export type NoteTexts = Pick<
   WjPdfTexts,
-  | 'document'
-  | 'documentPage'
-  | 'linkToPage'
-  | 'pageNotShown'
-  | 'noteLayer'
-  | 'highlightNote'
-  | 'textNote'
-  | 'drawingNote'
-  | 'pictureNote'
-  | 'noteDeleted'
-  | 'undone'
-  | 'redone'
-  | 'copying'
-  | 'copied'
-  | 'copiedPart'
+  | 'noteTools'
+  | 'smallerNote'
+  | 'largerNote'
+  | 'noteComment'
+  | 'deleteNote'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'pink'
+  | 'coral'
+  | 'black'
+  | 'red'
+  | 'otherColor'
 >;
+
+/** Those of the viewer itself. */
+export type ViewerTexts = NoteTexts &
+  Pick<
+    WjPdfTexts,
+    | 'document'
+    | 'documentPage'
+    | 'linkToPage'
+    | 'pageNotShown'
+    | 'noteLayer'
+    | 'highlightNote'
+    | 'textNote'
+    | 'drawingNote'
+    | 'pictureNote'
+    | 'noteDeleted'
+    | 'undone'
+    | 'redone'
+    | 'copying'
+    | 'copied'
+    | 'copiedPart'
+  >;
 
 const VIEWER: ViewerTexts = {
   document: 'PDF document',
@@ -116,6 +152,19 @@ const VIEWER: ViewerTexts = {
   noteDeleted: 'Note deleted',
   undone: 'Undone',
   redone: 'Redone',
+  noteTools: 'Selected note',
+  smallerNote: 'Smaller',
+  largerNote: 'Larger',
+  noteComment: 'Comment',
+  deleteNote: 'Delete the note',
+  yellow: 'Yellow',
+  green: 'Green',
+  blue: 'Blue',
+  pink: 'Pink',
+  coral: 'Coral',
+  black: 'Black',
+  red: 'Red',
+  otherColor: 'Another colour',
   copying: 'Copying',
   copied: 'Copied',
   copiedPart: (missing) => `Copied. Pages without their text: ${missing}`,

@@ -243,3 +243,51 @@ test('a drag moves a note, and a drag of its corner makes it larger', async ({ p
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => distance(await note.boundingBox(), before)).toBeLessThan(1);
 });
+
+test('the bar changes the selected note with the pointer, also on a page that is turned', async ({
+  page,
+  viewer,
+}) => {
+  await viewer.read({ src: SMALL, zoom: 1, rotation: 90 });
+  await viewer.addNote({ ...NOTES[3], page: 1, x: 100, y: 300, width: 90, height: 60 });
+  const note = viewer.note('Picture, A stamp');
+  await expect(note).toBeAttached();
+  const before = (await note.boundingBox())!;
+  await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+
+  await viewer.noteBar.getByRole('button', { name: 'Larger' }).click({ clickCount: 2 });
+  const larger = { ...before, width: before.width * 1.21, height: before.height * 1.21 };
+  await expect.poll(async () => distance(await note.boundingBox(), larger)).toBeLessThan(1);
+
+  await viewer.noteBar.getByRole('button', { name: 'Comment' }).click();
+  await page.keyboard.type('Why?');
+  await page.mouse.click(before.x + before.width / 2, before.y - 60);
+  await expect(viewer.noteBar).toHaveCount(0);
+  await expect(viewer.note('Picture, A stamp, Why?')).toBeAttached();
+});
+
+test('the bar is used with the keys alone', async ({ page, viewer }) => {
+  await highlighted(viewer);
+  const box = (await viewer.note('Highlight, Page 1').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(viewer.selectedNote).toBeFocused();
+  const button = (name: string) => viewer.noteBar.getByRole('button', { name });
+
+  await page.keyboard.press('Tab');
+  await expect(button('Yellow')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(button('Green')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button('Green')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Shift+Tab');
+  await expect(viewer.selectedNote).toBeFocused();
+
+  // The last one is before the first.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(button('Delete the note')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(viewer.note('Highlight, Page 1')).toHaveCount(0);
+  await expect(viewer.noteBar).toHaveCount(0);
+});

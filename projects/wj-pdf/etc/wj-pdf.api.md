@@ -419,10 +419,18 @@ export interface WjPdfTextNote extends WjPdfNoteCommon {
 // @public
 export interface WjPdfTexts {
     // (undocumented)
+    readonly black: string;
+    // (undocumented)
+    readonly blue: string;
+    // (undocumented)
     readonly closeSearch: string;
     readonly copied: string;
     readonly copiedPart: (missing: string) => string;
     readonly copying: string;
+    // (undocumented)
+    readonly coral: string;
+    // (undocumented)
+    readonly deleteNote: string;
     readonly document: string;
     readonly documentPage: (page: string, count: string) => string;
     // (undocumented)
@@ -436,8 +444,12 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly firstPage: string;
     // (undocumented)
+    readonly green: string;
+    // (undocumented)
     readonly highlightAll: string;
     readonly highlightNote: string;
+    // (undocumented)
+    readonly largerNote: string;
     // (undocumented)
     readonly lastPage: string;
     readonly linkToPage: (page: string) => string;
@@ -455,10 +467,13 @@ export interface WjPdfTexts {
     readonly noOutline: string;
     // (undocumented)
     readonly noResults: string;
+    readonly noteComment: string;
     readonly noteDeleted: string;
     readonly noteLayer: string;
+    readonly noteTools: string;
     // (undocumented)
     readonly openFile: string;
+    readonly otherColor: string;
     readonly outline: string;
     // (undocumented)
     readonly outlineFailed: string;
@@ -472,9 +487,13 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly pictureNote: string;
     // (undocumented)
+    readonly pink: string;
+    // (undocumented)
     readonly previousPage: string;
     // (undocumented)
     readonly previousResult: string;
+    // (undocumented)
+    readonly red: string;
     // (undocumented)
     readonly redone: string;
     // (undocumented)
@@ -489,6 +508,8 @@ export interface WjPdfTexts {
     readonly searchPage: (page: string) => string;
     readonly sidePanel: string;
     // (undocumented)
+    readonly smallerNote: string;
+    // (undocumented)
     readonly textNote: string;
     readonly thumbnail: (page: string) => string;
     readonly thumbnails: string;
@@ -497,6 +518,7 @@ export interface WjPdfTexts {
     readonly undone: string;
     // (undocumented)
     readonly wholeWord: string;
+    readonly yellow: string;
     readonly zoom: string;
     // (undocumented)
     readonly zoomIn: string;

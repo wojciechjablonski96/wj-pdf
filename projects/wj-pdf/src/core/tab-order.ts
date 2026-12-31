@@ -4,6 +4,9 @@ import type { PageHosts } from './selected-pages';
 /** The frame of the selected note, which is over the links of its page, and after them. */
 export const FRAME_CLASS = 'wj-pdf-note-frame';
 
+/** The bar of the selected note, over its page. */
+export const NOTE_BAR_CLASS = 'wj-pdf-note-bar';
+
 /** In milliseconds: longer than a browser takes to move the focus after the key. */
 const MOVED = 100;
 
@@ -55,8 +58,8 @@ export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
   };
 }
 
-/** `Tab` that nobody has taken. With Alt too: Safari on a Mac wants it to reach the links. */
-function isPlainTab(event: KeyboardEvent): boolean {
+/** `Tab` that nobody has taken, or with `Shift` when it goes back. With Alt too: Safari on a Mac wants it to reach the links. */
+export function isPlainTab(event: KeyboardEvent, isBack = false): boolean {
   const { key, shiftKey, ctrlKey, metaKey, defaultPrevented } = event;
-  return key === 'Tab' && !(shiftKey || ctrlKey || metaKey || defaultPrevented);
+  return key === 'Tab' && shiftKey === isBack && !(ctrlKey || metaKey || defaultPrevented);
 }

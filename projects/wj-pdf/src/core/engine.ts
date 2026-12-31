@@ -50,9 +50,10 @@ import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
 import { Search, type WjPdfHit } from './search';
 import { selectAll } from './select-all';
 import { NO_PAGES } from './selected-pages';
-import { dropSelection, followSelection } from './selection';
+import { dropSelection, followSelection, isOnNoteBar } from './selection';
 import { SideScroll } from './side-scroll';
 import { batch, computed, signal, untracked, type Signal } from './signals';
+import type { NoteTexts } from './texts';
 import { copyOf, isSameSource } from './source';
 import { followTab } from './tab-order';
 import { Thumbnails } from './thumbnails';
@@ -99,6 +100,8 @@ export interface EngineInputs {
   readonly noteLayer: () => string;
   /** The name of a kind of note, for screen readers. */
   readonly noteKind: (kind: WjPdfNote['kind']) => string;
+  /** What the bar of a selected note says. */
+  readonly noteTexts: () => NoteTexts;
 }
 
 /** What the component gives back to the app. */
@@ -660,6 +663,12 @@ export class Engine {
     if (!this.scroller || !isInside(windowOf(this.scroller), point)) {
       return null;
     }
+    // A click there is for the note that is selected, and not for the page under it.
+    if (
+      isOnNoteBar((this.scroller.getRootNode() as Document | ShadowRoot).elementFromPoint(x, y))
+    ) {
+      return null;
+    }
     for (const [host, index] of this.hosts) {
       const box = host.getBoundingClientRect();
       if (isInside(box, point)) {
@@ -880,7 +889,9 @@ export class Engine {
           watch: this.watch,
           views: this.noteViews,
           kindName: (kind) => this.inputs?.noteKind(kind) ?? kind,
-          turn: () => untracked(this.turn),
+          // The pages are of a document that the inputs gave.
+          texts: () => this.inputs!.noteTexts(),
+          turn: this.turn,
           actions: this.notes,
           frameRemoved: () => this.focus?.check(),
         }),

@@ -80,10 +80,13 @@ export function showNotes(
     }
   });
   const stopPicked = watch(options.picked, () => view?.showFrame());
+  // The frame turns with the page, and the bar does not.
+  const stopTurn = watch(options.turn, () => view?.showFrame());
   return () => {
     isStopped = true;
     stopNotes();
     stopPicked();
+    stopTurn();
     view?.remove();
     if (view && views.get(pageNumber) === view) {
       views.delete(pageNumber);
