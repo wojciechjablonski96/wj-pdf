@@ -117,6 +117,28 @@ protected put(event: MouseEvent): void {
 
 `placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
 
+## A PDF with the notes
+
+```ts
+// The reader saves it, with the notes that are shown.
+await viewer.download('Report.pdf', { notes: true });
+
+// Or the app has its bytes: here also with a layer that is hidden.
+const bytes = await viewer.notes.toPdf({ layers: ['mine', 'teacher'] });
+```
+
+The [toolbar](../../toolbar/ready/) downloads the file with the notes when some are shown. With `[downloadNotes]="false"` it gives the file as it is.
+
+Any program shows these notes, and many can change them. **For your app this is a copy, not the place to save them**: in the PDF they have no layers, and the viewer shows them as a part of the page. Keep the original file, and what `export()` gives.
+
+- Highlights, drawings and pictures become those of the PDF, with their author, their comment and the `alt` of a picture.
+- A text stays a text when all its letters are in the fonts that every program has: those of the languages of Western Europe. Otherwise it becomes a picture of what is on the page, sharp up to a zoom of 400 % on a page of a common size, and its words are its comment.
+- The comment of a text comes after its words, because in a PDF the two have one place.
+- A picture is as sharp as a zoom of 400 % needs, or as it is. One of more than 16 million pixels is made smaller, and so are all when they have more than 64 million together. One that cannot be read is left out, and the console says it.
+- A password stays in the file, and is needed to open the copy.
+- A digital signature in the file stays, but the programs that check it say that the document **was changed after it was signed**.
+- It waits for the whole file and fails as [the download](../../document/download/) does. Without notes it gives the bytes as they are.
+
 ## On the page
 
 - The highlights are under the other notes, and mix with the page as ink does: the letters stay readable. Then come the notes of the layers, from the lowest.

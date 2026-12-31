@@ -13,16 +13,23 @@ export function openNotes(document: PDFDocumentProxy | null = documentOf()) {
   const opened = signal(document);
   let word = 'My notes';
   const shown: string[] = [];
+  const written: string[][] = [];
   const notes = new Notes({
     document: opened,
     layerName: () => word,
     show: ({ id }) => shown.push(id),
     placeAt: (x, y) => ({ page: 1, x, y, rotation: 0 }),
+    write: async (all) => {
+      written.push(all.map(({ id }) => id));
+      return new Uint8Array(all.length);
+    },
   });
   return {
     notes,
     /** Those where the reader was brought. */
     shown,
+    /** Those that were to go in a PDF, each time. */
+    written,
     opened,
     say: (name: string) => (word = name),
     ids: () => notes.notes().map(({ id }) => id),

@@ -67,6 +67,36 @@ describe('Download', () => {
     expect(saved.map(({ name }) => name)).toEqual(['first.pdf', 'third.pdf']);
   });
 
+  it('gives what is made of the file, beside the file as it is', async () => {
+    const { file, arrive } = openFile();
+    const made = deferred<Uint8Array>();
+    const plain = download.start(file, 'plain.pdf');
+    const write = vi.fn(() => made.promise);
+    const first = download.start(file, 'made.pdf', write);
+    expect(first).not.toBe(plain);
+    expect(download.start(file, 'again.pdf', write)).toBe(first);
+    expect(download.start(file, 'again.pdf')).toBe(plain);
+    arrive();
+    expect(await plain).toBe(true);
+    expect(download.isRunning()).toBe(true);
+    made.resolve(new Uint8Array([1, 2]));
+    expect(await first).toBe(true);
+    expect(download.isRunning()).toBe(false);
+    expect(write).toHaveBeenCalledOnce();
+    expect(saved.map(({ name }) => name)).toEqual(['plain.pdf', 'made.pdf']);
+    expect(new Uint8Array(await saved[1].file.arrayBuffer())).toEqual(new Uint8Array([1, 2]));
+  });
+
+  it('says that it failed when nothing can be made, and can start again', async () => {
+    const { file } = openFile();
+    const failed = download.start(file, 'made.pdf', () => Promise.reject(new Error('no room')));
+    await expect(failed).rejects.toThrow('no room');
+    expect(download.isRunning()).toBe(false);
+    expect(await download.start(file, 'made.pdf', async () => null)).toBe(false);
+    expect(saved).toEqual([]);
+    expect(await download.start(file, 'made.pdf', async () => BYTES)).toBe(true);
+  });
+
   it('gives nothing when the document is closed, and the next document is not kept waiting', async () => {
     const [old, next] = [openFile(), openFile()];
     const first = download.start(old.file, 'old.pdf');

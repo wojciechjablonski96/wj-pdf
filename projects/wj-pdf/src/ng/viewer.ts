@@ -204,10 +204,11 @@ export class WjPdfViewer {
 
   /**
    * Gives the file to the reader as a download, whatever the document needed to be opened. Without a
-   * name it uses the one in the address. Resolves to whether it did, and fails like `getData`.
+   * name it uses the one in the address. With `notes` it is the file of `notes.toPdf()`, with the notes
+   * that are shown. Resolves to whether it did, and fails like `getData`.
    */
-  download(fileName?: string): Promise<boolean> {
-    return this.engine.download(fileName);
+  download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
+    return this.engine.download(fileName, options);
   }
 
   /** @internal */

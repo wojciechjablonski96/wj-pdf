@@ -21,8 +21,8 @@ class FakeViewer {
   readonly rotation = signal<WjPdfRotation>(0);
   readonly downloading = signal(false);
   readonly visited: number[] = [];
-  /** The names that it was asked to download with. */
-  readonly downloads: (string | undefined)[] = [];
+  /** What it was asked to download, with which name. */
+  readonly downloads: [name: string | undefined, notes: boolean | undefined][] = [];
   answer: () => Promise<boolean> = async () => true;
 
   goTo(page: number): void {
@@ -30,8 +30,8 @@ class FakeViewer {
     this.page.set(page);
   }
 
-  download(fileName?: string): Promise<boolean> {
-    this.downloads.push(fileName);
+  download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
+    this.downloads.push([fileName, options?.notes]);
     return this.answer();
   }
 }
@@ -79,7 +79,7 @@ describe('Toolbar, the pages', () => {
         toolbar.zoomIn(),
         toolbar.zoomOut(),
         toolbar.turn(90),
-        toolbar.download(null, () => undefined),
+        toolbar.download(null, true, () => undefined),
       ];
       expect(done).toEqual(done.map(() => false));
       expect(viewer.visited).toEqual([]);
@@ -244,9 +244,12 @@ describe('Toolbar, the download', () => {
   it('asks the viewer, with the name of the app when there is one', () => {
     const { viewer, toolbar } = toolbarOf();
     const failed = vi.fn();
-    expect(toolbar.download(null, failed)).toBe(true);
-    expect(toolbar.download('report.pdf', failed)).toBe(true);
-    expect(viewer.downloads).toEqual([undefined, 'report.pdf']);
+    expect(toolbar.download(null, true, failed)).toBe(true);
+    expect(toolbar.download('report.pdf', false, failed)).toBe(true);
+    expect(viewer.downloads).toEqual([
+      [undefined, true],
+      ['report.pdf', false],
+    ]);
     expect(failed).not.toHaveBeenCalled();
   });
 
@@ -255,7 +258,7 @@ describe('Toolbar, the download', () => {
     expect(toolbar.canDownload()).toBe(true);
     viewer.downloading.set(true);
     expect(toolbar.canDownload()).toBe(false);
-    expect(toolbar.download(null, () => undefined)).toBe(false);
+    expect(toolbar.download(null, true, () => undefined)).toBe(false);
     expect(viewer.downloads).toEqual([]);
   });
 
@@ -263,7 +266,7 @@ describe('Toolbar, the download', () => {
     const { viewer, toolbar } = toolbarOf();
     const lost = new WjPdfError('network', new Error('lost'));
     viewer.answer = () => Promise.reject(lost);
-    const error = await new Promise((resolve) => toolbar.download(null, resolve));
+    const error = await new Promise((resolve) => toolbar.download(null, true, resolve));
     expect(error).toBe(lost);
   });
 });

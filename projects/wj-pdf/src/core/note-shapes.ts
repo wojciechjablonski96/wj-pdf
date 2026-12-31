@@ -36,7 +36,7 @@ export function rightOf(rotation: number): readonly [number, number] {
 }
 
 /** The box of places that are `x` and `y` in turn. There may be too many for `Math.min(...all)`. */
-function boxAround(lists: readonly (readonly number[])[], more = 0): NoteBox {
+export function boxAround(lists: readonly (readonly number[])[], more = 0): NoteBox {
   let [left, bottom, right, top] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const list of lists) {
     for (let at = 0; at < list.length; at += 2) {

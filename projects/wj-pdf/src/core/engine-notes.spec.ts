@@ -1,5 +1,6 @@
 import { NEW } from '../../testing/note-samples';
 import { addStyles, EngineHost, frames } from '../../testing/engine-host';
+import { closeFiles, notesIn, openFile } from '../../testing/open-file';
 import { emptyPages } from '../../testing/raw-pdf';
 import type { EngineInputs } from './engine';
 import type { WjPdfNewNote } from './note-types';
@@ -280,5 +281,63 @@ describe('placeAt', () => {
     await host.until(() => expect(host.host(30)).toBeDefined());
     host.sync();
     expect(host.engine.notes.placeAt(...pointOf(host, 30, 0.5, 0.2))).toBeNull();
+  });
+});
+
+describe('the file with the notes', () => {
+  afterEach(closeFiles);
+
+  /** The words of the notes on the first page of this file. */
+  async function wordsIn(data: Uint8Array | null): Promise<string[]> {
+    const notes = await notesIn((await openFile(data!)).document);
+    return notes.map(({ contentsObj }) => contentsObj.str);
+  }
+
+  it('has those that are shown, or those of the layers that the app wants', async () => {
+    const { notes } = (await opened()).engine;
+    notes.addLayer({ id: 'shown' });
+    notes.addLayer({ id: 'hidden', visible: false });
+    notes.add(text('one', { layer: 'shown' }));
+    notes.add(text('two', { layer: 'hidden' }));
+    expect(await wordsIn(await notes.toPdf())).toEqual(['one']);
+    expect(await wordsIn(await notes.toPdf({ layers: ['hidden'] }))).toEqual(['two']);
+  });
+
+  it('has the notes of the moment when it was asked', async () => {
+    const { notes } = (await opened()).engine;
+    notes.add(text('early'));
+    const data = notes.toPdf();
+    notes.add(text('late'));
+    expect(await wordsIn(await data)).toEqual(['early']);
+  });
+
+  it('is the file as it is without notes, and nothing without a document', async () => {
+    const host = await opened();
+    const { engine } = host;
+    expect(await engine.notes.toPdf()).toEqual(await engine.getData());
+    host.give({ src: null });
+    await host.until(() => expect(engine.status()).toBe('idle'));
+    expect(await engine.notes.toPdf()).toBeNull();
+  });
+
+  it('is downloaded when the app wants it, and only when a note is shown', async () => {
+    const { engine } = await opened();
+    const saved: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      saved.push(blob as Blob);
+      return 'blob:test';
+    });
+    const { length } = (await engine.getData())!;
+    const toPdf = vi.spyOn(engine.notes, 'toPdf');
+    engine.notes.addLayer({ id: 'one' });
+    engine.notes.add(text('one', { layer: 'one' }));
+    expect(await engine.download('a.pdf')).toBe(true);
+    engine.notes.changeLayer('one', { visible: false });
+    expect(await engine.download('a.pdf', { notes: true })).toBe(true);
+    expect(toPdf).not.toHaveBeenCalled();
+    engine.notes.changeLayer('one', { visible: true });
+    expect(await engine.download('a.pdf', { notes: true })).toBe(true);
+    expect(saved.map(({ size }) => size > length)).toEqual([false, false, true]);
   });
 });

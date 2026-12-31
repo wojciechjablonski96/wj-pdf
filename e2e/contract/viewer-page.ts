@@ -176,8 +176,11 @@ export class ViewerPage {
     return this.page.evaluate(() => window.host.selectAll());
   }
 
-  download(fileName?: string): Promise<boolean> {
-    return this.page.evaluate((given) => window.host.download(given), fileName);
+  download(fileName?: string, notes?: boolean): Promise<boolean> {
+    return this.page.evaluate(
+      ([name, withNotes]) => window.host.download(name, { notes: withNotes }),
+      [fileName, notes] as const,
+    );
   }
 
   search(asked: HostSearch): Promise<void> {
@@ -194,6 +197,13 @@ export class ViewerPage {
 
   goToNote(id: string): Promise<boolean> {
     return this.page.evaluate((given) => window.host.goToNote(given), id);
+  }
+
+  /** Shows the file with the notes in the place of the one that is open, which has them over it. */
+  async openWithNotes(): Promise<void> {
+    await this.page.evaluate(() => window.host.openWithNotes());
+    await expect.poll(async () => (await this.told('loaded')).length).toBe(2);
+    await expect(this.page.locator('.wj-pdf-notes [role="img"]')).toHaveCount(0);
   }
 
   placeAt(x: number, y: number): Promise<HostPlace | null> {

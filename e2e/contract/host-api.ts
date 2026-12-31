@@ -126,13 +126,15 @@ export interface HostApi {
   goTo(page: number, position?: number): void;
   selectAll(): void;
   /** Resolves to what the viewer answers. */
-  download(fileName?: string): Promise<boolean>;
+  download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
   search(asked: HostSearch): void;
   /** Gives the field of the search bar to the reader. */
   openSearch(): void;
   /** Returns the name of the note, or `null` when the viewer refuses it. */
   addNote(note: HostNote): string | null;
   goToNote(id: string): boolean;
+  /** Shows the file with the notes in the place of the one that is open. */
+  openWithNotes(): Promise<void>;
   /** What is under a point of the window. */
   placeAt(x: number, y: number): HostPlace | null;
   /** Answers to the last `passwordRequired`. */

@@ -1,6 +1,6 @@
 ---
 title: Download
-description: Give the reader the file as it was opened.
+description: Give the reader the file as it was opened, or with the notes.
 ---
 
 import Example from '../../../components/Example.astro';
@@ -19,9 +19,11 @@ The [toolbar](../../toolbar/ready/) has a command for it:
 
 <Example name="toolbar" title="A document with the toolbar, and its options" />
 
+With `{ notes: true }` the file has [the notes](../../reading/notes/#a-pdf-with-the-notes) that are shown in it. The toolbar does it by itself, unless its input `downloadNotes` is `false`.
+
 - It resolves to `false` when there is no open document, or when it is closed before the file is all here.
 - Without a name, it is the one in the address when that ends in `.pdf`, never with what is after the `?`; otherwise `document.pdf`.
-- One at a time: while a download is on its way, and `downloading()` is `true`, a second call gives no second file.
+- One at a time: while a download is on its way, and `downloading()` is `true`, a second call gives no second file. The file with the notes is another download.
 - When nothing arrives for 30 seconds, it fails with the kind `'network'`. The open document then cannot get the rest of the file, and must be [opened again](../errors/#open-it-again).
 - It needs about three times the size of the file in memory for a moment. For very large files, offer the address of your server instead.
 

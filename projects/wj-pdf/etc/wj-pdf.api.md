@@ -180,6 +180,9 @@ export interface WjPdfNotes {
     removeLayer(id: string): boolean;
     setCurrentLayer(id: string | null): boolean;
     readonly style: WritableSignal<WjPdfNoteStyle>;
+    toPdf(options?: {
+        readonly layers?: readonly string[];
+    }): Promise<Uint8Array | null>;
     undo(): boolean;
     readonly unsaved: Signal<boolean>;
 }
@@ -515,6 +518,7 @@ export class WjPdfToolbar {
     constructor();
     readonly commands: InputSignal<WjPdfCommands | null>;
     readonly downloadFailed: OutputEmitterRef<WjPdfError>;
+    readonly downloadNotes: InputSignal<boolean>;
     readonly fileName: InputSignal<string | null>;
     readonly fileOpened: OutputEmitterRef<File>;
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
@@ -544,6 +548,11 @@ export class WjPdfToolbar {
             "required": false;
             "isSignal": true;
         };
+        "downloadNotes": {
+            "alias": "downloadNotes";
+            "required": false;
+            "isSignal": true;
+        };
         "searchOpen": {
             "alias": "searchOpen";
             "required": false;
@@ -567,7 +576,9 @@ export class WjPdfToolbar {
 // @public
 export class WjPdfViewer {
     constructor();
-    download(fileName?: string): Promise<boolean>;
+    download(fileName?: string, options?: {
+        readonly notes?: boolean;
+    }): Promise<boolean>;
     readonly downloading: Signal<boolean>;
     drawThumbnail(page: number, host: HTMLElement): () => void;
     readonly effectiveZoom: Signal<number>;

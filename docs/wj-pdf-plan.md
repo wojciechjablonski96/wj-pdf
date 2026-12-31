@@ -166,7 +166,7 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 | Models           | `page: number`, `zoom: number \| 'page-width' \| 'page-fit'`, `rotation: 0 \| 90 \| 180 \| 270`                                                                            |
 | Outputs          | `loaded: { pageCount }`, `failed: WjPdfError`, `passwordRequired: { reason: 'needed' \| 'wrong', submit(password) }`, `pageFailed: { page, cause }`                        |
 | Readable signals | `status: 'idle' \| 'loading' \| 'password' \| 'ready' \| 'failed'`, `error`, `pageCount`, `progress` (0 to 1, or `null` when the size is unknown), `effectiveZoom: number` |
-| Methods          | `goTo(page, position?)`; the position is a part of the height, 0 to 1. `getData(): Promise<Uint8Array \| null>`, the file as it was opened. `download(fileName?): Promise<boolean>`; the signal `downloading` follows it. `selectAll()`, from step 15 |
+| Methods          | `goTo(page, position?)`; the position is a part of the height, 0 to 1. `getData(): Promise<Uint8Array \| null>`, the file as it was opened. `download(fileName?, { notes? }): Promise<boolean>`, with `notes` a copy with the notes in it; the signal `downloading` follows it. `selectAll()`, from step 15 |
 | `WjPdfToolbar`   | inputs `viewer`, `commands`, `fullscreenElement`, `fileName`; outputs `fileOpened: File`, `downloadFailed: WjPdfError`                                         |
 
 The public types start with `WjPdf`: `WjPdfConfig`, `WjPdfSource`, `WjPdfRequest`, `WjPdfZoom`, `WjPdfRotation`, `WjPdfStatus`, `WjPdfLoaded`,

@@ -164,8 +164,8 @@ export class Host implements HostApi {
     this.viewer()?.selectAll();
   }
 
-  async download(fileName?: string): Promise<boolean> {
-    return (await this.viewer()?.download(fileName)) ?? false;
+  async download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
+    return (await this.viewer()?.download(fileName, options)) ?? false;
   }
 
   search({ move, ...settings }: HostSearch): void {
@@ -190,6 +190,10 @@ export class Host implements HostApi {
 
   goToNote(id: string): boolean {
     return this.viewer()?.notes.goTo(id) ?? false;
+  }
+
+  async openWithNotes(): Promise<void> {
+    this.src.set((await this.viewer()?.notes.toPdf()) ?? null);
   }
 
   placeAt(x: number, y: number): HostPlace | null {

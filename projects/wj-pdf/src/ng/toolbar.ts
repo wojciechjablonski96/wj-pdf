@@ -63,6 +63,8 @@ export class WjPdfToolbar {
   readonly fullscreenElement = input<HTMLElement | null>(null);
   /** The name of the downloaded file. Without one it is that in the address of the document. */
   readonly fileName = input<string | null>(null);
+  /** Whether the downloaded file has the notes that are shown, if there are any. */
+  readonly downloadNotes = input(true);
   /** Whether the search bar is open. Without the command `search` it is always `false`. */
   readonly searchOpen = model(false);
   /**
@@ -196,7 +198,7 @@ export class WjPdfToolbar {
 
   /** @internal */
   protected download(): boolean {
-    return this.rules.download(this.fileName(), (error) => {
+    return this.rules.download(this.fileName(), this.downloadNotes(), (error) => {
       // The toolbar may be gone while the viewer, and so the download, goes on.
       if (!this.destroyRef.destroyed) {
         this.downloadFailed.emit(error);

@@ -59,7 +59,7 @@ Methods:
 | :---------------------- | :---------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
 | `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
-| `download(fileName?)`   | `Promise<boolean>`            | Gives the file to the reader, and says whether it did. See [Download](../document/download/)         |
+| `download(fileName?, options?)` | `Promise<boolean>`    | Gives the file to the reader, with the notes when `notes` is `true`, and says whether it did. See [Download](../document/download/) |
 | `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
 | `pageSize(page)`        | `WjPdfPageSize \| null`      | The size of a page, from 1. That of page 1 until it has arrived; `null` when there is no such page    |
 | `drawThumbnail(page, host)` | `() => void`             | Keeps a small drawing of a page in an element of yours. Call what it gives to take it away. See [Thumbnails](../reading/thumbnails/) |
@@ -76,6 +76,7 @@ Methods:
 | `[commands]`          | `WjPdfCommands \| null` | `null`   | Which commands it shows. `provideWjPdf()` decides those that are not named                            |
 | `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
+| `[downloadNotes]`     | `boolean`               | `true`   | Whether the downloaded file has the [notes](../reading/notes/#a-pdf-with-the-notes) that are shown      |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
 | `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
@@ -396,6 +397,7 @@ A signal to write:
 | `undo()` | `boolean` | Undoes the last step that can be undone |
 | `redo()` | `boolean` | Makes again the last step that was undone |
 | `export(options?)` | `WjPdfNotesData \| null` | The notes as plain data, to save |
+| `toPdf(options?)` | `Promise<Uint8Array \| null>` | The bytes of the file with the notes that are shown, or with those of `layers`. It waits and fails like `getData()` |
 | `apply(data, options?)` | `WjPdfNotesApplied` | Puts saved notes over the document |
 | `markSaved(data)` | `boolean` | Tells that this data is safe. It must be the object that `export()` gave, with all the layers |
 

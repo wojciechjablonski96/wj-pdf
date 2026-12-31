@@ -33,6 +33,7 @@ const ASSETS = '/wj-test/pdfjs/';
       @if (hasToolbar()) {
         <wj-pdf-toolbar
           [commands]="commands()"
+          [downloadNotes]="downloadNotes()"
           [fileName]="fileName()"
           [fullscreenElement]="hasFullscreen() ? form : null"
           [viewer]="other() ?? viewer"
@@ -55,6 +56,7 @@ class App {
   readonly commands = signal<WjPdfCommands | null>(null);
   readonly submitted = signal(false);
   readonly sidePanelOpen = signal(false);
+  readonly downloadNotes = signal(true);
   readonly fileName = signal<string | null>(null);
   readonly hasFullscreen = signal(false);
   readonly hasToolbar = signal(true);
@@ -452,6 +454,19 @@ describe('WjPdfToolbar, the files', () => {
     await bar.press('Download');
     await vi.waitFor(() => expect(saved).toEqual(['fifty.pdf', 'Report.pdf']));
     expect(app.failures).toEqual([]);
+  });
+
+  it('gives the document with the notes, unless the app does not want them', async () => {
+    const { app, fixture, bar } = await opened();
+    const download = vi.spyOn(app.viewer(), 'download').mockResolvedValue(true);
+    await bar.press('Download');
+    app.downloadNotes.set(false);
+    await fixture.whenStable();
+    await bar.press('Download');
+    expect(download.mock.calls).toEqual([
+      [undefined, { notes: true }],
+      [undefined, { notes: false }],
+    ]);
   });
 
   it('is off, and shows the loading line, while the file is on its way', async () => {

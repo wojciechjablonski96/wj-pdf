@@ -36,10 +36,14 @@ test('an app downloads what draws the notes with the first one', async ({ page, 
   });
   await viewer.addNote({ kind: 'text', page: 1, x: 60, y: 500, text: 'one' });
   await expect(viewer.note('Text note, one')).toBeAttached();
-  expect(scripts).toHaveLength(1);
+  const { length } = scripts;
+  expect(length).toBeGreaterThan(0);
   await viewer.addNote({ kind: 'text', page: 1, x: 60, y: 400, text: 'two' });
   await expect(viewer.note('Text note, two')).toBeAttached();
-  expect(scripts).toHaveLength(1);
+  expect(scripts).toHaveLength(length);
+  // What writes them in the file comes only when it is needed.
+  await viewer.openWithNotes();
+  expect(scripts.length).toBeGreaterThan(length);
 });
 
 test('each kind has a name, and what it says', async ({ viewer }) => {

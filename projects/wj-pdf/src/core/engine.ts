@@ -5,7 +5,7 @@ import { positionIn, type Target } from './destinations';
 import { dataOf, fileNameOf } from './document-data';
 import { Download } from './download';
 import { DrawScale } from './draw-scale';
-import { withoutSecrets, type WjPdfError } from './errors';
+import { withoutSecrets, WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
 import { Follower } from './follower';
 import { HitMarks } from './hit-marks';
@@ -343,6 +343,7 @@ export class Engine {
       layerName: () => this.inputs?.noteLayer() ?? '',
       show: (note) => this.showNote(note),
       placeAt: (x, y) => this.placeAt(x, y),
+      write: (notes) => this.withNotes(notes),
     });
     this.wholeCopy = new WholeCopy({
       document: () => untracked(this.document),
@@ -467,11 +468,27 @@ export class Engine {
     return file && dataOf(file);
   }
 
-  /** Gives the file to the reader. Resolves to whether it did. */
-  async download(fileName?: string | null): Promise<boolean> {
+  /** Gives the file to the reader, as it is or with the notes. Resolves to whether it did. */
+  async download(
+    fileName?: string | null,
+    { notes = false }: { readonly notes?: boolean } = {},
+  ): Promise<boolean> {
     const file = untracked(this.ready);
     const name = fileName || fileNameOf(this.applied?.src ?? null);
-    return !!file && this.fileDownload.start(file, name);
+    // Without any, it is the same download as that of the file alone.
+    const write = notes && this.notes.hasShown() ? () => this.notes.toPdf() : undefined;
+    return !!file && this.fileDownload.start(file, name, write);
+  }
+
+  private async withNotes(notes: readonly WjPdfNote[]): Promise<Uint8Array | null> {
+    const file = untracked(this.ready);
+    if (!file || !notes.length) {
+      return file && dataOf(file);
+    }
+    const part = await import('./notes-pdf').catch((cause: unknown) => {
+      throw new WjPdfError('network', cause);
+    });
+    return part.writeNotes(file, notes, this.config.warn);
   }
 
   /** Puts in use what has changed in the inputs, in this order: the page is of the new document. */

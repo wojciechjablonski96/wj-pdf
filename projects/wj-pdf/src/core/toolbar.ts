@@ -16,7 +16,7 @@ export interface ToolbarViewer {
   readonly rotation: WritableSignal<WjPdfRotation>;
   readonly downloading: Signal<boolean>;
   goTo(page: number): void;
-  download(fileName?: string): Promise<boolean>;
+  download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
 }
 
 /** The numbers in the list of zooms, in percent. */
@@ -136,12 +136,12 @@ export class Toolbar {
     return true;
   }
 
-  /** Gives the file to the reader. `failed` hears why it could not. */
-  download(fileName: string | null, failed: (error: WjPdfError) => void): boolean {
+  /** Gives the file to the reader, with the notes or without. `failed` hears why it could not. */
+  download(fileName: string | null, notes: boolean, failed: (error: WjPdfError) => void): boolean {
     if (!this.canDownload()) {
       return false;
     }
-    const result = this.viewer().download(fileName ?? undefined);
+    const result = this.viewer().download(fileName ?? undefined, { notes });
     result.catch((cause: unknown) => failed(toError(cause)));
     return true;
   }

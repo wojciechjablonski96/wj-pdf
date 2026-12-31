@@ -73,6 +73,12 @@ export interface WjPdfNotes {
 
   /** The notes as plain data, to save. `null` without a document. */
   export(options?: WjPdfNotesExportOptions): WjPdfNotesData | null;
+  /**
+   * The bytes of the file with the notes that are shown in it, for any program: from there they do not
+   * come back as notes of a layer. With `layers` those of these layers, also hidden ones. It waits and
+   * fails like `viewer.getData()`, and gives `null` like it.
+   */
+  toPdf(options?: { readonly layers?: readonly string[] }): Promise<Uint8Array | null>;
   /** Takes data from `export()`, which may come from anywhere: what is wrong in it is left out. */
   apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
   /** Whether there is something to save. */
@@ -93,6 +99,8 @@ export interface NotesOptions {
   /** Brings the reader to a note, which is in a layer that is shown. */
   readonly show: (note: WjPdfNote) => void;
   readonly placeAt: (clientX: number, clientY: number) => WjPdfNotePlace | null;
+  /** The file of the document of this moment, with these notes. */
+  readonly write: (notes: readonly WjPdfNote[]) => Promise<Uint8Array | null>;
 }
 
 /** What is being done as one step. */
@@ -184,6 +192,17 @@ function isSame(a: WjPdfNote, b: WjPdfNote): boolean {
     const [one, other] = [first[name], second[name]];
     return one === other || (Array.isArray(one) && JSON.stringify(one) === JSON.stringify(other));
   });
+}
+
+/** The notes of the layers that are shown. */
+function shownIn(store: NoteStore): WjPdfNote[] {
+  const layers = new Set(
+    store
+      .layers()
+      .filter(({ visible }) => visible)
+      .map(({ id }) => id),
+  );
+  return store.notes().filter(({ layer }) => layers.has(layer));
 }
 
 export class Notes implements WjPdfNotes {
@@ -373,6 +392,22 @@ export class Notes implements WjPdfNotes {
       if (!layers) this.exported.set(data, { state, work: work(), losses: losses() });
       return data;
     });
+  }
+
+  async toPdf({
+    layers,
+  }: { readonly layers?: readonly string[] } = {}): Promise<Uint8Array | null> {
+    return this.act(null, ({ store }) => {
+      const wanted = new Set(layers);
+      return this.options.write(
+        layers ? store.notes().filter(({ layer }) => wanted.has(layer)) : shownIn(store),
+      );
+    });
+  }
+
+  /** Whether a layer that is shown has notes. */
+  hasShown(): boolean {
+    return this.act(false, ({ store }) => shownIn(store).length > 0);
   }
 
   apply(
