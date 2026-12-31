@@ -75,6 +75,7 @@ a mark is left open at the end of a block of text.
 ### A2. The keyboard in the document
 
 - The scroller always has `tabindex="0"`. The browser then scrolls it with the arrows, the space bar, `Page Up`, `Page Down`, `Home` and `End`. No key of ours replaces them.
+  The engine sets it, so that every framework has it.
 - `FocusKeeper` gives it the focus when a page leaves with what had it, as today, and no longer adds and removes a `tabindex`.
 - It is one more stop of `Tab` in every app. It is the only way to scroll without a mouse in WebKit, and in the other two it exists already when a page has no links.
 

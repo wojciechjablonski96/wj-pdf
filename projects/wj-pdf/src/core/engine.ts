@@ -328,6 +328,8 @@ export class Engine {
       const focus = new FocusKeeper(scroller, this.hosts);
       this.scroller = scroller;
       this.focus = focus;
+      // The browser scrolls it with the keys only when it can have the focus.
+      scroller.tabIndex = 0;
       batch(() => {
         this.measure();
         this.drawScale.set(drawScale);
