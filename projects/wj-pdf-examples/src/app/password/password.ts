@@ -5,6 +5,7 @@ import { WjPdfViewer, type WjPdfPasswordRequest } from '@wojciechjablonski/pdf-v
   selector: 'example-password',
   imports: [WjPdfViewer],
   templateUrl: './password.html',
+  styleUrl: './password.css',
 })
 export class Password {
   /** What the viewer asks, until the document opens. */
@@ -15,6 +16,11 @@ export class Password {
   protected ask(request: WjPdfPasswordRequest): void {
     this.request.set(request);
     this.message.set(request.reason === 'wrong' ? 'This is not the password.' : '');
+  }
+
+  protected fail(): void {
+    this.request.set(null);
+    this.message.set('The document could not be opened.');
   }
 
   protected submit(event: Event, field: HTMLInputElement): void {

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { test } from './example-test';
 
@@ -191,6 +191,15 @@ test('toolbar: the button opens the side panel, unless it is not wanted', async 
 
 test('password: asks again after a wrong one', async ({ example, page }) => {
   await example.open('password');
+  const middleOf = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const [x, y] = await middleOf(page.locator('wj-pdf-viewer'));
+  const [formX, formY] = await middleOf(page.locator('form'));
+  expect(Math.abs(formX - x)).toBeLessThan(2);
+  expect(Math.abs(formY - y)).toBeLessThan(20);
+
   await page.getByLabel('Password').fill('wrong');
   await example.button('Open').click();
   await expect(page.getByRole('alert')).toHaveText('This is not the password.');
