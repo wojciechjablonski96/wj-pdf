@@ -36,3 +36,10 @@ test('the rules are the same in SCSS', async () => {
     'wj-pdf/container-no-px',
   ]);
 });
+
+test('the styles of an Astro file are checked, also after a tag that closes itself', async () => {
+  const code = '<iframe title="a" />\n\n<style>\n  .a {\n    padding: 8px;\n  }\n</style>\n';
+  assert.deepEqual(await refusedIn(code, 'projects/wj-pdf-docs/src/components/New.astro'), [
+    'unit-disallowed-list',
+  ]);
+});
