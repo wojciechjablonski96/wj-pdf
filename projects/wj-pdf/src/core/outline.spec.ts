@@ -28,7 +28,7 @@ const to = (page: number, title = `to ${page}`, items: readonly Item[] = []): It
 });
 
 /** Another object at each move, as in `Place`. */
-const newMark = (): Anchor => ({ index: 0, part: 0, before: 0 });
+const newMark = (): Anchor => ({ index: 0, down: 0, across: 0, above: 0, beside: 0 });
 
 /** A document with an outline. The test decides when each answer arrives. */
 class Source {

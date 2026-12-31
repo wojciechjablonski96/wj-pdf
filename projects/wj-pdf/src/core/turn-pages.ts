@@ -5,6 +5,7 @@ import { isOnFrame, isOnLink, isOnNoteBar } from './selection';
 import type { Signal } from './signals';
 import type { Watch } from './watch';
 import { WheelGesture } from './wheel-gesture';
+import { pixelsOf } from './wheel-pixels';
 
 /** On the scroller while a finger that goes to the side turns the pages: the browser leaves it to us. */
 export const SWIPING_CLASS = 'wj-pdf-swiping';
@@ -13,8 +14,6 @@ export const SWIPING_CLASS = 'wj-pdf-swiping';
 const SWIPE = 48;
 /** In pixels: a press that moves farther is no click. */
 const SLIP = 10;
-/** In pixels, for the browsers that count the wheel in lines. */
-const LINE = 20;
 
 export type TurnStep = 1 | -1;
 
@@ -127,13 +126,6 @@ function followKeys(scroller: HTMLElement, options: TurnOptions, signal: AbortSi
   );
 }
 
-function pixelsOf({ deltaMode, deltaY }: WheelEvent, scroller: HTMLElement): number {
-  if (deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
-    return deltaY;
-  }
-  return deltaY * (deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : scroller.clientHeight);
-}
-
 /** A gesture that begins at the end of a band turns once. One that has scrolled does not turn. */
 function followWheel(scroller: HTMLElement, options: TurnOptions, signal: AbortSignal): void {
   const gesture = new WheelGesture();
@@ -145,7 +137,7 @@ function followWheel(scroller: HTMLElement, options: TurnOptions, signal: AbortS
     }
     const isFree = !event.defaultPrevented && !isField(targetOf(event));
     const step = deltaY > 0 ? 1 : -1;
-    if (gesture.begins({ delta: pixelsOf(event, scroller), time: timeStamp })) {
+    if (gesture.begins({ delta: pixelsOf(event, scroller.clientHeight), time: timeStamp })) {
       hasTurned = isFree && options.isAtEdge(step) && goOn(options, step);
     }
     // Once a movement has scrolled, the browser may let nobody stop the rest: it goes on in the next band.

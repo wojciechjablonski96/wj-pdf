@@ -567,7 +567,7 @@ export interface WjPdfRequest {
 export type WjPdfRotation = 0 | 90 | 180 | 270;
 
 // @public
-export type WjPdfScroll = 'vertical' | 'wrapped' | 'page';
+export type WjPdfScroll = 'vertical' | 'horizontal' | 'wrapped' | 'page';
 
 // @public
 export interface WjPdfSearch {
@@ -758,6 +758,7 @@ export interface WjPdfTexts {
     readonly highlighted: string;
     readonly highlightNote: string;
     readonly highlightTool: string;
+    readonly horizontalScroll: string;
     // (undocumented)
     readonly keepSignature: string;
     // (undocumented)

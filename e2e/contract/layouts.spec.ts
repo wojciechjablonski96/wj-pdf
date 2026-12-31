@@ -9,10 +9,14 @@ const LAYOUTS: readonly HostInputs[] = [
   { scroll: 'vertical', spread: 'none' },
   { scroll: 'vertical', spread: 'odd' },
   { scroll: 'vertical', spread: 'even' },
+  { scroll: 'horizontal', spread: 'none' },
   { scroll: 'wrapped', spread: 'none' },
   { scroll: 'page', spread: 'none' },
   { scroll: 'page', spread: 'even' },
 ];
+
+/** A page of the mixed document that is lower than those beside it. */
+const LOW = 3;
 
 const menu = (page: Page) => page.locator('.wj-pdf-toolbar-menu');
 const list = (page: Page, name: string) => menu(page).getByRole('combobox', { name });
@@ -76,6 +80,59 @@ test('the grid has as many pages side by side as there is room for', async ({ pa
   await page.setViewportSize({ width: 500, height: 700 });
   await expect.poll(() => inFirstRow(page)).toBeLessThan(wide);
   expect(await inFirstRow(page)).toBeGreaterThan(1);
+});
+
+test('all the pages are in a row, that the wheel moves to the side', async ({ page, viewer }) => {
+  await viewer.read({ src: TEXT, zoom: 'page-fit', scroll: 'horizontal' });
+  await viewer.drawnWithText(2);
+  const { 1: first, 2: second } = await boxes(page);
+  expect(second.top).toBeCloseTo(first.top, 0);
+  expect(second.left - first.right).toBeCloseTo(16, 0);
+  await page.mouse.move(640, 360);
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, 400);
+        return (await viewer.get()).page;
+      },
+      { intervals: [200] },
+    )
+    .toBeGreaterThan(3);
+  // The end of the row is that of the last page.
+  await viewer.goTo(120);
+  await expect.poll(async () => (await viewer.get()).page).toBe(120);
+  await expect
+    .poll(async () => {
+      const { 120: last } = await boxes(page);
+      const edge = await page
+        .locator('.wj-pdf-scroller')
+        .evaluate((scroller) => scroller.getBoundingClientRect().left + scroller.clientWidth);
+      return last ? Math.abs(edge - last.right - 16) : Number.NaN;
+    })
+    .toBeLessThan(2);
+});
+
+test('in a row a page lower than the others stays in the window', async ({ page, viewer }) => {
+  await viewer.read({ src: MIXED, zoom: 1, scroll: 'horizontal' });
+  await viewer.goTo(LOW);
+  await expect.poll(async () => (await viewer.get()).page).toBe(LOW);
+  const outside = () =>
+    page.locator('.wj-pdf-page').evaluateAll((sheets) => {
+      const window = sheets[0].closest('.wj-pdf-scroller')!.getBoundingClientRect();
+      return sheets.filter((sheet) => {
+        const { top, bottom } = sheet.getBoundingClientRect();
+        return bottom <= window.top || top >= window.bottom;
+      }).length;
+    });
+  // As far down as the highest page goes.
+  const down = () =>
+    page.locator('.wj-pdf-scroller').evaluate((scroller) => {
+      scroller.scrollTop = 1e6;
+      return scroller.scrollTop;
+    });
+  await expect.poll(down).toBeGreaterThan(850);
+  await expect.poll(async () => LOW in (await boxes(page))).toBe(true);
+  expect(await outside()).toBe(0);
 });
 
 test('the reader stays in the same place in every layout', async ({ page, viewer }) => {

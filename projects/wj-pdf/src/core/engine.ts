@@ -8,6 +8,7 @@ import {
   toScroll,
   toSpread,
   wrappedBands,
+  hasSpreads,
   type WjPdfScroll,
   type WjPdfSpread,
 } from './bands';
@@ -32,7 +33,7 @@ import {
   bandWidth,
   clampScale,
   columnLayout,
-  documentHeight,
+  contentSize,
   GAP,
   mountedPages,
   pageFitScale,
@@ -41,10 +42,11 @@ import {
   pageCount,
   pageLeft,
   pagesInWindow,
-  pageTop,
+  pageStart,
   pageWidthScale,
   turned,
   type Layout,
+  rowLayout,
   type PageRange,
   type Size,
 } from './layout';
@@ -80,7 +82,7 @@ import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
 import { Outline } from './outline';
 import { Part } from './part';
-import { Place, type Anchor } from './place';
+import { Place, type Anchor, type ScrollPosition } from './place';
 import { Places } from './places';
 import { keepTab } from './keep-tab';
 import { Presentation } from './presentation';
@@ -107,6 +109,7 @@ import { followTab } from './tab-order';
 import { followTurns, type TurnStep } from './turn-pages';
 import { Thumbnails } from './thumbnails';
 import type { Watch } from './watch';
+import { wheelAcross } from './wheel-across';
 import { wheelZoom } from './wheel-zoom';
 import { WholeCopy, type CopyState } from './whole-copy';
 
@@ -194,9 +197,15 @@ export interface EngineEvents {
 export interface MountedPage {
   /** From 0. */
   readonly index: number;
-  readonly top: number;
-  /** For CSS. `null` when the style sheet puts it in the middle, as each page that is always alone. */
+  /** For CSS. In a row it is where the page stays while the others, that are higher, are scrolled. */
+  readonly top: string;
+  /**
+   * For CSS. `null` when the style sheet puts it in the middle, as each page that is always alone, and in a
+   * row: there it would stay at that side of the window.
+   */
   readonly left: string | null;
+  /** For CSS: where a page of a row begins. `null` in the other layouts. */
+  readonly margin: string | null;
   /** Of the band before or after the only one that is seen: it is there to be ready, and is hidden. */
   readonly isBeside: boolean;
   readonly width: number;
@@ -212,6 +221,15 @@ const MAX_AUTO_ZOOM = 1.25;
 const NO_SIZES: readonly Size[] = [];
 const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
 const NONE_FAILED: ReadonlySet<number> = new Set();
+
+function positionOf({ scrollTop, scrollLeft }: HTMLElement): ScrollPosition {
+  return { top: scrollTop, left: scrollLeft };
+}
+
+/** In the middle of the window, or as far down as its end goes when it is higher. */
+function stayIn({ gap }: Layout, height: number): string {
+  return `min(50% - ${height / 2}px, 100% - ${height + gap}px)`;
+}
 
 /** The band is in the middle of the window, or begins at its left edge when it is wider. */
 function leftIn(layout: Layout, index: number): string | null {
@@ -261,10 +279,12 @@ export class Engine {
   );
   /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
   private readonly fullHeight = signal(0);
+  /** Without that scrollbar. As the other one, it stays when the viewer is hidden. */
+  private readonly innerHeight = signal(0);
   private readonly turn = signal<WjPdfRotation>(0);
   private readonly spread = signal<WjPdfSpread>('none');
-  /** The spread in use: in the wrapped scroll the width decides which pages are side by side. */
-  private readonly pairs = computed(() => (this.scroll() === 'wrapped' ? 'none' : this.spread()));
+  /** The spread in use. */
+  private readonly pairs = computed(() => (hasSpreads(this.scroll()) ? this.spread() : 'none'));
   private readonly pageColors = signal<PageColors | null>(null);
   /** The sizes that differ from that of page 1, known when each page arrives. */
   private readonly lateSizes = signal(NO_LATE_SIZES);
@@ -375,7 +395,8 @@ export class Engine {
       const scale = pageWidthScale(width, { width: across * pageWidth, height });
       return zoom === 'auto' ? Math.min(scale, MAX_AUTO_ZOOM) : scale;
     }
-    const height = this.fullHeight();
+    // In a row the scrollbar is always there.
+    const height = this.scroll() === 'horizontal' ? this.innerHeight() : this.fullHeight();
     // Not `place.page`, which needs the layout, which needs this zoom. In the wrapped scroll the zoom
     // decides the bands: with that of the current page, they would change while the reader scrolls.
     const index = this.scroll() === 'wrapped' ? 0 : Math.min(this.place.index(), sizes.length - 1);
@@ -386,8 +407,8 @@ export class Engine {
     if (this.presentation.on()) {
       return wholeScale({ width, height }, size);
     }
-    // One pixel less for a page that is alone: no rounding makes a scroll bar, that would come and go.
-    const room = this.scroll() === 'page' ? height - 1 : height;
+    // One pixel less for a page that has to be all there: no rounding makes a scrollbar.
+    const room = this.scroll() === 'page' || this.scroll() === 'horizontal' ? height - 1 : height;
     return pageFitScale({ width, height: room }, size);
   });
 
@@ -404,6 +425,9 @@ export class Engine {
     if (this.scroll() === 'wrapped') {
       return bandLayout(sizes, zoom, wrappedBands(sizes, zoom, this.windowWidth()), GAP);
     }
+    if (this.scroll() === 'horizontal') {
+      return rowLayout(sizes, zoom);
+    }
     const only = this.only();
     if (only !== null) {
       const gap = this.presentation.on() ? 0 : GAP;
@@ -414,8 +438,12 @@ export class Engine {
       ? columnLayout(sizes, zoom)
       : bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0);
   });
-  /** Whether the pages have a `left`: there can be some side by side, or only one band is seen. */
-  readonly isSideBySide: Signal<boolean> = computed(() => this.layout().between !== null);
+  /** Whether all the pages are in a row, that the reader scrolls to the side. */
+  readonly isRow: Signal<boolean> = computed(() => this.layout().isRow);
+  /** Whether the style sheet does not put each page in the middle: some are side by side, or only one band is seen. */
+  readonly isSideBySide: Signal<boolean> = computed(
+    () => this.isRow() || this.layout().between !== null,
+  );
   /** Whether the reader sees one band at a time, that they turn. */
   readonly isOneBand: Signal<boolean> = computed(() => this.layout().only !== null);
   /** The pages of the only band that is seen, or `null` when the bands follow each other. */
@@ -432,7 +460,7 @@ export class Engine {
    * have turned nothing, or when the bands follow each other.
    */
   readonly turned: Signal<PageRange> = this.pagesTurned;
-  private readonly place: Place = new Place(this.layout, this.windowHeight);
+  private readonly place: Place = new Place(this.layout, this.windowHeight, this.windowWidth);
   /** Where the reader is. `null` without a document: the start of a file on its way is no place. */
   readonly readerPlace: Signal<WjPdfPlace | null> = computed(
     () => this.document() && { page: this.place.page(), position: this.place.position() },
@@ -445,8 +473,12 @@ export class Engine {
   private readonly follower = new Follower(this.place);
   private readonly side = new SideScroll(this.place, this.hosts);
   private readonly marks = new HitMarks();
+  /** The window along the way of the bands, 0 when the viewer is hidden. */
+  private readonly windowLength = computed(() =>
+    this.isRow() && this.windowHeight() > 0 ? this.windowWidth() : this.windowHeight(),
+  );
   private readonly seen = computed(() =>
-    pagesInWindow(this.layout(), this.place.top(), this.windowHeight()),
+    pagesInWindow(this.layout(), this.place.edge(), this.windowLength()),
   );
   private readonly queue = new RenderQueue(
     () => untracked(this.place.page) - 1,
@@ -460,11 +492,13 @@ export class Engine {
   readonly hasPrevious: Signal<boolean> = computed(() => this.previous() !== null);
 
   private readonly range = computed(
-    () => mountedPages(this.layout(), this.place.top(), this.windowHeight()),
+    () => mountedPages(this.layout(), this.place.edge(), this.windowLength()),
     { equal: isSameRange },
   );
 
-  readonly contentHeight: Signal<number> = computed(() => documentHeight(this.layout()));
+  readonly contentHeight: Signal<number> = computed(() => contentSize(this.layout()).height);
+  /** `null` when it is as wide as the window. */
+  readonly contentWidth: Signal<number | null> = computed(() => contentSize(this.layout()).width);
 
   /**
    * Those near the window and the selected ones, so there may be a hole.
@@ -483,19 +517,28 @@ export class Engine {
     for (let index = Math.min(near.first, kept.first); index < last; index++) {
       if (isIn(near, index) || isIn(kept, index)) {
         const size = { width: sizes[index].width * zoom, height: sizes[index].height * zoom };
-        const isBeside = layout.only !== null && bandOf(layout, index) !== layout.only;
-        pages.push({
-          index,
-          isBeside,
-          // Up and on the left, a page does not make the content larger.
-          top: isBeside ? -size.height : pageTop(layout, index),
-          left: isBeside ? `${-size.width}px` : leftIn(layout, index),
-          ...size,
-        });
+        pages.push({ index, ...this.spotOf(layout, index, size), ...size });
       }
     }
     return pages;
   });
+
+  private spotOf(
+    layout: Layout,
+    index: number,
+    { width, height }: Size,
+  ): Pick<MountedPage, 'isBeside' | 'top' | 'left' | 'margin'> {
+    const start = pageStart(layout, index);
+    if (layout.isRow) {
+      const margin = `${layout.gap}px 0 0 ${start}px`;
+      return { isBeside: false, top: stayIn(layout, height), left: null, margin };
+    }
+    if (layout.only !== null && bandOf(layout, index) !== layout.only) {
+      // Up and on the left, a page does not make the content larger.
+      return { isBeside: true, top: `${-height}px`, left: `${-width}px`, margin: null };
+    }
+    return { isBeside: false, top: `${start}px`, left: leftIn(layout, index), margin: null };
+  }
 
   /** The search in the whole document, which the app drives. */
   readonly search: Search;
@@ -623,7 +666,7 @@ export class Engine {
         this.followWindow(scroller),
         this.followWheel(scroller),
         this.followSelection(scroller),
-        followTab(scroller, this.hosts),
+        followTab(scroller, this.hosts, this.isRow),
         this.focusWithin.follow(scroller),
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         this.followTools(scroller),
@@ -863,7 +906,10 @@ export class Engine {
       this.side.forgetReturn();
       if (applied && inputs.zoom === 'page-fit' && this.presentation.on()) {
         // It is seen at the end, and nothing moves now.
-        this.before &&= { place: { index: this.before.place.index, part: 0, before: 0 }, left: 0 };
+        this.before &&= {
+          place: { index: this.before.place.index, down: 0, across: 0, above: 0, beside: 0 },
+          left: 0,
+        };
       } else if (applied && inputs.zoom === 'page-fit') {
         // To see the whole page. What else comes with it is applied after, and wins.
         this.go(this.place.index() + 1);
@@ -899,7 +945,9 @@ export class Engine {
     this.spread.set(toSpread(spread));
     if (this.scroller && this.layout() !== before) {
       // Another page can come on its left. It is applied after the render, with the pages in their places.
-      this.side.ask(this.scroller, this.place.index(), null);
+      // Who leaves a row is at the left of the new pages.
+      const left = before.isRow ? 0 : this.scroller.scrollLeft;
+      this.side.ask(this.scroller, this.place.index(), null, left);
     }
   }
 
@@ -1158,8 +1206,13 @@ export class Engine {
     );
   }
 
-  private goToPart(index: number, { top, bottom }: PagePart): void {
-    const { only, firsts } = this.layout();
+  private goToPart(index: number, part: PagePart): void {
+    const { only, firsts, isRow } = this.layout();
+    if (isRow) {
+      this.place.bring(index, part, this.innerHeight());
+      this.settle();
+      return;
+    }
     if (only !== null && !isIn({ first: firsts[only], end: firsts[only + 1] }, index)) {
       // The other bands have no line of their own to go to.
       this.place.goTo(index + 1);
@@ -1167,11 +1220,12 @@ export class Engine {
     const layout = this.layout();
     // Of a hidden window, the last height.
     const height = this.windowHeight() || this.fullHeight();
-    const line = pageTop(layout, index) + ((top + bottom) / 2) * pageHeight(layout, index);
-    const inWindow = (line - this.place.top()) / height;
+    const line =
+      pageStart(layout, index) + ((part.top + part.bottom) / 2) * pageHeight(layout, index);
+    const inWindow = (line - this.place.edge()) / height;
     const isNear = inWindow > 0.25 && inWindow < 0.75;
     // Also without a move: the current page may be the one beside.
-    this.place.scrollTo(isNear ? this.place.top() : line - height / 2, index);
+    this.place.scrollTo(isNear ? this.place.edge() : line - height / 2, index);
     this.settle();
   }
 
@@ -1210,10 +1264,11 @@ export class Engine {
   }
 
   private restore(scroller: HTMLElement): void {
-    const top = this.place.restore(scroller.scrollTop);
-    if (top !== scroller.scrollTop) {
+    const at = positionOf(scroller);
+    const { top, left } = this.place.restore(at);
+    if (top !== at.top || left !== at.left) {
       // Not an animation, whatever the styles of the app say: its steps would look like the reader.
-      scroller.scrollTo({ top, behavior: 'instant' });
+      scroller.scrollTo({ top, left, behavior: 'instant' });
     }
   }
 
@@ -1223,6 +1278,7 @@ export class Engine {
       this.windowHeight.set(clientHeight);
       if (offsetHeight > 0) {
         this.fullHeight.set(offsetHeight);
+        this.innerHeight.set(clientHeight);
       }
       if (clientWidth > 0) {
         this.windowWidth.set(clientWidth);
@@ -1235,7 +1291,7 @@ export class Engine {
       batch(() => {
         // In a frame, the scroll events come before the observer is called.
         this.measure();
-        this.place.scrolled(scroller.scrollTop);
+        this.place.scrolled(positionOf(scroller));
       });
     const observer = new ResizeObserver(() =>
       batch(() => {
@@ -1256,13 +1312,18 @@ export class Engine {
 
   /**
    * Ctrl and the wheel, which is also the pinch of a touchpad, zoom the document and not the app,
-   * unless the app has turned it off. In the presentation they zoom nothing.
+   * unless the app has turned it off. In the presentation they zoom nothing. The wheel alone moves a row
+   * that has nothing above or below the window.
    */
   private followWheel(scroller: HTMLElement): () => void {
     const turned = (event: WheelEvent) => {
       const isZoom = event.ctrlKey && event.cancelable;
       if (isZoom && this.presentation.on()) {
         event.preventDefault();
+        return;
+      }
+      if (!isZoom && this.isRow()) {
+        wheelAcross(scroller, event);
         return;
       }
       if (!isZoom || !this.inputs?.wheelZoom || this.status() !== 'ready') {

@@ -17,13 +17,14 @@ class Jumper {
       ),
     ),
     signal(700),
+    signal(900),
   );
   asked: unknown = FIRST;
   readonly places = new Places(this.place, () => this.asked);
 
   goTo(page: number, position?: number): void {
     this.place.goTo(page, position);
-    this.place.restore(this.place.top());
+    this.place.restore({ top: this.place.edge(), left: 0 });
   }
 
   jump(page: number, position?: number): void {

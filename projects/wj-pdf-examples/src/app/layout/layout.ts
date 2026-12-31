@@ -28,6 +28,11 @@ export class Layout {
     this.zoom.set('page-fit');
   }
 
+  protected showRow(): void {
+    this.scroll.set('horizontal');
+    this.zoom.set('page-fit');
+  }
+
   protected showGrid(): void {
     this.scroll.set('wrapped');
     this.zoom.set(0.25);

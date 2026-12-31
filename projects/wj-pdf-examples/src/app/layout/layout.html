@@ -16,6 +16,9 @@
   <button type="button" [attr.aria-pressed]="scroll() === 'wrapped'" (click)="showGrid()">
     Grid
   </button>
+  <button type="button" [attr.aria-pressed]="scroll() === 'horizontal'" (click)="showRow()">
+    Row
+  </button>
   <button type="button" [attr.aria-pressed]="scroll() === 'page'" (click)="showOne()">
     Turn the pages
   </button>

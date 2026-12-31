@@ -1,10 +1,10 @@
 import { GAP, SIDE_MARGIN, type Size } from './layout';
 
 /**
- * How the pages follow each other: one under the other, as many side by side as there is room for, under
- * each other in rows, or one page at a time, that the reader turns.
+ * How the pages follow each other: one under the other, all in one row, as many side by side as there is
+ * room for, under each other in rows, or one page at a time, that the reader turns.
  */
-export type WjPdfScroll = 'vertical' | 'wrapped' | 'page';
+export type WjPdfScroll = 'vertical' | 'horizontal' | 'wrapped' | 'page';
 
 /**
  * The pages side by side: none, two with the odd page on the left, or two with the even page on the left,
@@ -14,7 +14,12 @@ export type WjPdfSpread = 'none' | 'odd' | 'even';
 
 /** An app without types can give any value. */
 export function toScroll(value: unknown): WjPdfScroll {
-  return value === 'wrapped' || value === 'page' ? value : 'vertical';
+  return value === 'horizontal' || value === 'wrapped' || value === 'page' ? value : 'vertical';
+}
+
+/** Whether the pages can be in pairs. In the wrapped scroll the width decides, and a row has them all. */
+export function hasSpreads(scroll: WjPdfScroll): boolean {
+  return scroll === 'vertical' || scroll === 'page';
 }
 
 export function toSpread(value: unknown): WjPdfSpread {

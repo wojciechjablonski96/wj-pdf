@@ -19,6 +19,7 @@
   role="region"
   [class.wj-pdf-copying]="engine.copy()?.isRunning"
   [class.wj-pdf-one-band]="engine.isOneBand()"
+  [class.wj-pdf-row]="engine.isRow()"
   [class.wj-pdf-side-by-side]="engine.isSideBySide()"
   [attr.aria-label]="label() || texts().document"
 >
@@ -27,6 +28,7 @@
     [class]="`wj-pdf-turned-${engine.rotation()}`"
     [style.--global--wj-pdf-zoom]="engine.effectiveZoom()"
     [style.height.px]="engine.contentHeight()"
+    [style.width.px]="engine.contentWidth()"
   >
     @for (page of engine.pages(); track page.index) {
       <div
@@ -37,7 +39,8 @@
         [engine]="engine"
         [style.height.px]="page.height"
         [style.left]="page.left"
-        [style.top.px]="page.top"
+        [style.margin]="page.margin"
+        [style.top]="page.top"
         [style.width.px]="page.width"
         [wjPdfPage]="page.index"
       >

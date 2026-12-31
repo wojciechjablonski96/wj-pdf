@@ -10,7 +10,7 @@ import { MAX_QUERY } from './search-pattern';
 import { computed, signal } from './signals';
 
 /** Another object at each move, as in `Place`. */
-const newMark = (): Anchor => ({ index: 0, part: 0, before: 0 });
+const newMark = (): Anchor => ({ index: 0, down: 0, across: 0, above: 0, beside: 0 });
 
 /** A search with its reader, who goes where they are brought. */
 class Reader {

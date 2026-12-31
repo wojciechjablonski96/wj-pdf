@@ -1,7 +1,8 @@
 /**
- * Where the pages are, in CSS pixels from the top of the document. No DOM, no state.
+ * Where the pages are, in CSS pixels from the start of the document. No DOM, no state.
  *
- * The pages are in bands, one after the other: a band is one page, or some side by side.
+ * The pages are in bands, one after the other: a band is one page, or some side by side. The bands go down,
+ * or to the right when the pages are in a row. A length is along that way.
  */
 
 export interface Size {
@@ -19,7 +20,11 @@ export interface Layout {
   /** At a scale of 1. */
   readonly sizes: readonly Size[];
   readonly scale: number;
-  /** Where the space above each band begins, then the end of the last band: bands + 1 entries. */
+  /** Whether the bands go to the right, and not down. Then each one has one page. */
+  readonly isRow: boolean;
+  /** The height of the highest page of a row. In the other layouts it is 0: nothing asks for it. */
+  readonly highest: number;
+  /** Where the space before each band begins, then the end of the last band: bands + 1 entries. */
   readonly starts: Float64Array;
   /** The first page of each band, then the number of pages: bands + 1 entries. */
   readonly firsts: Float64Array;
@@ -33,7 +38,7 @@ export interface Layout {
    * at the same place, and the document is as high as this one. `null` when they follow each other.
    */
   readonly only: number | null;
-  /** The space above each band, and after the last one. It does not change with the zoom. */
+  /** The space before each band, and after the last one. It does not change with the zoom. */
   readonly gap: number;
 }
 
@@ -88,15 +93,30 @@ export function bandLayout(
   const starts = new Float64Array(count + 1);
   firsts.set(starting);
   firsts[count] = sizes.length;
-  const layout: Layout = { sizes, scale, starts, firsts, between, only, gap };
-  if (only !== null) {
-    starts[count] = gap + bandHeight(layout, only);
-    return layout;
-  }
-  for (let band = 0; band < count; band++) {
-    starts[band + 1] = starts[band] + bandHeight(layout, band) + gap;
+  const flags = { isRow: false, highest: 0 };
+  const layout: Layout = { sizes, scale, ...flags, starts, firsts, between, only, gap };
+  if (only === null) {
+    follow(layout);
+  } else {
+    starts[count] = gap + bandLength(layout, only);
   }
   return layout;
+}
+
+/** One page for each band, from left to right. */
+export function rowLayout(sizes: readonly Size[], scale: number): Layout {
+  const highest = sizes.reduce((height, size) => Math.max(height, size.height), 0) * scale;
+  const layout = { ...columnLayout(sizes, scale), isRow: true, highest };
+  follow(layout);
+  return layout;
+}
+
+/** Puts each band after the one before. */
+function follow(layout: Layout): void {
+  const { starts, gap } = layout;
+  for (let band = 0; band < bandCount(layout); band++) {
+    starts[band + 1] = starts[band] + bandLength(layout, band) + gap;
+  }
 }
 
 export function pageCount({ sizes }: Layout): number {
@@ -112,22 +132,28 @@ export function bandOf({ firsts }: Layout, index: number): number {
   return lastUpTo(firsts, index);
 }
 
-/** The band at a position. The space above a band belongs to it. */
-export function bandAt({ starts, only }: Layout, top: number): number {
-  return only ?? lastUpTo(starts, top);
+/** The band at a position. The space before a band belongs to it. */
+export function bandAt({ starts, only }: Layout, position: number): number {
+  return only ?? lastUpTo(starts, position);
 }
 
-/** The height of the highest page of a band. */
-export function bandHeight(layout: Layout, band: number): number {
-  let height = 0;
+/** The length of the longest page of a band. */
+export function bandLength(layout: Layout, band: number): number {
+  let length = 0;
   for (let index = layout.firsts[band]; index < layout.firsts[band + 1]; index++) {
-    height = Math.max(height, pageHeight(layout, index));
+    length = Math.max(length, pageLength(layout, index));
   }
-  return height;
+  return length;
 }
 
-export function pageTop(layout: Layout, index: number): number {
+/** The top of a page, or its left side when the pages are in a row. */
+export function pageStart(layout: Layout, index: number): number {
   return layout.starts[bandOf(layout, index)] + layout.gap;
+}
+
+/** The height of a page, or its width when the pages are in a row. */
+export function pageLength(layout: Layout, index: number): number {
+  return layout.isRow ? layout.sizes[index].width * layout.scale : pageHeight(layout, index);
 }
 
 export function pageHeight({ sizes, scale }: Layout, index: number): number {
@@ -152,31 +178,43 @@ export function bandWidth({ sizes, scale, firsts, between }: Layout, band: numbe
   return width + (firsts[band + 1] - firsts[band] - 1) * (between ?? 0);
 }
 
-/** The height of the content, 0 without pages. */
-export function documentHeight(layout: Layout): number {
+/** From before the first band to after the last one, 0 without pages. */
+export function documentLength(layout: Layout): number {
   const count = bandCount(layout);
   return count === 0 ? 0 : layout.starts[count] + layout.gap;
 }
 
+/** The size of the content. The width is `null` when it is that of the window. */
+export function contentSize(layout: Layout): {
+  readonly width: number | null;
+  readonly height: number;
+} {
+  const length = documentLength(layout);
+  if (!layout.isRow) {
+    return { width: null, height: length };
+  }
+  return { width: length, height: length && layout.highest + 2 * layout.gap };
+}
+
 /** The pages to keep in the DOM: those of the bands in the window, and of one on each side. */
-export function mountedPages(layout: Layout, top: number, windowHeight: number): PageRange {
-  return pagesInWindow(layout, top, windowHeight, 1);
+export function mountedPages(layout: Layout, edge: number, windowLength: number): PageRange {
+  return pagesInWindow(layout, edge, windowLength, 1);
 }
 
 /** Those of the bands in the window, and of some on each side. */
 export function pagesInWindow(
   layout: Layout,
-  top: number,
-  windowHeight: number,
+  edge: number,
+  windowLength: number,
   beside = 0,
 ): PageRange {
   const count = bandCount(layout);
-  if (count === 0 || windowHeight <= 0) {
+  if (count === 0 || windowLength <= 0) {
     return { first: 0, end: 0 };
   }
-  const first = Math.max(0, bandAt(layout, top) - beside);
-  // A band of which only the space above is in the window is not seen.
-  const end = Math.min(count, bandAt(layout, top + windowHeight - layout.gap) + 1 + beside);
+  const first = Math.max(0, bandAt(layout, edge) - beside);
+  // A band of which only the space before is in the window is not seen.
+  const end = Math.min(count, bandAt(layout, edge + windowLength - layout.gap) + 1 + beside);
   return { first: layout.firsts[first], end: layout.firsts[end] };
 }
 

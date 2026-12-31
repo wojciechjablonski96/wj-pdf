@@ -85,13 +85,14 @@ export class WjPdfViewer {
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
   readonly zoom = model<WjPdfZoom>(this.defaults().zoom ?? 'page-width');
   /**
-   * How the pages follow each other: one under the other, in a grid with as many side by side as fit, or
-   * one page at a time, that the reader turns with the keys, the wheel or a finger.
+   * How the pages follow each other: one under the other, all in one row, in a grid with as many side by
+   * side as fit, or one page at a time, that the reader turns with the keys, the wheel or a finger.
    */
   readonly scroll = model<WjPdfScroll>(this.defaults().scroll ?? 'vertical');
   /**
    * Whether the pages are in pairs, as in an open book, and which ones are on the left: `odd` has pages 1
-   * and 2 together, `even` leaves page 1 alone, as a cover. It counts in every `scroll` but `wrapped`.
+   * and 2 together, `even` leaves page 1 alone, as a cover. It counts when `scroll` is `vertical` or
+   * `page`.
    */
   readonly spread = model<WjPdfSpread>(this.defaults().spread ?? 'none');
   /** Turns every page, clockwise, on top of the rotation written in the file. The toolbar changes it. */
@@ -281,6 +282,7 @@ export class WjPdfViewer {
     );
     afterRenderEffect(() => {
       engine.contentHeight();
+      engine.contentWidth();
       engine.pages();
       engine.keepPlace();
     });

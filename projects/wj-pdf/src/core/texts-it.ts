@@ -80,6 +80,7 @@ export const WJ_PDF_IT: WjPdfTexts = {
   handTool: 'Strumento mano',
   scroll: 'Scorrimento',
   verticalScroll: 'Verticale',
+  horizontalScroll: 'Orizzontale',
   wrappedScroll: 'A griglia',
   pageScroll: 'Una pagina alla volta',
   spread: 'Pagine affiancate',

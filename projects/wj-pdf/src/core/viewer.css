@@ -86,13 +86,23 @@
   direction: ltr;
 }
 
-/* The only band in the window is in the middle of its height too, when it is lower. */
-.wj-pdf-one-band {
+/* The only band in the window is in the middle of its height too, when it is lower, and so is a row. */
+.wj-pdf-one-band,
+.wj-pdf-row {
   display: flex;
   flex-direction: column;
 }
 
-.wj-pdf-one-band > .wj-pdf-content {
+/*
+ * Both always there: they would come and go with the zooms that follow the window. With only the space for the
+ * one at the side, Chromium stops before the end of the row, by as much.
+ */
+.wj-pdf-row {
+  overflow: scroll;
+  scrollbar-gutter: auto;
+}
+
+:where(.wj-pdf-one-band, .wj-pdf-row) > .wj-pdf-content {
   flex: none;
   margin-block: auto;
 }
@@ -137,6 +147,23 @@
 .wj-pdf-side-by-side .wj-pdf-page {
   right: auto;
   margin-inline: 0;
+}
+
+/* All in one cell: each page says how far it is from the left. */
+.wj-pdf-row > .wj-pdf-content {
+  display: grid;
+  grid-template: 100% / 100%;
+}
+
+/*
+ * The row is as high as its highest page. The others stay in the window while it is scrolled up and down: the
+ * engine says where.
+ */
+.wj-pdf-row .wj-pdf-page {
+  position: sticky;
+  left: auto;
+  grid-area: 1 / 1;
+  place-self: start;
 }
 
 /* It is there to be ready when the reader turns the pages. */

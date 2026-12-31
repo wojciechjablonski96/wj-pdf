@@ -100,6 +100,15 @@ async function click(
 }
 
 describe('Engine, the presentation', () => {
+  it('goes back to the place in the row of pages', async () => {
+    const host = await opened({ scroll: 'horizontal', page: 9 });
+    const { scrollLeft } = host.scroller;
+    await present(host);
+    expect(host.engine.isRow()).toBe(false);
+    await stopped(host);
+    expect([host.engine.isRow(), host.scroller.scrollLeft]).toEqual([true, scrollLeft]);
+  });
+
   it('shows one page as large as the window, with nothing around it', async () => {
     const host = await presented();
     expect(host.engine.presenting()).toBe(true);

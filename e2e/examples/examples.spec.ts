@@ -88,7 +88,7 @@ test('toolbar: opens a file of the reader, and says when it cannot', async ({ ex
   await example.expectPage(COVER);
 });
 
-test('layout: a book, one page, and a grid', async ({ example, page }) => {
+test('layout: a book, one page, a grid, and a row', async ({ example, page }) => {
   await example.open('layout');
   await example.expectPage(COVER);
   // All in one go: a page can leave while they are measured one by one.
@@ -108,6 +108,16 @@ test('layout: a book, one page, and a grid', async ({ example, page }) => {
   await example.button('Grid').click();
   await expect(example.button('Grid')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(left).toBeGreaterThan(3);
+  await example.button('Row').click();
+  await expect(example.button('Row')).toHaveAttribute('aria-pressed', 'true');
+  // No page is below another.
+  const isRow = () =>
+    page.locator('.wj-pdf-page').evaluateAll((pages) => {
+      const boxes = pages.map((box) => box.getBoundingClientRect());
+      return boxes.length > 1 && boxes.every(({ top }) => top < boxes[0].bottom);
+    });
+  await expect.poll(isRow).toBe(true);
+  await example.expectPage(CONTENTS);
   await example.button('Turn the pages').click();
   await expect(page.locator('.wj-pdf-page:visible')).toHaveCount(1);
 });

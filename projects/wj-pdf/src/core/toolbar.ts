@@ -1,4 +1,4 @@
-import { toScroll, toSpread, type WjPdfScroll, type WjPdfSpread } from './bands';
+import { hasSpreads, toScroll, toSpread, type WjPdfScroll, type WjPdfSpread } from './bands';
 import type { WjPdfZoom } from './engine';
 import { toError, type WjPdfError } from './errors';
 import type { WjPdfPointerTool } from './hand-tool';
@@ -65,8 +65,8 @@ export class Toolbar {
   readonly isHand = computed(() => this.viewer().pointerTool() === 'hand');
   readonly scroll = computed(() => toScroll(this.viewer().scroll()));
   readonly spread = computed(() => toSpread(this.viewer().spread()));
-  /** In the grid the width decides which pages are side by side. */
-  readonly canSpread = computed(() => this.scroll() !== 'wrapped');
+  /** In the grid the width decides which pages are side by side, and in the row they all are. */
+  readonly canSpread = computed(() => hasSpreads(this.scroll()));
   readonly pageCount = computed(() => this.viewer().pageCount());
   /** The pages have names, which can have letters: the field shows them. */
   readonly hasLabels = computed(() => !!this.viewer().pageLabels()?.length);
