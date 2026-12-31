@@ -13,12 +13,13 @@ async function read(page: Page, viewer: ViewerPage): Promise<void> {
   await expect(button(page, 'Add a layer')).toBeEnabled();
 }
 
-/** The name is ready to be written: the keys of a fast reader would go to the button. */
+/** It waits for the focus before and after the name: the next key is for who has it. */
 async function addLayer(page: Page, name: string): Promise<void> {
   await button(page, 'Add a layer').click();
   await expect(page.getByRole('textbox', { name: 'Name of the layer' })).toBeFocused();
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
+  await expect(button(page, `${name} 0`)).toBeFocused();
 }
 
 async function expectNear(menu: Locator, opener: Locator): Promise<void> {
