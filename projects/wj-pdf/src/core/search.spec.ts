@@ -5,8 +5,12 @@ import { FakeDocument } from '../../testing/fake-document';
 import { MAX_TEXT } from './page-text';
 import { MAX_DOCUMENT } from './document-text';
 import { MAX_HITS, Search, type WjPdfHit } from './search';
+import type { Anchor } from './place';
 import { MAX_QUERY } from './search-pattern';
 import { computed, signal } from './signals';
+
+/** Another object at each move, as in `Place`. */
+const newMark = (): Anchor => ({ index: 0, part: 0, before: 0 });
 
 /** A search with its reader, who goes where they are brought. */
 class Reader {
@@ -21,14 +25,19 @@ class Reader {
   /** Settles when the pages in the window are drawn. */
   drawn: Promise<void> = Promise.resolve();
   readonly search: Search;
-  private place = {};
+  private place = newMark();
+  /** How many moves were said to go nowhere, or to be over. */
+  ended = 0;
 
   constructor(source: FakeDocument | null, timeLimit?: number) {
     this.document.set(source?.proxy ?? null);
     this.search = new Search({
       document: this.document,
       place: { mark: () => this.place, page: computed(() => this.page()) },
-      leave: () => this.search.forgetMove(),
+      leave: () => {
+        this.search.forgetMove();
+        return () => this.ended++;
+      },
       show: (hit, shown) => {
         this.arrive = () => {
           this.shown.push([hit.page, hit.start]);
@@ -47,7 +56,7 @@ class Reader {
   }
 
   scrollTo(page: number): void {
-    this.place = {};
+    this.place = newMark();
     this.page.set(page);
   }
 

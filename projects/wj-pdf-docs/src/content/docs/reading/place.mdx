@@ -5,10 +5,24 @@ description: Keep where the reader was, and start from there at the next visit.
 
 import Example from '../../../components/Example.astro';
 
-The viewer keeps nothing between two visits. The page, the zoom and the rotation are signals of the app, so the app saves them where it wants: in the browser, as here, or on its server, for the reader to find on another computer.
+The viewer keeps nothing between two visits. It says where the reader is with `place()`, a page and a point of its height, and `goTo()` takes the same two numbers. The zoom and the rotation are signals of the app. So the app saves them where it wants: in the browser, as here, or on its server, for the reader to find on another computer.
 
 <Example name="place" title="A document that opens where the reader left it" />
 
 - Save one place for each document.
 - Check what you read: another version of the app may have written it. A `page` over the last one goes to the last.
-- The place is the page, not the point in it.
+- Go there at `(loaded)`. Until the document is open, `place()` is `null`, and there is nothing to save.
+- Read the saved place before you begin to save. When the document changes, take its place and its name together, or one is saved under the name of the other.
+- The place is for the page as it is turned: save the rotation too. With another zoom, or in another window, the reader comes back to the same point, up to a line or two.
+
+## The way back
+
+A link inside the document, an entry of the outline or a hit of the search can take the reader far away. The viewer keeps where they were:
+
+- `canGoBack()` says whether there is a place to go back to, and `back()` goes there. Call it more than once to go back more than one jump.
+- The [toolbar](../../toolbar/ready/) has "Go back" in its menu. `[commands]="{ back: false }"` takes it away.
+- What your app does with `goTo()` is not a jump of the reader. When it should be, say so: `viewer.goTo(12, 0, { remember: true })`.
+- The page field, the thumbnails and the keys are not jumps, and neither is a note.
+- All the hits of one search are one jump: the way back goes to where the search began.
+- Up to 50 places are kept, and none for another document.
+- The browser has its own way back, and the viewer does not touch it: `Alt+←` still leaves your page.

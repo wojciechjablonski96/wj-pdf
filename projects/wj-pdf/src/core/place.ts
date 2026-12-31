@@ -2,7 +2,7 @@ import { documentHeight, GAP, pageAt, pageCount, pageHeight } from './layout';
 import { computed, signal, untracked, type Signal } from './signals';
 
 /** What is at the top edge of the window. */
-interface Anchor {
+export interface Anchor {
   /** From 0. */
   readonly index: number;
   /** How much of the page is above the edge, from 0 to 1. */
@@ -60,6 +60,19 @@ export class Place {
 
   /** The scroll position of the anchor in the newest layout. */
   readonly top: Signal<number> = computed(() => this.topIn(this.offsets()));
+
+  /**
+   * The part of the height of the page for which `goTo` comes back here, from 0 to 1. It has no way to
+   * say the space above a page: at another zoom, the place is that much away.
+   */
+  readonly position: Signal<number> = computed(() => {
+    const offsets = this.offsets();
+    const { index, part, before } = this.anchor();
+    const last = pageCount(offsets) - 1;
+    const space = last < 0 ? 0 : before / pageHeight(offsets, Math.min(index, last));
+    // A page without height has no parts.
+    return clamp(part + (space || 0), 0, 1);
+  });
 
   /**
    * The page of the anchor, from 0. For who computes the layout: `page` and `top` read it. It is not
@@ -133,8 +146,27 @@ export class Place {
   }
 
   /** Another value, by `===`, after each move of the reader or of `goTo`. No layout changes it. */
-  mark(): unknown {
+  mark(): Anchor {
     return untracked(this.anchor);
+  }
+
+  /** Whether nobody has moved since that mark. It changes with the place. */
+  isUnmoved(mark: Anchor): boolean {
+    return this.anchor() === mark;
+  }
+
+  /** Whether that mark and the place now are the same line of the newest layout. */
+  isAt(mark: Anchor): boolean {
+    return untracked(() => {
+      const offsets = this.offsets();
+      return Math.abs(this.topIn(offsets, mark) - this.topIn(offsets)) <= ROUNDING;
+    });
+  }
+
+  /** Goes back to a mark. It is a move like the others: `mark` gives another value. */
+  returnTo(mark: Anchor): void {
+    this.awaitingRestore = true;
+    this.anchor.set({ ...mark });
   }
 
   /** Whether the newest layout is in the DOM. If not, a render is on its way. */
@@ -159,12 +191,12 @@ export class Place {
     return this.windowHeight() <= 0;
   }
 
-  private topIn(offsets: Float64Array): number {
+  private topIn(offsets: Float64Array, anchor: Anchor = this.anchor()): number {
     const count = pageCount(offsets);
     if (count === 0) {
       return 0;
     }
-    const { index, part, before } = this.anchor();
+    const { index, part, before } = anchor;
     const page = Math.min(index, count - 1);
     const top = offsets[page] + before + part * pageHeight(offsets, page);
     return Math.min(top, this.endOf(offsets));

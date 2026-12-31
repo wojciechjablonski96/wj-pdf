@@ -252,8 +252,11 @@ test('place: the next visit begins where this one ends', async ({ example, page 
   await expect.poll(saved).toContain('"page":16');
   await example.button('More commands').click();
   await example.button('Rotate clockwise').click();
-  await expect.poll(saved).toMatch(/"page":16,"zoom":\d.*"rotation":90/);
-  const before = await saved();
+  await expect.poll(saved).toMatch(/"page":16,.*"zoom":\d.*"rotation":90/);
+  // Down to the middle of the page, which is taller than the window.
+  await page.locator('.wj-pdf-scroller').evaluate((scroller) => (scroller.scrollTop += 200));
+  await expect.poll(saved).toMatch(/"position":0\.[1-9]/);
+  const before = JSON.parse((await saved()) ?? '');
 
   await page.reload();
   const sheet = page
@@ -261,7 +264,9 @@ test('place: the next visit begins where this one ends', async ({ example, page 
     .filter({ hasText: new RegExp(String.raw`^\d*\s*${SMALL_PRINT}`) });
   await expect(sheet.locator('canvas')).toBeInViewport();
   await expect(field).toHaveValue('16');
-  expect(await saved()).toBe(before);
+  const { position, ...rest } = JSON.parse((await saved()) ?? '');
+  expect({ ...rest, position: before.position }).toEqual(before);
+  expect(position).toBeCloseTo(before.position, 2);
   // On its side. The title is out of the window, on the right.
   const box = await sheet.boundingBox();
   expect(box?.width).toBeGreaterThan(box?.height ?? Infinity);

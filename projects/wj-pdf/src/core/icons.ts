@@ -2,6 +2,7 @@
 export const ICONS = {
   previous: 'M5 12.5l5-5l5 5',
   next: 'M5 7.5l5 5l5-5',
+  back: 'M8 4.5l-4.5 4.5l4.5 4.5M3.5 9h8a5 5 0 0 1 5 5v1.5',
   first: 'M5 4.5h10M5 14l5-5l5 5',
   last: 'M5 15.5h10M5 6l5 5l5-5',
   smaller: 'M5 10h10',

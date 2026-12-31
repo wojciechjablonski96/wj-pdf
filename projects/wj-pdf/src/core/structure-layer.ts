@@ -26,6 +26,9 @@ function idOf(element: HTMLElement): string {
   return element.id;
 }
 
+/** What is needed of the text. */
+type MarkedText = Pick<ShownText, 'container' | 'pieces' | 'marks'>;
+
 /** The place of a link in the text. */
 interface LinkPlace {
   /** The id of its annotation. */
@@ -54,7 +57,7 @@ export interface StructureOptions {
  * It is asked for once, when the page has its text and its links. The links may leave and come back.
  */
 export class StructureLayer {
-  private text: ShownText | null = null;
+  private text: MarkedText | null = null;
   private links: ReadonlyMap<string, HTMLElement> | null = null;
   private places: readonly LinkPlace[] = [];
   private layer: HTMLElement | null = null;
@@ -68,7 +71,7 @@ export class StructureLayer {
   ) {}
 
   /** The text is in the page. */
-  addText(text: ShownText): void {
+  addText(text: MarkedText): void {
     this.text = text;
     this.askOnce();
   }
@@ -132,7 +135,7 @@ export class StructureLayer {
     this.show(tree, this.text);
   }
 
-  private show(tree: StructTree, { container, pieces, marks }: ShownText): void {
+  private show(tree: StructTree, { container, pieces, marks }: MarkedText): void {
     const texts = new Map<string, HTMLElement[]>();
     const owners = marks.owners((id) => tree.isClaimed(id));
     pieces.forEach((piece, index) => {

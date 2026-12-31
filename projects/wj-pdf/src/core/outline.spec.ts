@@ -4,6 +4,7 @@ import { deferred, type Deferred } from '../../testing/deferred';
 import type { Target } from './destinations';
 import { MAX_ENTRIES, Outline, type WjPdfOutlineEntry } from './outline';
 import { MAX_ADDRESSES, MAX_TITLES } from './outline-budget';
+import type { Anchor } from './place';
 import { computed, signal, untracked } from './signals';
 
 /** An entry as pdf.js gives it. */
@@ -25,6 +26,9 @@ const to = (page: number, title = `to ${page}`, items: readonly Item[] = []): It
   dest: [{ num: page, gen: 0 }, { name: 'XYZ' }, 0, 100, null],
   items,
 });
+
+/** Another object at each move, as in `Place`. */
+const newMark = (): Anchor => ({ index: 0, part: 0, before: 0 });
 
 /** A document with an outline. The test decides when each answer arrives. */
 class Source {
@@ -74,7 +78,9 @@ class Reader {
   arrive: () => void = () => undefined;
   left = 0;
   readonly outline: Outline;
-  private place = {};
+  private place = newMark();
+  /** How many moves were said to go nowhere, or to be over. */
+  ended = 0;
 
   constructor(source: Source | null, timeLimit?: number) {
     this.document.set(source?.proxy ?? null);
@@ -84,6 +90,7 @@ class Reader {
       leave: () => {
         this.left++;
         this.outline.forgetMove();
+        return () => this.ended++;
       },
       follow: (_, { index }: Target, arrived) => {
         this.followed.push(index + 1);
@@ -106,7 +113,7 @@ class Reader {
   }
 
   scrollTo(page: number): void {
-    this.place = {};
+    this.place = newMark();
     this.page.set(page);
     this.outline.pageChanged();
   }
@@ -431,6 +438,7 @@ describe('Outline, going to an entry', () => {
     await pause();
     expect(reader.followed).toEqual([]);
     expect(reader.warned).toContainEqual(expect.stringContaining('went nowhere'));
+    expect(reader.ended).toBe(1);
   });
 
   it('does nothing for an entry that goes nowhere', async () => {

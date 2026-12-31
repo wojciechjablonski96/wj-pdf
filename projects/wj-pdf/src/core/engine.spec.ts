@@ -230,6 +230,7 @@ describe('Engine, life', () => {
           zoom: 2,
           rotation: 0,
           wheelZoom: true,
+          textLinks: false,
           linkToPage: String,
           noteLayer: () => 'Notes',
           noteKind: (kind) => kind,

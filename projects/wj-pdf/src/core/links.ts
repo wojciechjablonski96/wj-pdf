@@ -13,6 +13,8 @@ export const LINKS_CLASS = 'wj-pdf-links';
 export const MAX_AREAS = 5000;
 const MAX_NAME = 200;
 
+const TOO_MANY = `It has more than ${MAX_AREAS} areas of links: the others are not shown.`;
+
 /** `Hidden`, in the flags of an annotation. */
 const HIDDEN = 2;
 
@@ -49,11 +51,28 @@ interface Annotation {
 }
 
 /** In parts of the page, from 0 to 1. */
-interface Area {
+export interface Area {
   readonly left: number;
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+}
+
+/** A link of ours, in the place of an address that somebody wrote in the text. */
+export interface WrittenLink {
+  readonly written: string;
+  /** It was checked. */
+  readonly href: string;
+  readonly area: Area;
+}
+
+/** The links of a page, in the DOM or on their way. */
+export interface PageLinks {
+  /** Puts these after the links of the file, which must be there: a link of the file wins (S6). */
+  readonly addWritten: (links: readonly WrittenLink[]) => void;
+  /** Takes them away. Whether one of them had the focus. */
+  readonly removeWritten: () => boolean;
+  readonly remove: () => void;
 }
 
 const WHOLE: Area = { left: 0, top: 0, right: 1, bottom: 1 };
@@ -74,18 +93,20 @@ interface Link {
 
 /**
  * Puts the links of a page over its text, when all their destinations are known. They follow the size
- * of the page by themselves. Returns what removes them, at any moment: after that nothing is told.
+ * of the page by themselves. They can be removed at any moment: after that nothing is told.
  */
 export function showLinks(
   document: PDFDocumentProxy,
   page: PDFPageProxy,
   host: HTMLElement,
   options: LinkOptions,
-): () => void {
+): PageLinks {
   const { timeLimit = TIME_LIMIT } = options;
+  const layer = createLayer();
   let isRemoved = false;
   let links: readonly Link[] = [];
-  let layer: HTMLElement | null = null;
+  let areas: readonly Area[] = [];
+  let written: readonly HTMLElement[] = [];
   let stopTimeLimit: () => void = () => undefined;
 
   const warn = (problem: string) => {
@@ -98,7 +119,7 @@ export function showLinks(
     const found = linksOf(annotations, pageViewport(page, 1));
     links = found.links;
     if (found.isCut) {
-      warn(`It has more than ${MAX_AREAS} areas of links: the others are not shown.`);
+      warn(TOO_MANY);
     }
     await Promise.all(
       links.map(async (link) => {
@@ -120,8 +141,9 @@ export function showLinks(
       return;
     }
     const elements = new Map(shown.map((link) => [link, createLink(link, options)]));
+    areas = shown.flatMap((link) => link.areas);
     if (elements.size) {
-      layer = createLayer(elements.values());
+      layer.append(...elements.values());
       host.append(layer);
     }
     options.shown?.(new Map([...elements].map(([{ id }, element]) => [id, element])));
@@ -137,11 +159,74 @@ export function showLinks(
     })
     .finally(() => stopTimeLimit());
 
-  return () => {
-    isRemoved = true;
-    stopTimeLimit();
-    layer?.remove();
+  return {
+    addWritten: (found) => {
+      const free = withoutHidden(found).filter(
+        ({ area }) => !areas.some((other) => isTouching(area, other)),
+      );
+      const room = MAX_AREAS - areas.length;
+      if (free.length > room) {
+        warn(TOO_MANY);
+      }
+      written = free.slice(0, room).map((link) => createWritten(link));
+      if (written.length) {
+        layer.append(...written);
+        // To move it takes the focus away from its links.
+        if (!layer.isConnected) {
+          host.append(layer);
+        }
+      }
+    },
+    removeWritten: () => {
+      const { activeElement } = layer.getRootNode() as Document | ShadowRoot;
+      const hadFocus = written.some((element) => element === activeElement);
+      written.forEach((element) => element.remove());
+      written = [];
+      if (!layer.childElementCount) {
+        layer.remove();
+      }
+      return hadFocus;
+    },
+    remove: () => {
+      isRemoved = true;
+      stopTimeLimit();
+      layer.remove();
+    },
   };
+}
+
+/**
+ * Without the addresses that are one over the other, for nobody knows which one the reader sees. The
+ * same address twice is one: the letters of a bold text are often drawn again beside themselves.
+ */
+function withoutHidden(links: readonly WrittenLink[]): WrittenLink[] {
+  return links.filter(
+    ({ area, href }, index) =>
+      !links.some(
+        (other, at) =>
+          at !== index && isOver(area, other.area) && (other.href !== href || at < index),
+      ),
+  );
+}
+
+/** Whether they have in common more than a half of the smaller one. Two lines that touch have less. */
+function isOver(one: Area, other: Area): boolean {
+  const width = Math.min(one.right, other.right) - Math.max(one.left, other.left);
+  const height = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
+  return width > 0 && height > 0 && width * height * 2 > Math.min(sizeOf(one), sizeOf(other));
+}
+
+function sizeOf({ left, top, right, bottom }: Area): number {
+  return (right - left) * (bottom - top);
+}
+
+function isTouching(one: Area, other: Area): boolean {
+  return (
+    one.left < other.right &&
+    other.left < one.right &&
+    one.top < other.bottom &&
+    other.top < one.bottom
+  );
 }
 
 /** The links that may be shown, up to the limit, in the order of the file. */
@@ -224,11 +309,29 @@ function nameOf({ overlaidText, contentsObj }: Annotation): string {
 }
 
 /** Only attributes are set, never HTML: the texts come from the file. */
-function createLayer(links: Iterable<HTMLElement>): HTMLElement {
+function createLayer(): HTMLElement {
   const layer = document.createElement('div');
   layer.className = LINKS_CLASS;
-  layer.append(...links);
   return layer;
+}
+
+function createWritten({ written, href, area }: WrittenLink): HTMLElement {
+  const element = document.createElement('a');
+  element.draggable = false;
+  place(element, area, WHOLE);
+  goTo(element, href, shortText(written, MAX_NAME));
+  place(element.appendChild(document.createElement('span')), area, area);
+  return element;
+}
+
+/** To the web, or to a program of the reader. */
+function goTo(element: HTMLAnchorElement, href: string, name: string): void {
+  element.href = href;
+  element.ariaLabel = name || shortText(href, MAX_NAME);
+  // As the browser opens it: a letter that only looks like another one is seen.
+  element.title = href;
+  element.target = '_blank';
+  element.rel = 'noopener noreferrer';
 }
 
 function createLink(link: Link, options: LinkOptions): HTMLElement {
@@ -253,10 +356,7 @@ function createLink(link: Link, options: LinkOptions): HTMLElement {
       }
     });
   } else if (href !== null) {
-    element.href = href;
-    element.ariaLabel = link.name || shortText(href, MAX_NAME);
-    element.target = '_blank';
-    element.rel = 'noopener noreferrer';
+    goTo(element, href, link.name);
   }
   for (const area of areas) {
     place(element.appendChild(document.createElement('span')), area, box);

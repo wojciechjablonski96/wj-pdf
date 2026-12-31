@@ -92,6 +92,9 @@
         [disabled]="!rules.isReady()"
         (change)="rules.takeZoom(list.value)"
       >
+        <option value="auto" [selected]="rules.zoomEntry() === 'auto'">
+          {{ texts().automaticZoom }}
+        </option>
         <option value="page-width" [selected]="rules.zoomEntry() === 'page-width'">
           {{ texts().pageWidth }}
         </option>
@@ -170,7 +173,7 @@
         (change)="takeFile(picker)"
       />
     }
-    @if (hasFileCommands() || shown().page || shown().rotation) {
+    @if (hasFileCommands() || hasPlaceCommands() || shown().rotation) {
       @if (hasFileButtons()) {
         <span class="wj-pdf-toolbar-line wj-pdf-toolbar-wide"></span>
       }
@@ -235,8 +238,18 @@
             <wj-pdf-icon name="info" />{{ texts().properties }}
           </button>
         }
-        @if (hasFileCommands() && (shown().page || shown().rotation)) {
+        @if (hasFileCommands() && (hasPlaceCommands() || shown().rotation)) {
           <hr class="wj-pdf-toolbar-rule" />
+        }
+        @if (shown().back) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.canReturn()"
+            (click)="closeAfter(rules.return())"
+          >
+            <wj-pdf-icon name="back" />{{ texts().goBack }}
+          </button>
         }
         @if (shown().page) {
           <button
@@ -256,7 +269,7 @@
             <wj-pdf-icon name="last" />{{ texts().lastPage }}
           </button>
         }
-        @if (shown().page && shown().rotation) {
+        @if (hasPlaceCommands() && shown().rotation) {
           <hr class="wj-pdf-toolbar-rule" />
         }
         @if (shown().rotation) {

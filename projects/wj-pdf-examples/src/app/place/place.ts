@@ -1,4 +1,4 @@
-import { Component, effect, signal } from '@angular/core';
+import { Component, effect, signal, viewChild } from '@angular/core';
 import { WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
 
 import { keepPlace, readPlace } from './saved-place';
@@ -13,14 +13,22 @@ const KEY = 'wj-pdf-example:sample.pdf';
 })
 export class Place {
   private readonly saved = readPlace(KEY);
+  private readonly viewer = viewChild.required(WjPdfViewer);
 
-  protected readonly page = signal(this.saved.page);
   protected readonly zoom = signal(this.saved.zoom);
   protected readonly rotation = signal(this.saved.rotation);
 
   constructor() {
-    effect(() =>
-      keepPlace(KEY, { page: this.page(), zoom: this.zoom(), rotation: this.rotation() }),
-    );
+    effect(() => {
+      const place = this.viewer().place();
+      // There is none until the document is open.
+      if (place) {
+        keepPlace(KEY, { ...place, zoom: this.zoom(), rotation: this.rotation() });
+      }
+    });
+  }
+
+  protected goBackThere(): void {
+    this.viewer().goTo(this.saved.page, this.saved.position);
   }
 }

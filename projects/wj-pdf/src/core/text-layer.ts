@@ -1,7 +1,7 @@
 import type { PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
 import { languageOf } from './language';
-import { PageMarks, streamText } from './marked-text';
+import { PageMarks, streamText, type TextItem } from './marked-text';
 import { pageViewport } from './page-viewport';
 import type { Drawing } from './render-queue';
 import { startTimeLimit, TIME_LIMIT } from './time-limit';
@@ -11,6 +11,8 @@ export interface ShownText {
   readonly container: HTMLElement;
   /** One for each piece that the file writes. Those without letters are not in the container. */
   readonly pieces: readonly HTMLElement[];
+  /** The same pieces, as the file gives them. pdf.js puts no more than 100,000 in the DOM. */
+  readonly items: readonly TextItem[];
   readonly marks: PageMarks;
 }
 
@@ -47,7 +49,8 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
       `calc(var(--wj-pdf-zoom) * ${viewport.scale * viewport.userUnit})`,
     );
     const marks = new PageMarks();
-    const textContentSource = streamText(page, stop.signal, marks);
+    const items: TextItem[] = [];
+    const textContentSource = streamText(page, stop.signal, marks, items);
     const layer = new options.TextLayer({ textContentSource, container, viewport });
     // pdf.js never answers when it fails between two parts of the text: the time limit still counts.
     const stopped = new Promise<never>((_, reject) =>
@@ -58,7 +61,7 @@ export function showText(page: PDFPageProxy, host: HTMLElement, options: TextOpt
       // Also an empty one: pdf.js has measured the letters so, and not in the language of the app.
       container.lang = languageOf(marks.lang);
       host.append(container);
-      gone = options.shown?.({ container, pieces: layer.textDivs, marks }) ?? gone;
+      gone = options.shown?.({ container, pieces: layer.textDivs, items, marks }) ?? gone;
     }
   };
 

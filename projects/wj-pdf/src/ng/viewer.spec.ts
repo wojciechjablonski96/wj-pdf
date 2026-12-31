@@ -10,6 +10,8 @@ import { provideCssVarNamespacing } from '@angular/platform-browser';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { frames } from '../../testing/engine-host';
+import { textPages } from '../../testing/raw-pdf';
+import type { WjPdfConfig, WjPdfDefaults } from '../core/config';
 import type { WjPdfZoom } from '../core/engine';
 import { Loader, type WjPdfPasswordRequest, type WjPdfSource } from '../core/loader';
 import type { WjPdfRotation } from '../core/rotation';
@@ -87,6 +89,19 @@ class PlainApp {
 })
 class TurnedApp {
   readonly rotation = signal<WjPdfRotation>(90);
+  readonly viewer = viewChild.required(WjPdfViewer);
+}
+
+/** An app that leaves the zoom and the links in the text to its defaults, as long as it says nothing. */
+@Component({
+  imports: [WjPdfViewer],
+  template: `<wj-pdf-viewer [src]="src" [textLinks]="textLinks()" />`,
+  styles: STYLES,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class QuietApp {
+  readonly src = textPages([[['See www.example.com', '20 0 0 20 50 700']]]);
+  readonly textLinks = signal<boolean | undefined>(undefined);
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
@@ -457,6 +472,63 @@ describe('WjPdfViewer, its rotation', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.rotation()).toBe(180);
     expect(turnOf(fixture)).toBe('180');
+  });
+});
+
+describe('WjPdfViewer, its defaults', () => {
+  const links = (fixture: ComponentFixture<unknown>) =>
+    Array.from(elementOf(fixture).querySelectorAll('a'), ({ href }) => href);
+  async function openedWith(defaults?: WjPdfConfig['defaults']) {
+    TestBed.configureTestingModule({
+      providers: [provideWjPdf({ assets: '/wj-test/pdfjs/', defaults })],
+    });
+    const fixture = TestBed.createComponent(QuietApp);
+    await until(() =>
+      expect(elementOf(fixture).querySelector('.wj-pdf-text > span')).not.toBeNull(),
+    );
+    return { app: fixture.componentInstance, fixture };
+  }
+
+  it('are those of the library when the app gives none', async () => {
+    const { app, fixture } = await openedWith();
+    expect(app.viewer().zoom()).toBe('page-width');
+    await frames(10);
+    expect(links(fixture)).toEqual([]);
+    app.textLinks.set(true);
+    await until(() => expect(links(fixture)).toEqual(['https://www.example.com/']));
+  });
+
+  it('are a start for the zoom, and are followed for the links in the text', async () => {
+    const defaults = signal<WjPdfDefaults>({ zoom: 'auto', textLinks: true });
+    const { app, fixture } = await openedWith(defaults);
+    expect(app.viewer().zoom()).toBe('auto');
+    await until(() => expect(links(fixture)).toHaveLength(1));
+    defaults.set({ zoom: 2, textLinks: false });
+    await until(() => expect(links(fixture)).toEqual([]));
+    expect(app.viewer().zoom()).toBe('auto');
+    defaults.set({ textLinks: true });
+    await until(() => expect(links(fixture)).toHaveLength(1));
+    app.textLinks.set(false);
+    await until(() => expect(links(fixture)).toEqual([]));
+  });
+});
+
+describe('WjPdfViewer, its place', () => {
+  it('can be saved, and the reader can go back to it', async () => {
+    TestBed.configureTestingModule({ providers: [provideWjPdf({ assets: '/wj-test/pdfjs/' })] });
+    const { viewer } = await opened();
+    expect(viewer.place()).toEqual({ page: 1, position: 0 });
+    expect([viewer.canGoBack(), viewer.back()]).toEqual([false, false]);
+    viewer.goTo(5, 0.5);
+    await until(() => expect(viewer.place()?.page).toBe(5));
+    const saved = viewer.place()!;
+    expect(saved.position).toBeCloseTo(0.5, 1);
+    expect(viewer.canGoBack()).toBe(false);
+    viewer.goTo(20, 0, { remember: true });
+    await until(() => expect(viewer.page()).toBe(20));
+    expect([viewer.canGoBack(), viewer.back()]).toEqual([true, true]);
+    await until(() => expect(viewer.place()?.page).toBe(5));
+    expect(viewer.place()!.position).toBeCloseTo(saved.position, 2);
   });
 });
 

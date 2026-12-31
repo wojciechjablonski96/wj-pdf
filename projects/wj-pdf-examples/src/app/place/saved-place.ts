@@ -1,17 +1,17 @@
-import type { WjPdfRotation, WjPdfZoom } from '@wojciechjablonski/pdf-viewer-angular';
+import type { WjPdfPlace, WjPdfRotation, WjPdfZoom } from '@wojciechjablonski/pdf-viewer-angular';
 
 /** Where the reader was in a document. */
-export interface SavedPlace {
-  readonly page: number;
+export interface SavedPlace extends WjPdfPlace {
   readonly zoom: WjPdfZoom;
   readonly rotation: WjPdfRotation;
 }
 
-const START: SavedPlace = { page: 1, zoom: 'page-width', rotation: 0 };
+const START: SavedPlace = { page: 1, position: 0, zoom: 'page-width', rotation: 0 };
+const WORDS: readonly WjPdfZoom[] = ['auto', 'page-width', 'page-fit'];
 const ROTATIONS: readonly WjPdfRotation[] = [0, 90, 180, 270];
 
 function isZoom(zoom: unknown): zoom is WjPdfZoom {
-  return typeof zoom === 'number' || zoom === 'page-width' || zoom === 'page-fit';
+  return typeof zoom === 'number' || WORDS.some((word) => word === zoom);
 }
 
 /** The place kept under a key. What is missing, or was written by something else, is as at the start. */
@@ -22,6 +22,7 @@ export function readPlace(key: string): SavedPlace {
     );
     return {
       page: typeof kept.page === 'number' ? kept.page : START.page,
+      position: typeof kept.position === 'number' ? kept.position : START.position,
       zoom: isZoom(kept.zoom) ? kept.zoom : START.zoom,
       rotation: ROTATIONS.find((rotation) => rotation === kept.rotation) ?? START.rotation,
     };

@@ -42,8 +42,11 @@ export interface WjPdfDocumentOutline {
 export interface OutlineOptions {
   readonly document: Signal<PDFDocumentProxy | null>;
   readonly place: Pick<Place, 'mark' | 'page'>;
-  /** The reader is going to an entry: what else is on its way must be forgotten. */
-  readonly leave: () => void;
+  /**
+   * The reader is going to an entry: what else is on its way must be forgotten. Returns what says that
+   * they go nowhere.
+   */
+  readonly leave: () => () => void;
   /** Brings the reader to a target, and then calls `arrived`. */
   readonly follow: (document: PDFDocumentProxy, target: Target, arrived: () => void) => void;
   readonly warn: LoaderConfig['warn'];
@@ -161,11 +164,11 @@ export class Outline implements WjPdfDocumentOutline {
       if (!asked.document || !places.has(entry) || known === null) {
         return;
       }
-      this.options.leave();
+      const end = this.options.leave();
       if (known) {
         this.follow(asked.document, entry, known);
       } else {
-        void this.goLater(asked.document, entry, places.get(entry));
+        void this.goLater(asked.document, entry, places.get(entry), end);
       }
     });
   }
@@ -266,6 +269,7 @@ export class Outline implements WjPdfDocumentOutline {
     document: PDFDocumentProxy,
     entry: WjPdfOutlineEntry,
     dest: unknown,
+    end: () => void,
   ): Promise<void> {
     const move = {};
     this.move = move;
@@ -273,6 +277,7 @@ export class Outline implements WjPdfDocumentOutline {
     const search = resolveDestination(document, dest);
     const isLate = await this.isLate(search);
     const target = isLate ? null : await search;
+    end();
     if (this.move !== move) {
       return;
     }

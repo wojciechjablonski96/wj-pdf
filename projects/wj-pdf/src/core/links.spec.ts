@@ -2,7 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
 import type { Target } from './destinations';
-import { MAX_AREAS, showLinks, type LinkOptions } from './links';
+import { MAX_AREAS, showLinks, type LinkOptions, type PageLinks } from './links';
 import { Loader } from './loader';
 
 let pdf: PDFDocumentProxy;
@@ -41,17 +41,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function show(options: Partial<LinkOptions> = {}, shown = page): () => void {
-  const remove = showLinks(pdf, shown, host, {
+function start(options: Partial<LinkOptions> = {}, shown = page): PageLinks {
+  const started = showLinks(pdf, shown, host, {
     follow: followed,
     warn: warned,
     isOpen: () => isOpen,
     linkToPage: (number) => `To page ${number}`,
     ...options,
   });
-  removes.push(remove);
-  return remove;
+  removes.push(started.remove);
+  return started;
 }
+
+const show = (...how: Parameters<typeof start>) => start(...how).remove;
 
 const layer = () => host.querySelector<HTMLElement>('.wj-pdf-links');
 const links = () => [...host.querySelectorAll('a')];
@@ -459,5 +461,113 @@ describe('showLinks, failures and the end', () => {
     answer.resolve([1, { name: 'Fit' }]);
     await pause();
     expect(host.childElementCount).toBe(0);
+  });
+});
+
+describe('showLinks, with the links that are written in the text', () => {
+  const area = (left: number, top: number) => ({ left, top, right: left + 0.1, bottom: top + 0.1 });
+  const written = (at: ReturnType<typeof area>, name = 'www.a.test') => ({
+    written: name,
+    href: 'https://www.a.test/',
+    area: at,
+  });
+  /** Once the links of the file are there: this one is in the lower left corner, 10 % of the page. */
+  async function ready(...annotations: object[]): Promise<PageLinks> {
+    give(...annotations);
+    const shown = vi.fn();
+    const all = start({ shown });
+    await vi.waitFor(() => expect(shown).toHaveBeenCalled());
+    return all;
+  }
+
+  it('adds them after the others, with the same behaviour and their own name', async () => {
+    const all = await ready(WEB);
+    all.addWritten([written(area(0.5, 0.5)), written(area(0.2, 0.2), '\u202e')]);
+    const [, first, second] = links();
+    expect(first.parentElement).toBe(layer());
+    expect(first).toMatchObject({
+      href: 'https://www.a.test/',
+      title: 'https://www.a.test/',
+      ariaLabel: 'www.a.test',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      draggable: false,
+    });
+    expect(placeOf(first)).toEqual([50, 50, expect.closeTo(10), expect.closeTo(10)]);
+    expect(placeOf(first.querySelector('span')!)).toEqual([0, 0, 100, 100]);
+    expect(second.ariaLabel).toBe('https://www.a.test/');
+  });
+
+  it('gives a title to a link of the file that goes to the web, and to no other', async () => {
+    await ready({ ...WEB, url: 'https://BANK.test' }, INSIDE);
+    expect(links().map(({ title }) => title)).toEqual(['https://bank.test/', '']);
+  });
+
+  it('leaves out those that touch a link of the file', async () => {
+    const all = await ready(WEB);
+    all.addWritten([
+      written(area(0.05, 0.85), 'over it'),
+      written(area(0.05, 0.7), 'above it'),
+      written(area(0.2, 0.9), 'beside it'),
+    ]);
+    expect(names().slice(1)).toEqual(['above it', 'beside it']);
+  });
+
+  it('leaves the focus on a link of the file', async () => {
+    const all = await ready(WEB);
+    links()[0].focus();
+    all.addWritten([written(area(0.5, 0.5))]);
+    expect(links()).toHaveLength(2);
+    expect(document.activeElement).toBe(links()[0]);
+  });
+
+  it('leaves out two addresses that are one over the other, for nobody knows which one is seen', async () => {
+    const all = await ready();
+    const other = (left: number, top: number) => ({
+      ...written(area(left, top), 'another'),
+      href: 'https://www.b.test/',
+    });
+    all.addWritten([written(area(0.5, 0.5), 'under'), other(0.52, 0.52), other(0.2, 0.2)]);
+    expect(names()).toEqual(['another']);
+    all.removeWritten();
+    // The letters of a bold text are often drawn twice.
+    all.addWritten([written(area(0.5, 0.5)), written(area(0.501, 0.5))]);
+    expect(links()).toHaveLength(1);
+    all.removeWritten();
+    // Two lines that are close touch.
+    all.addWritten([written(area(0.5, 0.5)), other(0.5, 0.58)]);
+    expect(links()).toHaveLength(2);
+  });
+
+  it('makes the layer for them alone, and takes it away with them', async () => {
+    const all = await ready();
+    expect(layer()).toBeNull();
+    all.addWritten([]);
+    expect(layer()).toBeNull();
+    all.addWritten([written(area(0, 0))]);
+    expect(links()).toHaveLength(1);
+    expect(all.removeWritten()).toBe(false);
+    expect(host.childElementCount).toBe(0);
+    all.addWritten([written(area(0, 0))]);
+    links()[0].focus();
+    expect(all.removeWritten()).toBe(true);
+    all.addWritten([written(area(0, 0))]);
+    all.remove();
+    expect(host.childElementCount).toBe(0);
+  });
+
+  it('does not say that the focus was on one of them when it was on a link of the file', async () => {
+    const all = await ready(WEB);
+    all.addWritten([written(area(0.5, 0.5))]);
+    links()[0].focus();
+    expect(all.removeWritten()).toBe(false);
+    expect(links()).toHaveLength(1);
+  });
+
+  it('counts the areas of the file first, up to the limit of the page', async () => {
+    const all = await ready(...Array.from({ length: MAX_AREAS - 1 }, () => WEB));
+    all.addWritten([written(area(0.5, 0.5)), written(area(0.7, 0.7))]);
+    expect(links()).toHaveLength(MAX_AREAS);
+    expect(warned).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('more than 5000'));
   });
 });

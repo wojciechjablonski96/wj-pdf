@@ -12,7 +12,7 @@ bootstrapApplication(Host, {
       renderWorker: address.get('renderWorker') === 'false' ? false : undefined,
       texts: address.get('texts') === 'it' ? WJ_PDF_IT : undefined,
       commands: JSON.parse(address.get('commands') ?? '{}'),
-      defaults: { printOptions: JSON.parse(address.get('printOptions') ?? '{}') },
+      defaults: JSON.parse(address.get('defaults') ?? '{}'),
     }),
   ],
 }).catch((err) => console.error(err));

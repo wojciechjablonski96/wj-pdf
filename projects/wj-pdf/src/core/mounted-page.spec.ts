@@ -1,6 +1,7 @@
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
+import { addStyles } from '../../testing/engine-host';
 import { AS_IN_FILE, type LayersLook } from './file-layers';
 import { Loader } from './loader';
 import { mountPage, type MountOptions } from './mounted-page';
@@ -14,6 +15,7 @@ let host: HTMLElement;
 let isOpen: boolean;
 const scale = signal(1);
 const isNear = signal(true);
+const textLinks = signal(false);
 const layers = signal<LayersLook | null>(AS_IN_FILE);
 const failed = vi.fn<(cause: unknown) => void>();
 const textFailed = vi.fn<(cause: unknown) => void>();
@@ -21,6 +23,7 @@ const follow = vi.fn();
 const linksWarn = vi.fn<(problem: string) => void>();
 const structureWarn = vi.fn<(problem: string) => void>();
 const linksRemoved = vi.fn();
+const focusLost = vi.fn();
 const notShown = vi.fn<(isNotShown: boolean) => void>();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
@@ -54,6 +57,7 @@ beforeEach(() => {
   isOpen = true;
   scale.set(1);
   isNear.set(true);
+  textLinks.set(false);
   layers.set(AS_IN_FILE);
 });
 
@@ -66,6 +70,7 @@ afterEach(() => {
   linksWarn.mockReset();
   structureWarn.mockReset();
   linksRemoved.mockReset();
+  focusLost.mockReset();
   notShown.mockReset();
   sized.mockReset();
   vi.restoreAllMocks();
@@ -87,6 +92,8 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
     linksWarn,
     structureWarn,
     linksRemoved,
+    focusLost,
+    textLinks,
     linkToPage: String,
     notShown,
     ...options,
@@ -338,6 +345,46 @@ describe('mountPage, links', () => {
     await shown();
     expect(drawings).toEqual([793, 793]);
     expect(host.querySelectorAll('.wj-pdf-links')).toHaveLength(1);
+  });
+
+  it('are also those written in the text, when it is wanted and the page is near', async () => {
+    onTestFinished(await addStyles());
+    const { page } = await spyOnLinks();
+    const read = page.streamTextContent.bind(page);
+    vi.spyOn(page, 'streamTextContent').mockImplementation((options) => {
+      const items = new TransformStream({
+        transform: (part: { items: object[] }, to) =>
+          to.enqueue({
+            ...part,
+            items: part.items.map((item) => ({ ...item, str: 'www.a.test' })),
+          }),
+      });
+      return read(options).pipeThrough(items);
+    });
+    const written = () => host.querySelector<HTMLElement>('[aria-label="www.a.test"]');
+    const want = (isWanted: boolean) => {
+      textLinks.set(isWanted);
+      tellChange();
+    };
+    mount();
+    await shown();
+    await vi.waitFor(() => expect(text()).toContain('www.a.test'), 20_000);
+    await pause(50);
+    expect(written()).toBeNull();
+    want(true);
+    expect(written()).not.toBeNull();
+    move(false);
+    expect(written()).toBeNull();
+    move(true);
+    await vi.waitFor(() => expect(written()).not.toBeNull());
+    expect(links()?.childElementCount).toBe(2);
+    want(false);
+    expect(links()?.childElementCount).toBe(1);
+    expect(focusLost).not.toHaveBeenCalled();
+    want(true);
+    written()?.focus();
+    want(false);
+    expect(focusLost).toHaveBeenCalledOnce();
   });
 
   it('are not a failure of the page when they cannot be read', async () => {

@@ -12,9 +12,25 @@ longer than 8,192 characters.
 
 - **A shown link can still go anywhere.** Its text can name another site, it can cover the whole page, and its address can be in your app, where the reader is signed in. So the app must not change data at a `GET`.
 - A link inside the document does not change the address of the app. The browser can still open it in a new tab from its menu, and there the app starts as usual.
-- "Next page" and other commands of the file, attachments, and web addresses written as plain text are not links here.
+- "Next page" and other commands of the file, and attachments, are not links here. An address that is only written in the text is one when the app wants it: see [Addresses in the text](#addresses-in-the-text).
+- The title of a link to the web is its address, as the browser opens it. A reader with the mouse sees it before the click.
 - After a link inside the document, the focus is on the page where it leads: `Tab` and the arrows go on from there. When the link with the focus leaves with its page, the focus goes to the whole document. See
   [Accessibility](../accessibility/).
+
+### Addresses in the text
+
+Many documents have web addresses that their author did not make into links. `textLinks` does it:
+
+```html
+<wj-pdf-viewer src="/report.pdf" [textLinks]="true" />
+```
+
+For all the viewers of the app: `provideWjPdf({ assets: '/pdfjs/', defaults: { textLinks: true } })`. It is off when nobody says, because these links are guesses, and a guess can be wrong.
+
+- What begins with `http://`, `https://`, `mailto:` or `www.` becomes a link, with the same checks as the others. An email address alone stays text.
+- At the end of a line nobody can know whether an address goes on. When it looks as if it did, there is no link: half an address would open another page.
+- A link of the author wins over a guess that touches it. A slanted line, as a watermark, has no link.
+- The first 200,000 characters of a page are read. A scanned page has no text to read, or a hidden one that can say something else than the picture.
 
 ### Ask before leaving
 

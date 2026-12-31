@@ -44,6 +44,7 @@ export class WjPdfAttachments {
 
 // @public
 export interface WjPdfCommands {
+    readonly back?: boolean;
     readonly download?: boolean;
     readonly fullscreen?: boolean;
     readonly notes?: boolean;
@@ -69,6 +70,8 @@ export interface WjPdfConfig {
 // @public
 export interface WjPdfDefaults {
     readonly printOptions?: WjPdfPrintOptions;
+    readonly textLinks?: boolean;
+    readonly zoom?: WjPdfZoom;
 }
 
 // @public
@@ -181,6 +184,11 @@ export interface WjPdfFileSignature {
     readonly name: string | null;
     // (undocumented)
     readonly reason: string | null;
+}
+
+// @public
+export interface WjPdfGoToOptions {
+    readonly remember?: boolean;
 }
 
 // @public
@@ -490,6 +498,12 @@ export interface WjPdfPicture extends WjPdfNoteCommon {
 }
 
 // @public
+export interface WjPdfPlace {
+    readonly page: number;
+    readonly position: number;
+}
+
+// @public
 export interface WjPdfPrinted {
     readonly pages: readonly number[];
 }
@@ -635,6 +649,7 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly attachmentLocked: string;
     readonly attachments: string;
+    readonly automaticZoom: string;
     // (undocumented)
     readonly black: string;
     // (undocumented)
@@ -706,6 +721,7 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly firstPage: string;
     readonly fixedLayer: string;
+    readonly goBack: string;
     // (undocumented)
     readonly green: string;
     // (undocumented)
@@ -987,7 +1003,9 @@ export class WjPdfToolbar {
 export class WjPdfViewer {
     constructor();
     readonly attachments: Signal<readonly WjPdfAttachment[] | null>;
+    back(): boolean;
     cancelPrint(): void;
+    readonly canGoBack: Signal<boolean>;
     download(fileName?: string, options?: {
         readonly notes?: boolean;
     }): Promise<boolean>;
@@ -1002,7 +1020,7 @@ export class WjPdfViewer {
     readonly focused: Signal<boolean>;
     getAttachment(id: string): Promise<Uint8Array | null>;
     getData(): Promise<Uint8Array | null>;
-    goTo(page: number, position?: number): void;
+    goTo(page: number, position?: number, options?: WjPdfGoToOptions): void;
     readonly label: InputSignal<string | null>;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
     readonly notes: WjPdfNotes;
@@ -1015,6 +1033,7 @@ export class WjPdfViewer {
     pagesToPrint(options?: WjPdfPrintOptions): readonly number[];
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
+    readonly place: Signal<WjPdfPlace | null>;
     print(options?: WjPdfPrintOptions): Promise<boolean>;
     readonly printed: OutputEmitterRef<WjPdfPrinted>;
     readonly printing: Signal<WjPdfPrintProgress | null>;
@@ -1029,6 +1048,7 @@ export class WjPdfViewer {
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;
+    readonly textLinks: InputSignal<boolean | undefined>;
     readonly wheelZoom: InputSignal<boolean>;
     readonly zoom: ModelSignal<WjPdfZoom>;
     // (undocumented)
@@ -1063,6 +1083,11 @@ export class WjPdfViewer {
             "required": false;
             "isSignal": true;
         };
+        "textLinks": {
+            "alias": "textLinks";
+            "required": false;
+            "isSignal": true;
+        };
         "label": {
             "alias": "label";
             "required": false;
@@ -1088,7 +1113,7 @@ export class WjPdfViewer {
 }
 
 // @public
-export type WjPdfZoom = number | 'page-width' | 'page-fit';
+export type WjPdfZoom = number | 'page-width' | 'page-fit' | 'auto';
 
 // (No @packageDocumentation comment for this package)
 

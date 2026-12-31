@@ -22,9 +22,11 @@ import type { LoaderConfig } from '../core/config';
 import {
   Engine,
   type EngineEvents,
+  type WjPdfGoToOptions,
   type WjPdfLoaded,
   type WjPdfPageFailed,
   type WjPdfPageSize,
+  type WjPdfPlace,
   type WjPdfZoom,
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
@@ -69,6 +71,8 @@ function injectConfig(): LoaderConfig {
   host: { class: 'wj-pdf-viewer' },
 })
 export class WjPdfViewer {
+  private readonly defaults = injectDefaults();
+
   /** The document: its address, its bytes, or a request with headers. `null` closes it. */
   readonly src = input<WjPdfSource | null>(null);
   /** The password of the document, when the app knows it. */
@@ -76,11 +80,16 @@ export class WjPdfViewer {
   /** The page at the top of the window, from 1. */
   readonly page = model(1);
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
-  readonly zoom = model<WjPdfZoom>('page-width');
+  readonly zoom = model<WjPdfZoom>(this.defaults().zoom ?? 'page-width');
   /** Turns every page, clockwise, on top of the rotation written in the file. The toolbar changes it. */
   readonly rotation = model<WjPdfRotation>(0);
   /** Whether Ctrl and the wheel, or a pinch on a touchpad, zoom the document and not the whole app. */
   readonly wheelZoom = input(true);
+  /**
+   * Whether the web addresses written in the text are links too, where the file has none. What is absent
+   * here comes from `defaults` of `provideWjPdf()`, and they are not links without it.
+   */
+  readonly textLinks = input<boolean | undefined>();
   /** The name of the document for screen readers, such as its title. Without one it is "PDF document". */
   readonly label = input<string | null>(null);
 
@@ -118,7 +127,6 @@ export class WjPdfViewer {
 
   /** @internal */
   protected readonly texts = injectViewerTexts();
-  private readonly defaults = injectDefaults();
   private readonly numbers = new Intl.NumberFormat(injectLocale());
 
   /** @internal */
@@ -150,6 +158,13 @@ export class WjPdfViewer {
   readonly progress: Signal<number | null> = this.engine.progress;
   /** The zoom in use, where 1 is 100 %, also when `zoom` is a word. */
   readonly effectiveZoom: Signal<number> = this.engine.effectiveZoom;
+  /**
+   * The place that the reader sees, for `goTo()`: to save it, and to come back to it later. `null` without
+   * a document.
+   */
+  readonly place: Signal<WjPdfPlace | null> = this.engine.readerPlace;
+  /** Whether there is a place to go back to: see `back()`. */
+  readonly canGoBack: Signal<boolean> = this.engine.canGoBack;
   /** A download is on its way: the file is given to the reader when all of it has arrived. */
   readonly downloading: Signal<boolean> = this.engine.downloading;
   /** How many pages are ready for the print window, or `null` when none is being prepared. */
@@ -191,6 +206,7 @@ export class WjPdfViewer {
         zoom: this.zoom(),
         rotation: this.rotation(),
         wheelZoom: this.wheelZoom(),
+        textLinks: this.textLinks() ?? this.defaults().textLinks ?? false,
         // Read when a page gets its links.
         linkToPage: (page) => this.texts().linkToPage(this.format(page)),
         noteLayer: () => this.texts().noteLayer,
@@ -209,9 +225,20 @@ export class WjPdfViewer {
     });
   }
 
-  /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
-  goTo(page: number, position?: number): void {
-    this.engine.goTo(page, position);
+  /**
+   * Goes to a page, from 1, and to a part of its height, from 0 to 1. With `remember` the reader can go
+   * back from there, as from a link.
+   */
+  goTo(page: number, position?: number, options?: WjPdfGoToOptions): void {
+    this.engine.goTo(page, position, options);
+  }
+
+  /**
+   * Goes back to where the reader was before a jump: of a link, of the table of contents, of the search,
+   * or of a `goTo()` that says so. Each call goes one jump further back. Whether it went there.
+   */
+  back(): boolean {
+    return this.engine.back();
   }
 
   /**

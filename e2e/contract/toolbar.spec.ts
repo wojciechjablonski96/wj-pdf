@@ -132,10 +132,12 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
     'Stampa',
     'Scarica',
     'Proprietà del documento',
+    'Torna indietro',
     'Prima pagina',
     'Ultima pagina',
   ]);
   const none = {
+    back: false,
     search: false,
     zoom: false,
     page: false,

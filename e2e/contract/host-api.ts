@@ -1,4 +1,4 @@
-export type HostZoom = number | 'page-width' | 'page-fit';
+export type HostZoom = number | 'page-width' | 'page-fit' | 'auto';
 export type HostRotation = 0 | 90 | 180 | 270;
 
 /** The tabs of the side panel. */
@@ -7,6 +7,7 @@ export type HostTab = 'thumbnails' | 'outline' | 'notes' | 'attachments' | 'file
 /** The groups of commands of the toolbar. */
 export interface HostCommands {
   readonly sidePanel?: boolean;
+  readonly back?: boolean;
   readonly search?: boolean;
   readonly page?: boolean;
   readonly zoom?: boolean;
@@ -38,6 +39,8 @@ export interface HostInputs {
   readonly zoom?: HostZoom;
   readonly rotation?: HostRotation;
   readonly wheelZoom?: boolean;
+  /** `null` is for an app that does not say it. */
+  readonly textLinks?: boolean | null;
   readonly printOptions?: HostPrintOptions | null;
   /** Whether the app has the toolbar, above the viewer. */
   readonly toolbar?: boolean;
@@ -82,6 +85,13 @@ export interface HostNote {
 /** What the reader writes notes with. */
 export type HostTool = 'highlight' | 'text' | 'drawing';
 
+/** What the app says once for all its viewers. */
+export interface HostDefaults {
+  readonly printOptions?: HostPrintOptions;
+  readonly zoom?: HostZoom;
+  readonly textLinks?: boolean;
+}
+
 /** A place of a page, in the units of the file. */
 export interface HostPlace {
   readonly page: number;
@@ -104,6 +114,9 @@ export interface HostState {
   readonly pageSize: { readonly width: number; readonly height: number } | null;
   readonly progress: number | null;
   readonly effectiveZoom: number;
+  /** Where the reader is, for `goTo`. */
+  readonly place: { readonly page: number; readonly position: number } | null;
+  readonly canGoBack: boolean;
   readonly downloading: boolean;
   readonly printing: { readonly done: number; readonly total: number } | null;
   readonly focused: boolean;
@@ -147,7 +160,7 @@ export interface HostState {
  * `zoom`, `rotation`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
  * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
- * `commands` are those of the toolbar and `printOptions` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes
+ * `commands` are those of the toolbar and `defaults` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes
  * to the viewer.
  */
 export interface HostApi {
@@ -156,7 +169,9 @@ export interface HostApi {
   /** Changes the inputs, as an app does. Those not named stay as they are. */
   set(inputs: HostInputs): void;
   get(): HostState;
-  goTo(page: number, position?: number): void;
+  goTo(page: number, position?: number, options?: { readonly remember?: boolean }): void;
+  /** Returns what the viewer answers. */
+  back(): boolean;
   selectAll(): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;

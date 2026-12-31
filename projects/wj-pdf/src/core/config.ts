@@ -1,4 +1,5 @@
 import type { WjPdfCommands } from './commands';
+import type { WjPdfZoom } from './engine';
 import type { WjPdfPrintOptions } from './print';
 import type { WjPdfTexts } from './texts';
 
@@ -6,6 +7,13 @@ import type { WjPdfTexts } from './texts';
 export interface WjPdfDefaults {
   /** What to print, and how. Each option counts alone. */
   readonly printOptions?: WjPdfPrintOptions;
+  /** Whether the addresses written in the text are links. They are not when it is absent. */
+  readonly textLinks?: boolean;
+  /**
+   * The zoom at the start, `page-width` when it is absent. The reader changes it: it is read when a
+   * viewer is made, and not again.
+   */
+  readonly zoom?: WjPdfZoom;
 }
 
 /** What the app decides once for all its viewers. */

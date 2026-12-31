@@ -51,7 +51,8 @@ import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
 import { Outline } from './outline';
 import { Part } from './part';
-import { Place } from './place';
+import { Place, type Anchor } from './place';
+import { Places } from './places';
 import {
   pagesToPrint,
   Print,
@@ -79,9 +80,23 @@ import { WholeCopy, type CopyState } from './whole-copy';
 
 /**
  * 1 is 100 %. `'page-width'` fills the width of the window with page 1. `'page-fit'` shows the whole
- * current page.
+ * current page. `'auto'` is `'page-width'`, but never more than 125 %.
  */
-export type WjPdfZoom = number | 'page-width' | 'page-fit';
+export type WjPdfZoom = number | 'page-width' | 'page-fit' | 'auto';
+
+/** Where the reader is: what `goTo` needs to come back. */
+export interface WjPdfPlace {
+  /** From 1. */
+  readonly page: number;
+  /** The part of the height of the page, from 0 to 1, as the page is turned now. */
+  readonly position: number;
+}
+
+/** How `goTo` moves the reader. */
+export interface WjPdfGoToOptions {
+  /** Whether `back()` returns from here, as from a link. `false` by default. */
+  readonly remember?: boolean;
+}
 
 export interface WjPdfLoaded {
   readonly pageCount: number;
@@ -110,6 +125,8 @@ export interface EngineInputs {
   readonly rotation: WjPdfRotation;
   /** Whether Ctrl and the wheel, or the pinch of a touchpad, zoom the document. */
   readonly wheelZoom: boolean;
+  /** Whether the addresses written in the text are links. */
+  readonly textLinks: boolean;
   /** The name of a link to a page, from 1, when the file gives none. */
   readonly linkToPage: (page: number) => string;
   /** The name of a layer of notes that has none. */
@@ -147,9 +164,16 @@ export interface MountedPage {
 /** How long the search waits for the drawings before each page that it reads, in milliseconds. */
 const DRAWING_WAIT = 500;
 
+/** Of the automatic zoom: on a large window, the letters of a page as wide as that are too large. */
+const MAX_AUTO_ZOOM = 1.25;
+
 const NO_SIZES: readonly Size[] = [];
 const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
 const NONE_FAILED: ReadonlySet<number> = new Set();
+
+function isSamePlace(a: WjPdfPlace | null, b: WjPdfPlace | null): boolean {
+  return a?.page === b?.page && a?.position === b?.position;
+}
 
 function isSameRange(a: PageRange, b: PageRange): boolean {
   return a.first === b.first && a.end === b.end;
@@ -176,6 +200,11 @@ export class Engine {
   /** The inside of the scroller. The width stays when the viewer is hidden, the height is then 0. */
   private readonly windowWidth = signal(0);
   private readonly windowHeight = signal(0);
+  private readonly areAddressesLinks = signal(false);
+  /** Not in a viewer that is hidden: the letters have no place there. */
+  private readonly textLinks = computed(
+    () => this.areAddressesLinks() && this.windowHeight() > 0 && this.scale() > 0,
+  );
   /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
   private readonly fullHeight = signal(0);
   private readonly turn = signal<WjPdfRotation>(0);
@@ -260,7 +289,7 @@ export class Engine {
   /** The zoom in use, where 1 is 100 %. */
   readonly effectiveZoom: Signal<number> = computed(() => {
     const zoom = this.zoom();
-    if (zoom !== 'page-width' && zoom !== 'page-fit') {
+    if (zoom !== 'page-width' && zoom !== 'page-fit' && zoom !== 'auto') {
       // An app without types can give a text.
       const scale = Number(zoom);
       return Number.isNaN(scale) ? 1 : clampScale(scale);
@@ -270,8 +299,9 @@ export class Engine {
     if (!sizes.length || width <= 0) {
       return 1;
     }
-    if (zoom === 'page-width') {
-      return pageWidthScale(width, sizes[0]);
+    if (zoom !== 'page-fit') {
+      const scale = pageWidthScale(width, sizes[0]);
+      return zoom === 'auto' ? Math.min(scale, MAX_AUTO_ZOOM) : scale;
     }
     const height = this.fullHeight();
     // Not `place.page`, which needs the layout, which needs this zoom.
@@ -283,6 +313,14 @@ export class Engine {
     pageOffsets(this.sizes(), this.effectiveZoom()),
   );
   private readonly place: Place = new Place(this.offsets, this.windowHeight);
+  /** Where the reader is. `null` without a document: the start of a file on its way is no place. */
+  readonly readerPlace: Signal<WjPdfPlace | null> = computed(
+    () => this.document() && { page: this.place.page(), position: this.place.position() },
+    { equal: isSamePlace },
+  );
+  private readonly places = new Places(this.place, () => untracked(this.search.asked));
+  /** Whether `back` has something to do. */
+  readonly canGoBack: Signal<boolean> = this.places.canGoBack;
   /** Who is brought somewhere by a link or by the search. */
   private readonly follower = new Follower(this.place);
   private readonly side = new SideScroll(this.place);
@@ -372,7 +410,7 @@ export class Engine {
     this.search = new Search({
       document: this.document,
       place: this.place,
-      leave: () => this.forgetMoves(),
+      leave: () => this.leave(),
       show: (hit, shown) => this.showHit(hit, shown),
       drawn: () => this.queue.rest(DRAWING_WAIT),
       warn: config.warn,
@@ -382,7 +420,7 @@ export class Engine {
     this.outline = new Outline({
       document: this.document,
       place: this.place,
-      leave: () => this.forgetMoves(),
+      leave: () => this.leave(),
       follow: (document, target, arrived) => this.followLink(document, target, arrived),
       warn: config.warn,
     });
@@ -515,12 +553,47 @@ export class Engine {
   }
 
   /** Goes to a page, from 1, and to a part of its height, from 0 to 1. */
-  goTo(page: number, position = 0): void {
-    if (this.scroller && this.inputs) {
-      untracked(() => this.go(page, position));
-    } else {
+  goTo(page: number, position = 0, options?: WjPdfGoToOptions): void {
+    if (!this.scroller || !this.inputs) {
+      // There is no document to go back in.
       this.waitingGoTo = () => this.go(page, position);
+      return;
     }
+    untracked(() => {
+      if (options?.remember && this.document()) {
+        const from = this.from();
+        this.go(page, position);
+        this.places.jumped(from);
+      } else {
+        this.go(page, position);
+      }
+    });
+  }
+
+  /**
+   * Goes back to where the last jump began, or stops the one that is on its way. Returns whether there
+   * was something to do.
+   */
+  back(): boolean {
+    return untracked(() =>
+      batch(() => {
+        const to = this.places.take();
+        if (!to) {
+          return false;
+        }
+        // It is on the page that goes away, or it is out of the pages and stays there.
+        const isFocusInPage = !!this.focus?.isInPage();
+        this.forgetMoves();
+        if (to !== 'here') {
+          this.place.returnTo(to);
+          this.settle();
+          if (isFocusInPage) {
+            this.focus?.give(this.place.page() - 1);
+          }
+        }
+        return true;
+      }),
+    );
   }
 
   /**
@@ -617,6 +690,7 @@ export class Engine {
       }
     }
     this.turn.set(toRotation(inputs.rotation));
+    this.areAddressesLinks.set(inputs.textLinks);
     const oldSource = applied?.src ?? null;
     if (!isSameSource(inputs.src, oldSource)) {
       this.open(inputs);
@@ -643,6 +717,7 @@ export class Engine {
 
   private close(): void {
     this.forgetMoves();
+    this.places.clear();
     this.wholeCopy.forget();
     this.closeDocument();
     this.closeDocument = () => undefined;
@@ -677,18 +752,33 @@ export class Engine {
     this.follower.forget();
     this.search.forgetMove();
     this.outline.forgetMove();
+    this.places.forget();
     this.side.forget();
     this.focus?.forget();
     this.noteFocus.forget();
   }
 
-  private followLink(document: PDFDocumentProxy, target: Target, arrived?: () => void): void {
+  /** A jump begins, instead of what is on its way. Returns what ends its wait. */
+  private leave(): () => void {
     this.forgetMoves();
+    return this.places.expect();
+  }
+
+  /** Where the reader is now, also when they have scrolled and the event is still on its way. */
+  private from(): Anchor {
+    this.settle();
+    return this.place.mark();
+  }
+
+  private followLink(document: PDFDocumentProxy, target: Target, arrived?: () => void): void {
+    this.leave();
     // Only the page tells where the numbers of the file are.
     this.follower.follow(document.getPage(target.index + 1), (page) =>
       untracked(() =>
         batch(() => {
+          const from = this.from();
           this.goToTarget(target, page);
+          this.places.jumped(from);
           arrived?.();
         }),
       ),
@@ -702,14 +792,22 @@ export class Engine {
       return () => undefined;
     }
     const { signal: never } = new AbortController();
-    return this.follower.follow(readPage(document, hit.page - 1, never), (read) =>
+    const end = this.places.expect();
+    const stop = this.follower.follow(readPage(document, hit.page - 1, never), (read) =>
       untracked(() =>
         batch(() => {
+          end();
+          const from = this.from();
           this.goToHit(hit, read);
+          this.places.found(from);
           shown();
         }),
       ),
     );
+    return () => {
+      stop();
+      end();
+    };
   }
 
   private goToHit(hit: WjPdfHit, read: ReadPage | null): void {
@@ -976,7 +1074,12 @@ export class Engine {
     let drawn: PDFDocumentProxy | null = null;
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
-      this.watch(this.search.asked, () => this.search.update()),
+      this.watch(this.search.asked, ({ query }) => {
+        if (!query) {
+          this.places.endSearch();
+        }
+        this.search.update();
+      }),
       this.watch(this.outline.asked, () => this.outline.update()),
       this.watch(this.ready, () => {
         this.details.update();
@@ -1041,6 +1144,7 @@ export class Engine {
       scale: this.scale,
       layers: this.layers.look,
       isNear,
+      textLinks: this.textLinks,
       watch: this.watch,
       isOpen: () => untracked(this.document) === document,
       sized: (size, page) => {
@@ -1078,6 +1182,7 @@ export class Engine {
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       structureWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),
+      focusLost: () => this.focus?.give(index),
       ended: () => this.details.read(),
     });
   }

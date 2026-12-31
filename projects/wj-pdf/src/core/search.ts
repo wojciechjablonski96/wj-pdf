@@ -49,8 +49,11 @@ export interface WjPdfSearch {
 export interface SearchOptions {
   readonly document: Signal<PDFDocumentProxy | null>;
   readonly place: Pick<Place, 'mark' | 'page'>;
-  /** A `next()` or a `previous()` begins: what else is on its way must be forgotten. */
-  readonly leave: () => void;
+  /**
+   * A `next()` or a `previous()` begins: what else is on its way must be forgotten. Returns what says
+   * that it goes nowhere.
+   */
+  readonly leave: () => () => void;
   /** Brings the reader to a hit, and then calls `shown`. Returns what stops it. */
   readonly show: (hit: WjPdfHit, shown: () => void) => () => void;
   /** Settles when the pages in the window are drawn. The reading waits for it, since pdf.js does both. */
@@ -98,6 +101,8 @@ interface Move {
   bound: number;
   /** How many pages there are still to look at. The first one comes twice: the second time, whole. */
   left: number;
+  /** Nobody waits for it any more. */
+  readonly end: () => void;
 }
 
 /** How long the search works before the browser may do something else, in milliseconds. */
@@ -233,6 +238,7 @@ export class Search implements WjPdfSearch {
 
   /** The reader goes somewhere else: a hit that is found later must not bring them away. */
   forgetMove(): void {
+    this.move?.end();
     this.move = null;
   }
 
@@ -257,7 +263,7 @@ export class Search implements WjPdfSearch {
     this.skipped = 0;
     this.hasNews = true;
     this.hit = null;
-    this.move = null;
+    this.forgetMove();
     this.stay();
     this.text?.tryAgain();
     if (this.isTooLong()) {
@@ -278,7 +284,7 @@ export class Search implements WjPdfSearch {
           return;
         }
         // First: it forgets the move of this search too.
-        this.options.leave();
+        const end = this.options.leave();
         const mark = this.options.place.mark();
         const start = hit ?? (last && last.mark === mark ? last.hit : null);
         const whole = direction > 0 ? 0 : Infinity;
@@ -289,6 +295,7 @@ export class Search implements WjPdfSearch {
           // After the current hit. The last one of another query counts too.
           bound: start ? start.start + (hit ? direction : 0) : whole,
           left: text.document.numPages + 1,
+          end,
         };
         this.follow();
         this.wake();
@@ -400,7 +407,7 @@ export class Search implements WjPdfSearch {
       return;
     }
     if (this.options.place.mark() !== move.mark) {
-      this.move = null;
+      this.forgetMove();
       return;
     }
     for (; move.left > 0; move.left--) {
@@ -417,7 +424,7 @@ export class Search implements WjPdfSearch {
       move.page = (move.page + move.direction + numPages) % numPages;
       move.bound = move.direction > 0 ? 0 : Infinity;
     }
-    this.move = null;
+    this.forgetMove();
   }
 
   /** A page that is not searched will never be. */
@@ -439,7 +446,7 @@ export class Search implements WjPdfSearch {
   private show(hit: WjPdfHit): void {
     const { place } = this.options;
     const last = { hit, mark: place.mark() };
-    this.move = null;
+    this.forgetMove();
     this.hit = hit;
     this.last = last;
     this.publish();
