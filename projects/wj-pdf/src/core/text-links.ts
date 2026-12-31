@@ -87,7 +87,7 @@ export function writtenLinks({ items, pieces }: ShownText, sheet: HTMLElement): 
     const areas = parts.map((part) => areaOf(part, pieces, around, quarters));
     // The reader would not see the whole address.
     if (areas.every((area) => area !== null)) {
-      links.push({ written, href, area: areas.reduce(union, areas[0]) });
+      links.push({ written, href, area: areas.reduce((all, area) => union(all, area), areas[0]) });
     }
   }
   return links;
