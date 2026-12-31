@@ -164,12 +164,14 @@ export class EngineHost {
     }
     this.rendered = { height, pages };
     this.scroller.classList.toggle('wj-pdf-side-by-side', this.engine.isSideBySide());
+    this.scroller.classList.toggle('wj-pdf-one-band', this.engine.isOneBand());
     this.content.className = `wj-pdf-content wj-pdf-turned-${this.engine.rotation()}`;
     this.content.style.height = `${height}px`;
     this.content.style.setProperty('--wj-pdf-zoom', String(this.engine.effectiveZoom()));
     this.removeHosts(new Set(pages.map(({ index }) => index)));
     for (const page of pages) {
-      const { style } = this.hosts.get(page.index)?.element ?? this.addHost(page.index);
+      const { style, classList } = this.hosts.get(page.index)?.element ?? this.addHost(page.index);
+      classList.toggle('wj-pdf-beside', page.isBeside);
       style.top = `${page.top}px`;
       style.left = page.left ?? '';
       style.width = `${page.width}px`;

@@ -1,5 +1,6 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
+import { BESIDE_CLASS } from './focus-keeper';
 import { NoteBar } from './note-bar';
 import { colorsFor } from './note-colors';
 import { NoteField } from './note-field';
@@ -125,10 +126,13 @@ export class SelectedNote {
     return true;
   }
 
-  /** Whether there is a note here to give it to. */
+  /** Whether there is a note here to give it to. The browser gives it to nothing in a hidden page. */
   focus(): boolean {
-    this.frame?.focus();
-    return !!this.frame;
+    if (!this.frame || this.sheet.closest(`.${BESIDE_CLASS}`)) {
+      return false;
+    }
+    this.frame.focus();
+    return true;
   }
 
   /** Takes away the frame and the bar. */

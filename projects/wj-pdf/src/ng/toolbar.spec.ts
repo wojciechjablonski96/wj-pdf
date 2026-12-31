@@ -442,6 +442,9 @@ describe('WjPdfToolbar, its menu', () => {
     expect(isOpen(bar.menu)).toBe(true);
     await bar.take('wrapped', scroll);
     expect([app.viewer().scroll(), spread.disabled]).toEqual(['wrapped', true]);
+    await bar.take('page', scroll);
+    expect([app.viewer().scroll(), spread.disabled]).toEqual(['page', false]);
+    expect(bar.chosen(scroll)).toBe('One page at a time');
     app.viewer().scroll.set('vertical');
     app.viewer().spread.set('odd');
     await fixture.whenStable();

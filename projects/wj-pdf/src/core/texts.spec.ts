@@ -7,6 +7,7 @@ describe('resolveTexts', () => {
     expect(texts.nextPage).toBe('Next page');
     expect(texts.pageCount('1,200')).toBe('of 1,200');
     expect(texts.documentPage('3', '1,200')).toBe('Page 3 of 1,200');
+    expect(texts.documentPages('2', '3', '1,200')).toBe('Pages 2 and 3 of 1,200');
     expect(texts.linkToPage('4')).toBe('Page 4');
     expect(texts.copiedPart('3')).toBe('Copied. Pages without their text: 3');
   });
@@ -33,6 +34,7 @@ describe('resolveTexts', () => {
     expect(Object.keys(texts)).toEqual([
       'document',
       'documentPage',
+      'documentPages',
       'namedPage',
       'linkToPage',
       'pageNotShown',
@@ -91,6 +93,7 @@ describe('resolveTexts', () => {
     expect(Object.keys(WJ_PDF_IT).sort()).toEqual(Object.keys(english).sort());
     expect(WJ_PDF_IT.pageCount('120')).toBe('di 120');
     expect(WJ_PDF_IT.documentPage('3', '120')).toBe('Pagina 3 di 120');
+    expect(WJ_PDF_IT.documentPages('2', '3', '120')).toBe('Pagine 2 e 3 di 120');
     expect(WJ_PDF_IT.namedPage('iii', '3', '120')).toBe('Pagina iii, 3 di 120');
     expect(WJ_PDF_IT.namedPageCount('3', '120')).toBe('(3 di 120)');
     expect(WJ_PDF_IT.pageSize('100', '200', null)).toBe('100 × 200 mm');

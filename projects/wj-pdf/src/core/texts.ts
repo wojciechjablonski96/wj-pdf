@@ -46,6 +46,8 @@ export interface WjPdfTexts {
   readonly verticalScroll: string;
   /** As many pages side by side as there is room for. */
   readonly wrappedScroll: string;
+  /** One page at a time, or two side by side, that the reader turns. */
+  readonly pageScroll: string;
   readonly spread: string;
   readonly noSpread: string;
   /** Which page is on the left. */
@@ -171,7 +173,9 @@ export interface WjPdfTexts {
   readonly document: string;
   /** The name of a page of the document, for screen readers. */
   readonly documentPage: (page: string, count: string) => string;
-  /** The same for a page with a name, such as "iv": also of a thumbnail. */
+  /** Two pages side by side, for screen readers, when the reader turns the pages one band at a time. */
+  readonly documentPages: (first: string, second: string, count: string) => string;
+  /** The same as `documentPage` for a page with a name, such as "iv": also of a thumbnail. */
   readonly namedPage: (name: string, page: string, count: string) => string;
   /** The name of a link to a page, when the file gives none. */
   readonly linkToPage: (page: string) => string;
@@ -272,6 +276,7 @@ export type ViewerTexts = NoteTexts &
     WjPdfTexts,
     | 'document'
     | 'documentPage'
+    | 'documentPages'
     | 'namedPage'
     | 'linkToPage'
     | 'pageNotShown'
@@ -296,6 +301,7 @@ export type ViewerTexts = NoteTexts &
 const VIEWER: ViewerTexts = {
   document: 'PDF document',
   documentPage: (page, count) => `Page ${page} of ${count}`,
+  documentPages: (first, second, count) => `Pages ${first} and ${second} of ${count}`,
   namedPage: (name, page, count) => `Page ${name}, ${page} of ${count}`,
   linkToPage: (page) => `Page ${page}`,
   pageNotShown: 'This page cannot be shown',
@@ -410,6 +416,7 @@ const english = (): WjPdfTexts => ({
   scroll: 'Scroll',
   verticalScroll: 'Vertical',
   wrappedScroll: 'Grid',
+  pageScroll: 'One page at a time',
   spread: 'Pages side by side',
   noSpread: 'None',
   oddSpread: 'Odd on the left',

@@ -64,7 +64,7 @@ export class Toolbar {
   readonly scroll = computed(() => toScroll(this.viewer().scroll()));
   readonly spread = computed(() => toSpread(this.viewer().spread()));
   /** In the grid the width decides which pages are side by side. */
-  readonly canSpread = computed(() => this.scroll() === 'vertical');
+  readonly canSpread = computed(() => this.scroll() !== 'wrapped');
   readonly pageCount = computed(() => this.viewer().pageCount());
   /** The pages have names, which can have letters: the field shows them. */
   readonly hasLabels = computed(() => !!this.viewer().pageLabels()?.length);

@@ -114,6 +114,8 @@ describe('Toolbar, the layout', () => {
     ]);
     // It is there again when the reader leaves the grid.
     expect(toolbar.spread()).toBe('even');
+    toolbar.takeScroll('page');
+    expect([viewer.scroll(), toolbar.canSpread()]).toEqual(['page', true]);
   });
 
   it('shows what the viewer does with a value that is not one', () => {

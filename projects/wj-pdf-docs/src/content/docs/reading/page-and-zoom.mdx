@@ -35,7 +35,7 @@ viewer.goTo(7, 0.5);
 
 ## Pages side by side, and the grid
 
-<Example name="layout" title="A document with two pages side by side, or in a grid" />
+<Example name="layout" title="A document with two pages side by side, in a grid, or one page at a time" />
 
 `[(scroll)]` says how the pages follow each other:
 
@@ -43,8 +43,9 @@ viewer.goTo(7, 0.5);
 | :----------- | :-------------------------------------------------------------------------------- |
 | `'vertical'` | The pages one under the other. It is the default                                  |
 | `'wrapped'`  | A grid: in each row as many pages as there is room for. A small zoom shows many    |
+| `'page'`     | One page at a time. See [One page at a time](#one-page-at-a-time)                  |
 
-`[(spread)]` puts the pages of the vertical scroll in pairs:
+`[(spread)]` puts the pages in pairs, in every scroll but the grid:
 
 | Value    | What the reader sees                                                                        |
 | :------- | :------------------------------------------------------------------------------------------ |
@@ -57,12 +58,39 @@ viewer.goTo(7, 0.5);
 ```
 
 - A change of the layout keeps the page and the place of the reader.
-- In the grid `spread` does nothing. It keeps its value, for when the scroll is vertical again.
+- In the grid `spread` does nothing. It keeps its value, for when the scroll is another one again.
 - With the pages in pairs, `'page-width'` makes two pages as wide as the window, and `'page-fit'` shows the whole pair.
 - In the grid with `'page-width'` one page fills the row, so it looks like the vertical scroll: choose a smaller zoom with it. `'page-fit'` follows page 1 there.
 - Page 1 is on the left also in an app that is written from right to left.
 - The reader chooses in two lists in the menu of the toolbar. `commands: { layout: false }` takes them away from there, and your app can still change the layout.
 - To begin with another one in the whole app: `provideWjPdf({ assets: '/pdfjs/', defaults: { spread: 'even' } })`. It is only the start.
+
+## One page at a time
+
+With `scroll="page"` only one page is in the window, or a pair with `spread`. A page that is higher than the window scrolls to its end, and there the reader turns it:
+
+| What                             | What it does                                                                   |
+| :------------------------------- | :----------------------------------------------------------------------------- |
+| `Page Down`, the space bar       | Down, and at the end the next page                                             |
+| `Page Up`, `Shift` and the space bar | Up, and at the start the end of the page before                            |
+| The left and right arrows        | The page before and the next, when the page is not wider than the window       |
+| `Home`, `End`                    | The first and the last page                                                    |
+| The wheel                        | Scrolls, and a new movement that begins at the end of a page turns it          |
+| A finger to the side             | The page before and the next, when the page is not wider than the window       |
+
+```html
+<wj-pdf-viewer src="slides.pdf" scroll="page" zoom="page-fit" />
+```
+
+- The keys work when the focus is on the viewer, on a page or on a link. A field and a note keep theirs.
+- `goTo()`, `goToNext()`, `goToPrevious()` and `[(page)]` work as in the other layouts, for the buttons of your app.
+- The text that is selected in a page is not selected any more after a turn, but the whole document stays selected.
+- A screen reader is told the page after each turn.
+- An app that wants a key or the wheel for itself listens on an element around the viewer with `{ capture: true }`, and calls `preventDefault()`: the viewer then leaves the event alone.
+
+:::caution
+The wheel was tried with the events of a mouse and of a touchpad made by a program, not with a real touchpad. The finger was not tried on a real screen.
+:::
 
 ## The hand
 

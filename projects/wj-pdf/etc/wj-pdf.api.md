@@ -566,7 +566,7 @@ export interface WjPdfRequest {
 export type WjPdfRotation = 0 | 90 | 180 | 270;
 
 // @public
-export type WjPdfScroll = 'vertical' | 'wrapped';
+export type WjPdfScroll = 'vertical' | 'wrapped' | 'page';
 
 // @public
 export interface WjPdfSearch {
@@ -700,6 +700,7 @@ export interface WjPdfTexts {
     readonly deleteSignature: string;
     readonly document: string;
     readonly documentPage: (page: string, count: string) => string;
+    readonly documentPages: (first: string, second: string, count: string) => string;
     // (undocumented)
     readonly download: string;
     // (undocumented)
@@ -833,6 +834,7 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly pageFit: string;
     readonly pageNotShown: string;
+    readonly pageScroll: string;
     readonly pageSize: (width: string, height: string, paper: string | null) => string;
     // (undocumented)
     readonly pageWidth: string;

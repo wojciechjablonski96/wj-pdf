@@ -84,11 +84,14 @@ export class WjPdfViewer {
   readonly page = model(1);
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
   readonly zoom = model<WjPdfZoom>(this.defaults().zoom ?? 'page-width');
-  /** How the pages follow each other: one under the other, or in a grid with as many side by side as fit. */
+  /**
+   * How the pages follow each other: one under the other, in a grid with as many side by side as fit, or
+   * one page at a time, that the reader turns with the keys, the wheel or a finger.
+   */
   readonly scroll = model<WjPdfScroll>(this.defaults().scroll ?? 'vertical');
   /**
    * Whether the pages are in pairs, as in an open book, and which ones are on the left: `odd` has pages 1
-   * and 2 together, `even` leaves page 1 alone, as a cover. It counts only when `scroll` is `vertical`.
+   * and 2 together, `even` leaves page 1 alone, as a cover. It counts in every `scroll` but `wrapped`.
    */
   readonly spread = model<WjPdfSpread>(this.defaults().spread ?? 'none');
   /** Turns every page, clockwise, on top of the rotation written in the file. The toolbar changes it. */
@@ -168,6 +171,17 @@ export class WjPdfViewer {
     const said = this.engine.notes.said();
     // A screen reader says only what is new: a space that is not seen makes the same words new.
     return said ? this.texts()[said.what] + (said.count % 2 ? '' : '\u00a0') : '';
+  });
+
+  /** @internal */
+  protected readonly turnText = computed(() => {
+    const { first, end } = this.engine.turned();
+    const pages = Array.from({ length: end - first }, (_, index) => first + index + 1);
+    if (pages.length === 2 && !this.pageLabels()?.length) {
+      const [left, right] = pages.map((page) => this.format(page));
+      return this.texts().documentPages(left, right, this.format(this.pageCount()));
+    }
+    return pages.map((page) => this.pageName(page)).join('. ');
   });
 
   readonly status: Signal<WjPdfStatus> = this.engine.status;

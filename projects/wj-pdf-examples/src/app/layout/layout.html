@@ -16,6 +16,9 @@
   <button type="button" [attr.aria-pressed]="scroll() === 'wrapped'" (click)="showGrid()">
     Grid
   </button>
+  <button type="button" [attr.aria-pressed]="scroll() === 'page'" (click)="showOne()">
+    Turn the pages
+  </button>
   <button
     type="button"
     [attr.aria-disabled]="!viewer.hasPrevious()"

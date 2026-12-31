@@ -1,5 +1,6 @@
 import {
   hasPairs,
+  spreadBand,
   spreadBands,
   spreadSize,
   spreadStart,
@@ -42,6 +43,15 @@ describe('The spreads', () => {
   });
 });
 
+describe('The band of a page', () => {
+  it.each(['none', 'odd', 'even'] as const)('is the one that has it, when it is %s', (spread) => {
+    const bands = spreadBands(9, spread);
+    for (let index = 0; index < 9; index++) {
+      expect(bands[spreadBand(index, spread)]).toBe(spreadStart(index, spread));
+    }
+  });
+});
+
 describe('The bands of the wrapped scroll', () => {
   it('take the pages that fit in the window, with the space between them and at the sides', () => {
     const sizes = Array.from({ length: 5 }, () => PORTRAIT);
@@ -65,12 +75,9 @@ describe('The bands of the wrapped scroll', () => {
 
 describe('The values of an app without types', () => {
   it('count as those of the start when they do not exist', () => {
-    expect(['vertical', 'wrapped', 'sideways', null].map((value) => toScroll(value))).toEqual([
-      'vertical',
-      'wrapped',
-      'vertical',
-      'vertical',
-    ]);
+    expect(
+      ['vertical', 'wrapped', 'page', 'sideways', null].map((value) => toScroll(value)),
+    ).toEqual(['vertical', 'wrapped', 'page', 'vertical', 'vertical']);
     expect(['none', 'odd', 'even', 'both', undefined].map((value) => toSpread(value))).toEqual([
       'none',
       'odd',

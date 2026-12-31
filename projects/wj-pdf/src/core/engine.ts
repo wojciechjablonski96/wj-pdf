@@ -2,6 +2,7 @@ import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import {
   hasPairs,
+  spreadBand,
   spreadBands,
   spreadSize,
   toScroll,
@@ -92,7 +93,7 @@ import {
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
 import { Search, type WjPdfHit } from './search';
-import { selectAll } from './select-all';
+import { isAllSelected, selectAll } from './select-all';
 import { NO_PAGES } from './selected-pages';
 import { dropSelection, followSelection, isOnNoteBar } from './selection';
 import { SideScroll } from './side-scroll';
@@ -100,6 +101,7 @@ import { batch, computed, signal, untracked, type Signal } from './signals';
 import type { NoteTexts } from './texts';
 import { copyOf, isSameSource } from './source';
 import { followTab } from './tab-order';
+import { followTurns, type TurnStep } from './turn-pages';
 import { Thumbnails } from './thumbnails';
 import type { Watch } from './watch';
 import { wheelZoom } from './wheel-zoom';
@@ -192,6 +194,8 @@ export interface MountedPage {
   readonly top: number;
   /** For CSS. `null` when the style sheet puts it in the middle, as each page that is always alone. */
   readonly left: string | null;
+  /** Of the band before or after the only one that is seen: it is there to be ready, and is hidden. */
+  readonly isBeside: boolean;
   readonly width: number;
   readonly height: number;
 }
@@ -254,7 +258,7 @@ export class Engine {
   private readonly scroll = signal<WjPdfScroll>('vertical');
   private readonly spread = signal<WjPdfSpread>('none');
   /** The spread in use: in the wrapped scroll the width decides which pages are side by side. */
-  private readonly pairs = computed(() => (this.scroll() === 'vertical' ? this.spread() : 'none'));
+  private readonly pairs = computed(() => (this.scroll() === 'wrapped' ? 'none' : this.spread()));
   private readonly pageColors = signal<PageColors | null>(null);
   /** The sizes that differ from that of page 1, known when each page arrives. */
   private readonly lateSizes = signal(NO_LATE_SIZES);
@@ -355,7 +359,19 @@ export class Engine {
     // Not `place.page`, which needs the layout, which needs this zoom. In the wrapped scroll the zoom
     // decides the bands: with that of the current page, they would change while the reader scrolls.
     const index = this.scroll() === 'wrapped' ? 0 : Math.min(this.place.index(), sizes.length - 1);
-    return height > 0 ? pageFitScale({ width, height }, spreadSize(sizes, index, this.pairs())) : 1;
+    // One pixel less for a page that is alone: no rounding makes a scroll bar, that would come and go.
+    const room = this.scroll() === 'page' ? height - 1 : height;
+    return height > 0
+      ? pageFitScale({ width, height: room }, spreadSize(sizes, index, this.pairs()))
+      : 1;
+  });
+
+  /** The only band that is seen, or `null`. A number: the pages of a band have the same layout. */
+  private readonly only = computed(() => {
+    const last = this.sizes().length - 1;
+    return this.scroll() === 'page' && last >= 0
+      ? spreadBand(Math.min(this.place.index(), last), this.pairs())
+      : null;
   });
 
   private readonly layout: Signal<Layout> = computed(() => {
@@ -363,13 +379,33 @@ export class Engine {
     if (this.scroll() === 'wrapped') {
       return bandLayout(sizes, zoom, wrappedBands(sizes, zoom, this.windowWidth()), GAP);
     }
+    const only = this.only();
+    if (only !== null) {
+      return bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0, only);
+    }
     // The pages of a spread touch: a picture on both is whole.
     return pairs === 'none'
       ? columnLayout(sizes, zoom)
       : bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0);
   });
-  /** Whether there can be pages side by side. */
+  /** Whether the pages have a `left`: there can be some side by side, or only one band is seen. */
   readonly isSideBySide: Signal<boolean> = computed(() => this.layout().between !== null);
+  /** Whether the reader sees one band at a time, that they turn. */
+  readonly isOneBand: Signal<boolean> = computed(() => this.layout().only !== null);
+  /** The pages of the only band that is seen, or `null` when the bands follow each other. */
+  private readonly band = computed(
+    () => {
+      const { only, firsts } = this.layout();
+      return only === null ? NO_PAGES : { first: firsts[only], end: firsts[only + 1] };
+    },
+    { equal: isSameRange },
+  );
+  private readonly pagesTurned = signal(NO_PAGES);
+  /**
+   * The pages that the reader sees since they turned the last one, one band at a time. None when they
+   * have turned nothing, or when the bands follow each other.
+   */
+  readonly turned: Signal<PageRange> = this.pagesTurned;
   private readonly place: Place = new Place(this.layout, this.windowHeight);
   /** Where the reader is. `null` without a document: the start of a file on its way is no place. */
   readonly readerPlace: Signal<WjPdfPlace | null> = computed(
@@ -420,13 +456,15 @@ export class Engine {
     const last = Math.min(Math.max(near.end, kept.end), sizes.length);
     for (let index = Math.min(near.first, kept.first); index < last; index++) {
       if (isIn(near, index) || isIn(kept, index)) {
-        const { width, height } = sizes[index];
+        const size = { width: sizes[index].width * zoom, height: sizes[index].height * zoom };
+        const isBeside = layout.only !== null && bandOf(layout, index) !== layout.only;
         pages.push({
           index,
-          top: pageTop(layout, index),
-          left: leftIn(layout, index),
-          width: width * zoom,
-          height: height * zoom,
+          isBeside,
+          // Up and on the left, a page does not make the content larger.
+          top: isBeside ? -size.height : pageTop(layout, index),
+          left: isBeside ? `${-size.width}px` : leftIn(layout, index),
+          ...size,
         });
       }
     }
@@ -557,6 +595,7 @@ export class Engine {
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         this.followTools(scroller),
         followHand(scroller, this.inHand, this.watch),
+        this.followTurns(scroller),
         ...this.startWatches(scroller, drawScale),
       ];
       let isAttached = true;
@@ -627,6 +666,10 @@ export class Engine {
         this.restore(this.scroller);
         this.side.apply(this.scroller, this.layout());
         this.focus?.check();
+        if (this.layout().only !== null) {
+          // The page of the note was there already, but hidden.
+          this.noteFocus.check();
+        }
       }
     });
   }
@@ -882,6 +925,24 @@ export class Engine {
     return true;
   }
 
+  /** Goes to the band after or before, one band at a time: to its start, or to its end. */
+  private turnBand(step: TurnStep, isToEnd = false): boolean {
+    return untracked(() => {
+      const page = step > 0 ? this.next() : this.previous();
+      if (page === null) {
+        return false;
+      }
+      this.forgetMoves();
+      this.place.goTo(page);
+      if (isToEnd) {
+        this.place.scrollTo(Infinity, page - 1);
+      }
+      this.settle();
+      this.showSide(page - 1);
+      return true;
+    });
+  }
+
   /** The reader goes somewhere else: what is on its way must not bring them back. */
   private forgetMoves(): void {
     this.follower.forget();
@@ -1038,6 +1099,11 @@ export class Engine {
   }
 
   private goToPart(index: number, { top, bottom }: PagePart): void {
+    const { only, firsts } = this.layout();
+    if (only !== null && !isIn({ first: firsts[only], end: firsts[only + 1] }, index)) {
+      // The other bands have no line of their own to go to.
+      this.place.goTo(index + 1);
+    }
     const layout = this.layout();
     // Of a hidden window, the last height.
     const height = this.windowHeight() || this.fullHeight();
@@ -1160,6 +1226,44 @@ export class Engine {
     });
   }
 
+  private followTurns(scroller: HTMLElement): () => void {
+    const isWhole = computed(() => {
+      const layout = this.layout();
+      return layout.only !== null && bandWidth(layout, layout.only) <= this.windowWidth();
+    });
+    return followTurns(
+      scroller,
+      {
+        hosts: this.hosts,
+        isOn: this.isOneBand,
+        isWhole,
+        isAtEdge: (step) => {
+          // The event of the last scroll may be on its way.
+          this.settle();
+          return this.place.isAtEdge(step);
+        },
+        turn: (step, isToEnd) => this.turnBand(step, isToEnd),
+        goToEdge: (step) => this.go(step < 0 ? 1 : untracked(this.pageCount)),
+        hasTool: () => isTool(untracked(this.notes.tool)),
+      },
+      this.watch,
+    );
+  }
+
+  /** The reader sees only the pages of a band. A selection in another one has no place there (D10). */
+  private selectOnlyIn(scroller: HTMLElement, band: PageRange): void {
+    const selected = this.selected();
+    const isInside = selected.first >= band.first && selected.end <= band.end;
+    // All the document is on no page.
+    if (
+      !isSameRange(selected, NO_PAGES) &&
+      !isInside &&
+      !isAllSelected(document.getSelection(), scroller)
+    ) {
+      dropSelection(scroller);
+    }
+  }
+
   private noteKind(kind: WjPdfNote['kind']): string {
     return this.inputs?.noteKind(kind) ?? kind;
   }
@@ -1200,6 +1304,8 @@ export class Engine {
 
   private startWatches(scroller: HTMLElement, drawScale: DrawScale): (() => void)[] {
     let drawn: PDFDocumentProxy | null = null;
+    let seen: { readonly document: PDFDocumentProxy | null; readonly band: PageRange } | null =
+      null;
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
       this.watch(this.search.asked, ({ query }) => {
@@ -1225,6 +1331,18 @@ export class Engine {
           colors: this.pageColors(),
         })),
         () => this.thumbnails.update(),
+      ),
+      this.watch(
+        computed(() => ({ document: this.document(), band: this.band() })),
+        (now) => {
+          const before = now.document === seen?.document ? seen.band : NO_PAGES;
+          seen = now;
+          if (!isSameRange(now.band, NO_PAGES)) {
+            this.selectOnlyIn(scroller, now.band);
+          }
+          // The first band is no turn.
+          this.pagesTurned.set(isSameRange(before, NO_PAGES) ? NO_PAGES : now.band);
+        },
       ),
       this.watch(this.pageColors, (colors) => dressPages(scroller, colors)),
       () => dressPages(scroller, null),

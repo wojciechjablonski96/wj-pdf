@@ -106,6 +106,8 @@ test('layout: a book, one page, and a grid', async ({ example, page }) => {
   await example.button('Grid').click();
   await expect(example.button('Grid')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(left).toBeGreaterThan(3);
+  await example.button('Turn the pages').click();
+  await expect(page.locator('.wj-pdf-page:visible')).toHaveCount(1);
 });
 
 test('own toolbar: every button works', async ({ example, page }) => {

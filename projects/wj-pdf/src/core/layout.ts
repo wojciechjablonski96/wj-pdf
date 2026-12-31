@@ -28,6 +28,11 @@ export interface Layout {
    * the middle of the window by itself.
    */
   readonly between: number | null;
+  /**
+   * The only band that is seen, when the reader turns the pages one band at a time. All the bands are then
+   * at the same place, and the document is as high as this one. `null` when they follow each other.
+   */
+  readonly only: number | null;
 }
 
 /** The space above each band, and after the last one. It does not change with the zoom. */
@@ -70,13 +75,18 @@ export function bandLayout(
   scale: number,
   starting: readonly number[],
   between: number | null = 0,
+  only: number | null = null,
 ): Layout {
   const count = starting.length;
   const firsts = new Float64Array(count + 1);
   const starts = new Float64Array(count + 1);
   firsts.set(starting);
   firsts[count] = sizes.length;
-  const layout: Layout = { sizes, scale, starts, firsts, between };
+  const layout: Layout = { sizes, scale, starts, firsts, between, only };
+  if (only !== null) {
+    starts[count] = GAP + bandHeight(layout, only);
+    return layout;
+  }
   for (let band = 0; band < count; band++) {
     starts[band + 1] = starts[band] + bandHeight(layout, band) + GAP;
   }
@@ -97,8 +107,8 @@ export function bandOf({ firsts }: Layout, index: number): number {
 }
 
 /** The band at a position. The space above a band belongs to it. */
-export function bandAt({ starts }: Layout, top: number): number {
-  return lastUpTo(starts, top);
+export function bandAt({ starts, only }: Layout, top: number): number {
+  return only ?? lastUpTo(starts, top);
 }
 
 /** The height of the highest page of a band. */

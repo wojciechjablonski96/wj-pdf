@@ -1,10 +1,10 @@
 import { GAP, SIDE_MARGIN, type Size } from './layout';
 
 /**
- * How the pages follow each other: one under the other, or as many side by side as there is room for,
- * under each other in rows.
+ * How the pages follow each other: one under the other, as many side by side as there is room for, under
+ * each other in rows, or one page at a time, that the reader turns.
  */
-export type WjPdfScroll = 'vertical' | 'wrapped';
+export type WjPdfScroll = 'vertical' | 'wrapped' | 'page';
 
 /**
  * The pages side by side: none, two with the odd page on the left, or two with the even page on the left,
@@ -14,7 +14,7 @@ export type WjPdfSpread = 'none' | 'odd' | 'even';
 
 /** An app without types can give any value. */
 export function toScroll(value: unknown): WjPdfScroll {
-  return value === 'wrapped' ? value : 'vertical';
+  return value === 'wrapped' || value === 'page' ? value : 'vertical';
 }
 
 export function toSpread(value: unknown): WjPdfSpread {
@@ -28,6 +28,14 @@ export function spreadStart(index: number, spread: WjPdfSpread): number {
   }
   const isOnRight = index % 2 === (spread === 'odd' ? 1 : 0);
   return isOnRight ? Math.max(0, index - 1) : index;
+}
+
+/** The band of a page, both from 0. */
+export function spreadBand(index: number, spread: WjPdfSpread): number {
+  if (spread === 'none') {
+    return index;
+  }
+  return spread === 'odd' ? Math.floor(index / 2) : Math.ceil(index / 2);
 }
 
 /** The first page of each band, from 0. */

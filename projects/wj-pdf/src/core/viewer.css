@@ -86,6 +86,22 @@
   direction: ltr;
 }
 
+/* The only band in the window is in the middle of its height too, when it is lower. */
+.wj-pdf-one-band {
+  display: flex;
+  flex-direction: column;
+}
+
+.wj-pdf-one-band > .wj-pdf-content {
+  flex: none;
+  margin-block: auto;
+}
+
+/* A finger to the side turns the pages, and a pinch still zooms. */
+.wj-pdf-swiping {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* In the middle of the window, or from its left edge when it is wider. */
 .wj-pdf-page {
   position: absolute;
@@ -121,6 +137,11 @@
 .wj-pdf-side-by-side .wj-pdf-page {
   right: auto;
   margin-inline: 0;
+}
+
+/* It is there to be ready when the reader turns the pages. */
+.wj-pdf-beside {
+  visibility: hidden;
 }
 
 .wj-pdf-side-by-side:where(:dir(rtl)) .wj-pdf-page {
