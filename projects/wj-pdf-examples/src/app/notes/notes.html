@@ -1,0 +1,26 @@
+<form class="example-bar" (submit)="$event.preventDefault(); addToPage(words)">
+  <label>
+    Words
+    <input #words autocomplete="off" type="text" />
+  </label>
+  <button type="submit" [disabled]="!ready()">Add to this page</button>
+  <label>
+    <input
+      type="checkbox"
+      [checked]="placing()"
+      [disabled]="!ready()"
+      (change)="placing.set(!placing())"
+    />
+    Put it where I click
+  </label>
+  <button type="button" [disabled]="!viewer.notes.canUndo()" (click)="viewer.notes.undo()">
+    Undo
+  </button>
+  <span role="status">{{ told() }}</span>
+</form>
+<div aria-label="Notes" class="example-bar" role="group">
+  @for (note of viewer.notes.notes(); track note.id) {
+    <button type="button" (click)="viewer.notes.goTo(note.id)">{{ title(note) }}</button>
+  }
+</div>
+<wj-pdf-viewer #viewer src="sample.pdf" (click)="put(words, $event)" (loaded)="load()" />

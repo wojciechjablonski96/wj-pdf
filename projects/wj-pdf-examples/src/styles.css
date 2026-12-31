@@ -90,7 +90,7 @@ a {
   cursor: pointer;
 }
 
-.example-bar button[aria-disabled='true'] {
+.example-bar button:is(:disabled, [aria-disabled='true']) {
   opacity: 0.5;
   cursor: default;
 }

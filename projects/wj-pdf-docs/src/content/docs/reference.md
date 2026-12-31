@@ -204,6 +204,7 @@ All are `boolean`, and can be missing.
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
+| `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text`, `Drawing` and `Picture`: what a note is, for screen readers |
 | `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
 | `copied`                 | `Copied`, for screen readers, after it        |
 | `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |
@@ -389,6 +390,8 @@ A signal to write:
 | `add(note)` | `string \| null` | Adds a note over the others of its layer, or of the current one, and gives its `id` |
 | `change(id, change)` | `boolean` | Makes all of the change, or nothing. With `layer` the note goes to another one |
 | `remove(id)` | `boolean` | Takes a note away |
+| `goTo(id)` | `boolean` | Brings the reader to a note. `false` when its layer is hidden |
+| `placeAt(clientX, clientY)` | `WjPdfNotePlace \| null` | The place in the document under a point of the window, as an event gives it. `null` when the reader sees no page there |
 | `edit(run, options?)` | Nothing | Makes one step of the undo of all that `run` does, or none with `{ undo: false }` |
 | `undo()` | `boolean` | Undoes the last step that can be undone |
 | `redo()` | `boolean` | Makes again the last step that was undone |
@@ -401,6 +404,16 @@ Without a document, or when they cannot do what you ask, they change nothing and
 ### `WjPdfNote`
 
 `WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPicture`: its `kind` says which. Each has also what every note has, [`WjPdfNoteCommon`](#wjpdfnotecommon). Places are in points, in the page before any turn, from the bottom upwards.
+
+### `WjPdfNotePlace`
+
+What `placeAt()` gives. With a `kind` and its words it is a text to add: `{ kind: 'text', text: 'Here', ...place }`.
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `page` | `number` | From 1 |
+| `x`, `y` | `number` | In points, as in a note |
+| `rotation` | `WjPdfRotation` | How far the page is turned, clockwise, for who looks at it now |
 
 ### `WjPdfNoteCommon`
 

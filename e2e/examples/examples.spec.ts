@@ -15,7 +15,7 @@ test('the list opens each example, with its title', async ({ example, page }) =>
   // An address that does not exist goes to the list.
   await example.page.goto('#/nothing');
   const links = page.getByRole('link');
-  await expect(links).toHaveCount(11);
+  await expect(links).toHaveCount(12);
 
   for (const title of await links.allTextContents()) {
     await page.getByRole('link', { name: title }).click();
@@ -271,6 +271,43 @@ test('place: begins from the first page when what is kept is not good', async ({
     await example.expectPage(COVER);
     await expect(page.getByLabel('Zoom', { exact: true })).toHaveValue('page-width');
   }
+});
+
+test('notes: are saved by themselves, and come back', async ({ example, page }) => {
+  await example.open('notes');
+  await example.expectPage(COVER);
+  // They arrive after the document: until then the reader cannot write.
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  const words = page.getByLabel('Words');
+  await words.fill('Check this number');
+  await example.button('Add to this page').click();
+  await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  await words.fill('Here');
+  await page.getByLabel('Put it where I click').check();
+  await page.locator('.wj-pdf-scroller').click({ position: { x: 200, y: 200 } });
+  await expect(page.getByRole('img', { name: 'Here' })).toBeInViewport();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  await page.reload();
+  await expect(page.getByRole('img', { name: 'Here' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Page 1: Check this number' }).click();
+  await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
+});
+
+test('notes: what cannot be read is not written over', async ({ example, page }) => {
+  await page.addInitScript(() => localStorage.setItem('wj-pdf-example:notes of sample.pdf', '{'));
+  await example.open('notes');
+  await expect(page.getByRole('status')).toContainText('Saving is off');
+  await page.getByLabel('Words').fill('New');
+  await example.button('Add to this page').click();
+  await expect(page.getByRole('img', { name: 'New' })).toBeInViewport();
+  await page.waitForTimeout(1500);
+  const kept = await page.evaluate(() =>
+    localStorage.getItem('wj-pdf-example:notes of sample.pdf'),
+  );
+  expect(kept).toBe('{');
 });
 
 test('look: the app chooses the colours', async ({ example, page }) => {

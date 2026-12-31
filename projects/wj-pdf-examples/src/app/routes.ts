@@ -43,6 +43,11 @@ export const routes: Routes = [
     loadComponent: () => import('./search/search').then((m) => m.Search),
   },
   {
+    path: 'notes',
+    title: 'Notes that are saved by themselves',
+    loadComponent: () => import('./notes/notes').then((m) => m.Notes),
+  },
+  {
     path: 'outline',
     title: 'The outline of the document',
     loadComponent: () => import('./outline/outline').then((m) => m.Outline),
