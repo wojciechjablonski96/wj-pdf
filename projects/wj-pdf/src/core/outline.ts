@@ -4,10 +4,9 @@ import type { LoaderConfig } from './config';
 import { pageFinder, resolveDestination, type Target } from './destinations';
 import { withoutSecrets } from './errors';
 import { OutlineBudget } from './outline-budget';
-import { TIME_LIMIT } from './page-canvas';
 import type { Place } from './place';
 import { batch, computed, signal, untracked, type Signal } from './signals';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 /** `'idle'`: there is no document, or `load()` was not called. */
 export type WjPdfOutlineStatus = 'idle' | 'loading' | 'ready' | 'failed';

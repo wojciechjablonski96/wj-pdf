@@ -27,6 +27,7 @@
     <wj-pdf-viewer
       #viewer
       [password]="password()"
+      [printOptions]="printOptions()"
       [src]="src()"
       [wheelZoom]="wheelZoom()"
       [(page)]="page"
@@ -36,6 +37,7 @@
       (loaded)="told('loaded', $event)"
       (pageFailed)="told('pageFailed', $event.page)"
       (passwordRequired)="asked($event)"
+      (printed)="told('printed', $event.pages)"
     />
   </div>
 }

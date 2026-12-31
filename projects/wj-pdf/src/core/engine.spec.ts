@@ -234,6 +234,7 @@ describe('Engine, life', () => {
           noteLayer: () => 'Notes',
           noteKind: (kind) => kind,
           noteTexts: resolveViewerTexts,
+          printOptions: () => [],
         }),
       () => engine.goTo(3),
       () => engine.keepPlace(),

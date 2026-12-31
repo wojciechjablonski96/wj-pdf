@@ -24,7 +24,13 @@ export default defineConfig({
         },
         {
           label: 'Document',
-          items: ['document/source', 'document/password', 'document/errors', 'document/download'],
+          items: [
+            'document/source',
+            'document/password',
+            'document/errors',
+            'document/download',
+            'document/print',
+          ],
         },
         {
           label: 'Reading',

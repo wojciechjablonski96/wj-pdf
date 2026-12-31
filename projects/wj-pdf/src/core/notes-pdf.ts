@@ -76,6 +76,9 @@ export function plainText(text: string): string | null {
   return PLAIN.test(plain) ? plain : null;
 }
 
+/** What pdf.js draws on the pages that it prints. */
+export type PrintedNotes = PDFDocumentProxy['annotationStorage']['print'];
+
 /** The last save of each document. Two at the same time would give the same numbers to their objects. */
 const saves = new WeakMap<object, Promise<unknown>>();
 
@@ -96,7 +99,12 @@ export function writeNotes(
       return null;
     }
     // Without notes pdf.js would give the same bytes, and a warning.
-    return stored.length ? untilClosed(file.closed, saveWith(pdf, stored)) : data;
+    return stored.length
+      ? untilClosed(
+          file.closed,
+          withStored(pdf, stored, () => pdf.saveDocument()),
+        )
+      : data;
   };
   const result = (saves.get(pdf) ?? Promise.resolve()).then(save);
   saves.set(
@@ -120,12 +128,26 @@ function untilClosed<T>(closed: AbortSignal, result: Promise<T>): Promise<T | nu
   });
 }
 
+/**
+ * What pdf.js needs to draw these notes on the pages that it prints, from the lowest. It does not wait
+ * for a save: that has a turn for the numbers of the new objects, and here there are none.
+ */
+export async function printedNotes(
+  file: OpenFile & { readonly document: PDFDocumentProxy },
+  notes: readonly WjPdfNote[],
+  warn?: Warn,
+): Promise<PrintedNotes> {
+  const stored = await storedOf(file, notes, warn);
+  // A copy, which also takes the pictures with it.
+  return withStored(file.document, stored, () => file.document.annotationStorage.print);
+}
+
 /** Nothing waits in here, so that nobody else finds the notes in the storage. */
-function saveWith(pdf: PDFDocumentProxy, stored: readonly Stored[]): Promise<Uint8Array> {
+function withStored<T>(pdf: PDFDocumentProxy, stored: readonly Stored[], use: () => T): T {
   const storage = pdf.annotationStorage;
   stored.forEach((note, index) => storage.setValue(KEY + index, note));
   try {
-    return pdf.saveDocument();
+    return use();
   } finally {
     stored.forEach((_, index) => storage.remove(KEY + index));
   }

@@ -4,7 +4,8 @@
 // `?hold=<id>` sends half of a file, and the rest after `/release?id=<id>`, so that a test can look at
 // a file that is arriving. With `&ranges` the browser can also ask for pieces of it, which come at
 // once, and `/sent?id=<id>` answers how many bytes of the file were sent. The tests share the server:
-// each one needs an id of its own. `?locked` gives a file only to who sends the header `x-key: open`.
+// each one needs an id of its own. `?blob=false` is for a policy that forbids the pictures made by
+// code. `?locked` gives a file only to who sends the header `x-key: open`.
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -26,6 +27,8 @@ const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
 ].join('; ');
+
+const CSP_WITHOUT_BLOB = CSP.replace(' blob:', '');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -102,7 +105,7 @@ async function answer(request, response) {
   const { size } = stats;
   const hasRanges = searchParams.has('ranges');
   const headers = {
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': searchParams.get('blob') === 'false' ? CSP_WITHOUT_BLOB : CSP,
     'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
     ...(hasRanges && { 'Accept-Ranges': 'bytes' }),
   };

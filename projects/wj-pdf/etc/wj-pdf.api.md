@@ -35,8 +35,14 @@ export interface WjPdfCommands {
 export interface WjPdfConfig {
     readonly assets: string;
     readonly commands?: WjPdfCommands | (() => WjPdfCommands);
+    readonly defaults?: WjPdfDefaults | (() => WjPdfDefaults);
     readonly renderWorker?: 'auto' | boolean;
     readonly texts?: Partial<WjPdfTexts> | (() => Partial<WjPdfTexts>);
+}
+
+// @public
+export interface WjPdfDefaults {
+    readonly printOptions?: WjPdfPrintOptions;
 }
 
 // @public
@@ -378,6 +384,24 @@ export interface WjPdfPicture extends WjPdfNoteCommon {
     readonly x: number;
     // (undocumented)
     readonly y: number;
+}
+
+// @public
+export interface WjPdfPrinted {
+    readonly pages: readonly number[];
+}
+
+// @public
+export interface WjPdfPrintOptions {
+    readonly notes?: boolean;
+    readonly pages?: readonly number[];
+    readonly resolution?: number;
+}
+
+// @public
+export interface WjPdfPrintProgress {
+    readonly done: number;
+    readonly total: number;
 }
 
 // @public
@@ -770,6 +794,7 @@ export class WjPdfToolbar {
 // @public
 export class WjPdfViewer {
     constructor();
+    cancelPrint(): void;
     download(fileName?: string, options?: {
         readonly notes?: boolean;
     }): Promise<boolean>;
@@ -778,6 +803,7 @@ export class WjPdfViewer {
     readonly effectiveZoom: Signal<number>;
     readonly error: Signal<WjPdfError | null>;
     readonly failed: OutputEmitterRef<WjPdfError>;
+    readonly focused: Signal<boolean>;
     getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number): void;
     readonly label: InputSignal<string | null>;
@@ -788,8 +814,13 @@ export class WjPdfViewer {
     readonly pageCount: Signal<number>;
     readonly pageFailed: OutputEmitterRef<WjPdfPageFailed>;
     pageSize(page: number): WjPdfPageSize | null;
+    pagesToPrint(options?: WjPdfPrintOptions): readonly number[];
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
+    print(options?: WjPdfPrintOptions): Promise<boolean>;
+    readonly printed: OutputEmitterRef<WjPdfPrinted>;
+    readonly printing: Signal<WjPdfPrintProgress | null>;
+    readonly printOptions: InputSignal<WjPdfPrintOptions | null>;
     readonly progress: Signal<number | null>;
     readonly rotation: ModelSignal<WjPdfRotation>;
     readonly search: WjPdfSearch;
@@ -836,6 +867,11 @@ export class WjPdfViewer {
             "required": false;
             "isSignal": true;
         };
+        "printOptions": {
+            "alias": "printOptions";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
         "page": "pageChange";
         "zoom": "zoomChange";
@@ -844,6 +880,7 @@ export class WjPdfViewer {
         "failed": "failed";
         "passwordRequired": "passwordRequired";
         "pageFailed": "pageFailed";
+        "printed": "printed";
     }, never, never, true, never>;
     // (undocumented)
     static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfViewer, never>;

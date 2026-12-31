@@ -7,6 +7,7 @@ import { Download } from './download';
 import { DrawScale } from './draw-scale';
 import { withoutSecrets, WjPdfError } from './errors';
 import { FocusKeeper } from './focus-keeper';
+import { FocusWithin } from './focus-within';
 import { Follower } from './follower';
 import { HitMarks } from './hit-marks';
 import {
@@ -48,6 +49,15 @@ import { pageSize, pageViewport } from './page-viewport';
 import { Outline } from './outline';
 import { Part } from './part';
 import { Place } from './place';
+import {
+  pagesToPrint,
+  Print,
+  printResolution,
+  printsNotes,
+  type WjPdfPrinted,
+  type WjPdfPrintOptions,
+  type WjPdfPrintProgress,
+} from './print';
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
 import { Search, type WjPdfHit } from './search';
@@ -74,7 +84,7 @@ export interface WjPdfLoaded {
   readonly pageCount: number;
 }
 
-/** A page that is not drawn until now. It may still be drawn later. */
+/** A page that is not drawn until now, on the screen or for a print. It may still be drawn later. */
 export interface WjPdfPageFailed {
   /** From 1. */
   readonly page: number;
@@ -105,6 +115,8 @@ export interface EngineInputs {
   readonly noteKind: (kind: WjPdfNote['kind']) => string;
   /** What the bar of a selected note says. */
   readonly noteTexts: () => NoteTexts;
+  /** What the app chose for its prints, from what counts more. */
+  readonly printOptions: () => readonly (WjPdfPrintOptions | null | undefined)[];
 }
 
 /** What the component gives back to the app. */
@@ -117,6 +129,7 @@ export interface EngineEvents {
   failed(error: WjPdfError): void;
   passwordRequired(request: WjPdfPasswordRequest): void;
   pageFailed(event: WjPdfPageFailed): void;
+  printed(event: WjPdfPrinted): void;
 }
 
 /** A page to put in the DOM. Lengths are CSS pixels, from the top of the content. */
@@ -211,6 +224,12 @@ export class Engine {
 
   /** The file is on its way to the reader, who asked to download it. */
   readonly downloading: Signal<boolean> = this.fileDownload.isRunning;
+
+  private readonly filePrint: Print;
+  readonly printing: Signal<WjPdfPrintProgress | null>;
+
+  private readonly focusWithin = new FocusWithin();
+  readonly focused: Signal<boolean> = this.focusWithin.focused;
 
   /** What the app gave, and 0 for what is not a rotation. */
   readonly rotation: Signal<WjPdfRotation> = this.turn;
@@ -379,6 +398,13 @@ export class Engine {
       sized: (index, size) => this.keepSize(index, size),
       warn: config.warn,
     });
+    this.filePrint = new Print({
+      queue: this.queue,
+      printed: (event) => this.events.printed(event),
+      failed: (page, cause) => this.pageFailed(page, cause),
+      warn: config.warn,
+    });
+    this.printing = this.filePrint.printing;
   }
 
   /** Starts everything, in a scroller that is in the DOM. Returns what stops everything. */
@@ -400,6 +426,7 @@ export class Engine {
         this.followWheel(scroller),
         this.followSelection(scroller),
         followTab(scroller, this.hosts),
+        this.focusWithin.follow(scroller),
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         this.followTools(scroller),
         ...this.startWatches(drawScale),
@@ -504,6 +531,31 @@ export class Engine {
     // Without any, it is the same download as that of the file alone.
     const write = notes && this.notes.hasShown() ? () => this.notes.toPdf() : undefined;
     return !!file && this.fileDownload.start(file, name, write);
+  }
+
+  pagesToPrint(options?: WjPdfPrintOptions): readonly number[] {
+    return pagesToPrint(this.pageCount(), this.printChoices(options));
+  }
+
+  async print(options?: WjPdfPrintOptions): Promise<boolean> {
+    return untracked(() => {
+      const file = this.ready();
+      const choices = this.printChoices(options);
+      const request = {
+        pages: pagesToPrint(this.pageCount(), choices),
+        resolution: printResolution(choices),
+        notes: printsNotes(choices) ? [...this.shownNotes().values()].flat() : [],
+      };
+      return !!file && this.filePrint.start(file, request);
+    });
+  }
+
+  cancelPrint(): void {
+    this.filePrint.cancel();
+  }
+
+  private printChoices(options?: WjPdfPrintOptions) {
+    return [options, ...(this.inputs?.printOptions() ?? [])];
   }
 
   private async withNotes(notes: readonly WjPdfNote[]): Promise<Uint8Array | null> {
@@ -974,7 +1026,7 @@ export class Engine {
           actions: this.notes,
           frameRemoved: () => this.focus?.check(),
         }),
-      failed: (cause) => this.events.pageFailed({ page: index + 1, cause: withoutSecrets(cause) }),
+      failed: (cause) => this.pageFailed(index + 1, cause),
       TextLayer,
       textFailed: (cause) =>
         this.config.warn?.(
@@ -1013,6 +1065,10 @@ export class Engine {
         this.lateSizes.set(new Map(this.lateSizes()).set(index, size));
       }
     });
+  }
+
+  private pageFailed(page: number, cause: unknown): void {
+    this.events.pageFailed({ page, cause: withoutSecrets(cause) });
   }
 
   /** Only the last inputs remain. The next `attach` takes their page for a request. */

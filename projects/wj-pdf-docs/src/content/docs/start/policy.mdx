@@ -12,7 +12,7 @@ The library is tested with this policy, for documents and files of pdf.js on the
 
 - `'wasm-unsafe-eval'` is for the decoders of images of pdf.js, which are WebAssembly.
 - `'unsafe-inline'` in `style-src` is for the styles of the components, which Angular adds as a `<style>`. A nonce, which Angular can write, was not tried.
-- `blob:` and `data:` are for the images and the fonts inside a document.
+- `blob:` and `data:` are for the images and the fonts inside a document. [The print](../../document/print/) needs `blob:` for its pages.
 - For documents on another origin, add `connect-src 'self'` and that origin.
 
 ## The option of the build

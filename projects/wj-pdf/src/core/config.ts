@@ -1,5 +1,12 @@
 import type { WjPdfCommands } from './commands';
+import type { WjPdfPrintOptions } from './print';
 import type { WjPdfTexts } from './texts';
+
+/** What the viewers do when the app says nothing else to one of them. */
+export interface WjPdfDefaults {
+  /** What to print, and how. Each option counts alone. */
+  readonly printOptions?: WjPdfPrintOptions;
+}
 
 /** What the app decides once for all its viewers. */
 export interface WjPdfConfig {
@@ -20,6 +27,8 @@ export interface WjPdfConfig {
    * `texts`.
    */
   readonly commands?: WjPdfCommands | (() => WjPdfCommands);
+  /** What each viewer does, unless its own inputs say otherwise. It can be a function, as `texts`. */
+  readonly defaults?: WjPdfDefaults | (() => WjPdfDefaults);
 }
 
 export interface LoaderConfig extends WjPdfConfig {

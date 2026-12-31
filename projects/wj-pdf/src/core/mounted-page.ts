@@ -3,13 +3,13 @@ import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from 'pdfjs-dist';
 import type { Target } from './destinations';
 import type { Size } from './layout';
 import { showLinks } from './links';
-import { PageCanvas, TIME_LIMIT } from './page-canvas';
+import { PageCanvas } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { Signal } from './signals';
 import { StructureLayer } from './structure-layer';
 import { showText } from './text-layer';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 import type { Watch } from './watch';
 
 /**

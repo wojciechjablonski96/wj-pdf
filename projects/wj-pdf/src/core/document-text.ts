@@ -1,10 +1,9 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { foldText, type FoldedText } from './folded-text';
-import { TIME_LIMIT } from './page-canvas';
 import { MAX_TEXT, readPage, textOf } from './page-text';
 import { RemainingPages } from './remaining-pages';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 const NO_TEXT = foldText('');
 

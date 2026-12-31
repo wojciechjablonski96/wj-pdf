@@ -8,8 +8,11 @@ export interface Drawing {
 }
 
 export interface RenderJob {
-  /** What the reader sees comes first: `text` is that of a page far from the window. */
-  readonly kind: 'page' | 'text' | 'thumbnail';
+  /**
+   * What the reader sees comes first: `text` is that of a page far from the window, `print` a sheet of
+   * paper.
+   */
+  readonly kind: 'page' | 'text' | 'thumbnail' | 'print';
   /** The page, from 0. */
   readonly index: number;
   /** Begins to draw, when the turn comes. */
@@ -24,13 +27,17 @@ interface Turn extends RenderJob {
   isRemoved: boolean;
 }
 
-const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail'];
+const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail', 'print'];
+
+/** Whether it gives its place to the pages, and nobody waits for it. */
+const canWait = ({ kind }: RenderJob) => kind === 'thumbnail' || kind === 'print';
 
 /**
  * The drawings of one viewer, one at a time (D5): by kind, then the nearest to the
  * current page, and the next one before the previous one. The order is decided at each turn,
  * because the reader moves while the jobs wait. A job tells of its own errors: here they only end it.
- * A thumbnail gives its place to what comes before it, also when that is still on its way.
+ * A thumbnail and a sheet to print give their place to a page or a text, also when that is still on its
+ * way.
  */
 export class RenderQueue {
   private readonly waiting = new Set<Turn>();
@@ -56,7 +63,7 @@ export class RenderQueue {
   }
 
   /**
-   * A page will be drawn: `rest` waits for it, and the thumbnails too. Returns what to call when its job
+   * A page will be drawn: `rest` waits for it, and what can wait too. Returns what to call when its job
    * is here, or never comes.
    */
   expect(): () => void {
@@ -70,7 +77,7 @@ export class RenderQueue {
     };
   }
 
-  /** Settles when there is nothing to draw but thumbnails, or after `limit` milliseconds. */
+  /** Settles when there is nothing to draw but what can wait, or after `limit` milliseconds. */
   rest(limit: number): Promise<void> {
     if (this.isIdle()) {
       return Promise.resolve();
@@ -114,17 +121,16 @@ export class RenderQueue {
   }
 
   private interrupt(turn: Turn): void {
-    if (turn.kind === 'thumbnail' && !turn.isInterrupted && !this.isIdle()) {
+    if (canWait(turn) && !turn.isInterrupted && !this.isIdle()) {
       turn.isInterrupted = true;
       turn.drawing?.cancel();
     }
   }
 
-  /** Whether there are only thumbnails, or nothing. */
+  /** Whether there is only what can wait, or nothing. */
   private isIdle(): boolean {
-    const isPage = ({ kind }: Turn) => kind !== 'thumbnail';
-    const isDrawing = !!this.running && isPage(this.running);
-    return !isDrawing && this.expected.size === 0 && ![...this.waiting].some(isPage);
+    const isDrawing = !!this.running && !canWait(this.running);
+    return !isDrawing && this.expected.size === 0 && [...this.waiting].every(canWait);
   }
 
   private endRest(): void {
@@ -141,7 +147,7 @@ export class RenderQueue {
         best = turn;
       }
     }
-    return best?.kind === 'thumbnail' && this.expected.size > 0 ? undefined : best;
+    return best && canWait(best) && this.expected.size > 0 ? undefined : best;
   }
 }
 

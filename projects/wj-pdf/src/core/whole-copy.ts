@@ -1,11 +1,10 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { MAX_DOCUMENT } from './document-text';
-import { TIME_LIMIT } from './page-canvas';
 import { readPage, textOf } from './page-text';
 import { joinPages, type SelectedText } from './selected-pages';
 import { signal, type Signal } from './signals';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 /** After this many pages in a row that did not come in time, no other will. */
 const MAX_LATE = 2;

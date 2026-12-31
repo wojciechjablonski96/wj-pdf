@@ -17,6 +17,13 @@ export interface HostCommands {
   readonly openFile?: boolean;
 }
 
+/** What to print, and how. */
+export interface HostPrintOptions {
+  readonly pages?: readonly number[];
+  readonly resolution?: number;
+  readonly notes?: boolean;
+}
+
 /** What the app gives to the viewer, and to its toolbar. */
 export interface HostInputs {
   readonly src?: string | null;
@@ -29,6 +36,7 @@ export interface HostInputs {
   readonly zoom?: HostZoom;
   readonly rotation?: HostRotation;
   readonly wheelZoom?: boolean;
+  readonly printOptions?: HostPrintOptions | null;
   /** Whether the app has the toolbar, above the viewer. */
   readonly toolbar?: boolean;
   /** What the app gives to this toolbar. */
@@ -91,6 +99,8 @@ export interface HostState {
   readonly progress: number | null;
   readonly effectiveZoom: number;
   readonly downloading: boolean;
+  readonly printing: { readonly done: number; readonly total: number } | null;
+  readonly focused: boolean;
   /** How many hits there are, and which one is the current one. */
   readonly search: {
     readonly status: string;
@@ -107,7 +117,7 @@ export interface HostState {
   readonly tab: HostTab;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
-   * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
+   * `passwordRequired` its `reason`, for `pageFailed` its `page`, for `printed` its `pages`. Those of the toolbar are here too: for
    * `downloadFailed` it is as in `error`, for `fileOpened` the name of the file.
    */
   readonly outputs: readonly { readonly name: string; readonly value: unknown }[];
@@ -118,7 +128,7 @@ export interface HostState {
  * `zoom`, `rotation`, `searchOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
  * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
- * and `commands` are those of the toolbar, in JSON. A file that the reader opens from the toolbar goes
+ * `commands` are those of the toolbar and `printOptions` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes
  * to the viewer.
  */
 export interface HostApi {
@@ -131,6 +141,9 @@ export interface HostApi {
   selectAll(): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
+  /** Resolves to what the viewer answers, or to the `kind` of the error. */
+  print(options?: HostPrintOptions): Promise<boolean | string>;
+  cancelPrint(): void;
   search(asked: HostSearch): void;
   /** Gives the field of the search bar to the reader. */
   openSearch(): void;

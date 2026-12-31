@@ -1,5 +1,5 @@
 export type { WjPdfCommands } from './core/commands';
-export type { WjPdfConfig } from './core/config';
+export type { WjPdfConfig, WjPdfDefaults } from './core/config';
 export type { WjPdfLoaded, WjPdfPageFailed, WjPdfPageSize, WjPdfZoom } from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
@@ -31,6 +31,7 @@ export type {
 } from './core/note-types';
 export type { WjPdfNotes } from './core/notes';
 export type { WjPdfDocumentOutline, WjPdfOutlineEntry, WjPdfOutlineStatus } from './core/outline';
+export type { WjPdfPrinted, WjPdfPrintOptions, WjPdfPrintProgress } from './core/print';
 export type { WjPdfRotation } from './core/rotation';
 export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';
 export type { WjPdfSidePanelTab } from './core/side-panel';

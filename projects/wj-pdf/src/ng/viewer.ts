@@ -31,12 +31,13 @@ import type { WjPdfError } from '../core/errors';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
 import type { WjPdfNotes } from '../core/notes';
 import type { WjPdfDocumentOutline } from '../core/outline';
+import type { WjPdfPrinted, WjPdfPrintOptions, WjPdfPrintProgress } from '../core/print';
 import type { WjPdfRotation } from '../core/rotation';
 import type { WjPdfSearch } from '../core/search';
 import { injectLocale } from './locale';
 import { PageHost } from './page-host';
 import { warnWhen, WJ_PDF_CONFIG } from './provide';
-import { injectViewerTexts } from './texts';
+import { injectDefaults, injectViewerTexts } from './texts';
 import { watchIn } from './watch';
 
 function injectConfig(): LoaderConfig {
@@ -78,14 +79,22 @@ export class WjPdfViewer {
   /** The name of the document for screen readers, such as its title. Without one it is "PDF document". */
   readonly label = input<string | null>(null);
 
+  /**
+   * What `print()` prints, and how, where its own options say nothing. What is absent here too comes from
+   * `defaults` of `provideWjPdf()`.
+   */
+  readonly printOptions = input<WjPdfPrintOptions | null>(null);
+
   /** The document is open. */
   readonly loaded = output<WjPdfLoaded>();
   /** The document could not be opened. */
   readonly failed = output<WjPdfError>();
   /** The document needs a password, or the one it got was wrong. */
   readonly passwordRequired = output<WjPdfPasswordRequest>();
-  /** A page could not be drawn. The others go on. */
+  /** A page could not be drawn. The others go on, but a print stops. */
   readonly pageFailed = output<WjPdfPageFailed>();
+  /** The print window was asked for. The browser does not tell whether something was printed. */
+  readonly printed = output<WjPdfPrinted>();
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
 
@@ -96,6 +105,7 @@ export class WjPdfViewer {
     failed: (error) => this.failed.emit(error),
     passwordRequired: (request) => this.passwordRequired.emit(request),
     pageFailed: (event) => this.pageFailed.emit(event),
+    printed: (event) => this.printed.emit(event),
   };
 
   /** @internal */
@@ -103,6 +113,7 @@ export class WjPdfViewer {
 
   /** @internal */
   protected readonly texts = injectViewerTexts();
+  private readonly defaults = injectDefaults();
   private readonly numbers = new Intl.NumberFormat(injectLocale());
 
   /** @internal */
@@ -136,6 +147,10 @@ export class WjPdfViewer {
   readonly effectiveZoom: Signal<number> = this.engine.effectiveZoom;
   /** A download is on its way: the file is given to the reader when all of it has arrived. */
   readonly downloading: Signal<boolean> = this.engine.downloading;
+  /** How many pages are ready for the print window, or `null` when none is being prepared. */
+  readonly printing: Signal<WjPdfPrintProgress | null> = this.engine.printing;
+  /** Whether the focus is in the viewer, for the keys of the app. */
+  readonly focused: Signal<boolean> = this.engine.focused;
   /** The search in the document: what to look for, what is found, and how to go from one to the next. */
   readonly search: WjPdfSearch = this.engine.search;
   /** The table of contents that is in the document. It is read only when `outline.load()` asks for it. */
@@ -159,6 +174,8 @@ export class WjPdfViewer {
         noteLayer: () => this.texts().noteLayer,
         noteKind: (kind) => this.texts()[`${kind}Note`],
         noteTexts: this.texts,
+        // Read when a print begins.
+        printOptions: () => [this.printOptions(), this.defaults().printOptions],
       }),
     );
     // Neither of these runs on the server.
@@ -217,6 +234,26 @@ export class WjPdfViewer {
    */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
     return this.engine.download(fileName, options);
+  }
+
+  /**
+   * Prepares the pages and opens the print window of the browser, with nothing of the app on the paper.
+   * Resolves to whether the window was asked for: not without a document or a page to print, not while
+   * another print of this viewer is being prepared, and not when it is stopped. It fails with a
+   * `WjPdfError` when a page cannot be printed.
+   */
+  print(options?: WjPdfPrintOptions): Promise<boolean> {
+    return this.engine.print(options);
+  }
+
+  /** Stops the print that is being prepared, if any. Nothing can close the print window. */
+  cancelPrint(): void {
+    this.engine.cancelPrint();
+  }
+
+  /** The pages that `print()` would print with these options, from 1. A template can follow it. */
+  pagesToPrint(options?: WjPdfPrintOptions): readonly number[] {
+    return this.engine.pagesToPrint(options);
   }
 
   /** @internal */

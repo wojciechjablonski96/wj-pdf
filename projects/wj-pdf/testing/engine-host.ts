@@ -46,6 +46,7 @@ export class EngineHost {
     noteLayer: () => 'Notes',
     noteKind: (kind) => kind,
     noteTexts: resolveViewerTexts,
+    printOptions: () => [],
   };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();
@@ -69,6 +70,7 @@ export class EngineHost {
         this.requests.push(request);
       },
       pageFailed: (event) => this.events.push(['pageFailed', event]),
+      printed: (event) => this.events.push(['printed', event]),
     });
     this.scroller.className = 'wj-pdf-scroller';
     this.scroller.tabIndex = 0;

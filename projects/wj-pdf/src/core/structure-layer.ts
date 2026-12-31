@@ -1,10 +1,9 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import { withoutSecrets } from './errors';
-import { TIME_LIMIT } from './page-canvas';
 import { StructTree, type StructElement } from './struct-tree';
 import type { ShownText } from './text-layer';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 /** On the `div` with the structure of a page. */
 const STRUCTURE_CLASS = 'wj-pdf-structure';

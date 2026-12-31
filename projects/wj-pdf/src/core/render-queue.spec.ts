@@ -204,6 +204,44 @@ describe('RenderQueue', () => {
   });
 });
 
+describe('RenderQueue, with a sheet to print being drawn', () => {
+  beforeEach(async () => {
+    add(0, 'print');
+    await settle();
+  });
+
+  it('interrupts it for a page, and draws it again after', async () => {
+    add(7);
+    await settle();
+    expect(cancelled).toEqual(['print 0']);
+    await finishAll();
+    expect(started).toEqual(['print 0', 'page 7', 'print 0']);
+  });
+
+  it('does not interrupt it for a thumbnail', async () => {
+    add(1, 'thumbnail');
+    await settle();
+    expect(cancelled).toEqual([]);
+  });
+
+  it('interrupts it for a page on its way, and waits for it', async () => {
+    const here = queue.expect();
+    await settle();
+    expect(cancelled).toEqual(['print 0']);
+    expect(started).toEqual(['print 0']);
+    here();
+    await finishAll();
+    expect(started).toEqual(['print 0', 'print 0']);
+  });
+
+  it('does not make who waits for the pages wait', async () => {
+    let isResting = false;
+    void queue.rest(60_000).then(() => (isResting = true));
+    await settle();
+    expect(isResting).toBe(true);
+  });
+});
+
 describe('RenderQueue, with a thumbnail being drawn', () => {
   let remove: () => void;
 
@@ -265,6 +303,15 @@ describe('RenderQueue, with a thumbnail being drawn', () => {
     end.get('thumbnail 0')!();
     await finishAll();
     expect(started).toEqual(['thumbnail 0', 'page 7']);
+  });
+
+  it('is not interrupted for a sheet to print, which comes after', async () => {
+    add(1, 'print');
+    add(1, 'thumbnail');
+    await settle();
+    expect(cancelled).toEqual([]);
+    await finishAll();
+    expect(started).toEqual(['thumbnail 0', 'thumbnail 1', 'print 1']);
   });
 
   it('does not make who waits for the pages wait', async () => {

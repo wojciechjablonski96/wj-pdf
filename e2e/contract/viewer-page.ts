@@ -8,6 +8,7 @@ import type {
   HostInputs,
   HostNote,
   HostPlace,
+  HostPrintOptions,
   HostRotation,
   HostSearch,
   HostState,
@@ -85,6 +86,10 @@ export interface AppOptions {
   readonly renderWorker?: boolean;
   readonly texts?: 'it';
   readonly commands?: HostCommands;
+  /** Those of all the viewers. */
+  readonly printOptions?: HostPrintOptions;
+  /** Whether the policy of the app allows the pictures made by code. */
+  readonly blob?: boolean;
 }
 
 /** Red, green and blue, from 0 to 255. */
@@ -131,11 +136,19 @@ export class ViewerPage {
     page.on('pageerror', (error) => this.problems.push(error.message));
   }
 
-  async start({ renderWorker = true, texts, commands = {} }: AppOptions = {}) {
+  async start({
+    renderWorker = true,
+    texts,
+    commands = {},
+    printOptions = {},
+    blob = true,
+  }: AppOptions = {}) {
     const address = new URLSearchParams({
       renderWorker: String(renderWorker),
       texts: texts ?? '',
       commands: JSON.stringify(commands),
+      printOptions: JSON.stringify(printOptions),
+      blob: String(blob),
     });
     const response = await this.page.goto(`/?${address}`);
     await this.page.waitForFunction(() => 'host' in window);
@@ -182,6 +195,14 @@ export class ViewerPage {
       ([name, withNotes]) => window.host.download(name, { notes: withNotes }),
       [fileName, notes] as const,
     );
+  }
+
+  print(options?: HostPrintOptions): Promise<boolean | string> {
+    return this.page.evaluate((given) => window.host.print(given), options);
+  }
+
+  cancelPrint(): Promise<void> {
+    return this.page.evaluate(() => window.host.cancelPrint());
   }
 
   search(asked: HostSearch): Promise<void> {

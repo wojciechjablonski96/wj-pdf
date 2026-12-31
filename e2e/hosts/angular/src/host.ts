@@ -16,6 +16,7 @@ import {
   type WjPdfError,
   type WjPdfNewNote,
   type WjPdfPasswordRequest,
+  type WjPdfPrintOptions,
   type WjPdfRotation,
   type WjPdfSidePanelTab,
   type WjPdfSignature,
@@ -28,6 +29,7 @@ import type {
   HostInputs,
   HostNote,
   HostPlace,
+  HostPrintOptions,
   HostSearch,
   HostState,
   HostTool,
@@ -43,6 +45,7 @@ const DEFAULTS: Required<HostInputs> = {
   zoom: 'page-width',
   rotation: 0,
   wheelZoom: true,
+  printOptions: null,
   toolbar: false,
   commands: null,
   fileName: null,
@@ -70,6 +73,7 @@ export class Host implements HostApi {
   protected readonly zoom = signal<WjPdfZoom>('page-width');
   protected readonly rotation = signal<WjPdfRotation>(0);
   protected readonly wheelZoom = signal(true);
+  protected readonly printOptions = signal<WjPdfPrintOptions | null>(null);
   protected readonly hasToolbar = signal(false);
   protected readonly commands = signal<WjPdfCommands | null>(null);
   protected readonly fileName = signal<string | null>(null);
@@ -109,7 +113,7 @@ export class Host implements HostApi {
   }
 
   set(inputs: HostInputs): void {
-    const { password, page, zoom, rotation, wheelZoom, thumbnails } = inputs;
+    const { password, page, zoom, rotation, wheelZoom, printOptions, thumbnails } = inputs;
     void this.setSource(inputs);
     this.setToolbar(inputs);
     this.setPanel(inputs);
@@ -118,6 +122,7 @@ export class Host implements HostApi {
     if (zoom !== undefined) this.zoom.set(zoom);
     if (rotation !== undefined) this.rotation.set(rotation);
     if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
+    if (printOptions !== undefined) this.printOptions.set(printOptions);
     if (thumbnails !== undefined) {
       this.thumbnails.set(Array.from({ length: thumbnails }, (_, index) => index + 1));
     }
@@ -140,6 +145,8 @@ export class Host implements HostApi {
       progress: viewer?.progress() ?? null,
       effectiveZoom: viewer?.effectiveZoom() ?? 1,
       downloading: viewer?.downloading() ?? false,
+      printing: viewer?.printing() ?? null,
+      focused: viewer?.focused() ?? false,
       search: {
         status: viewer?.search.status() ?? 'idle',
         hits: hits.length,
@@ -169,6 +176,18 @@ export class Host implements HostApi {
 
   async download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
     return (await this.viewer()?.download(fileName, options)) ?? false;
+  }
+
+  async print(options?: HostPrintOptions): Promise<boolean | string> {
+    try {
+      return (await this.viewer()?.print(options)) ?? false;
+    } catch (error) {
+      return (error as WjPdfError).kind;
+    }
+  }
+
+  cancelPrint(): void {
+    this.viewer()?.cancelPrint();
   }
 
   search({ move, ...settings }: HostSearch): void {

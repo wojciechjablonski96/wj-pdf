@@ -1,9 +1,9 @@
 /**
- * Why a document could not be opened, or its file could not be given:
- * - `network`: the file did not arrive, or not all of it; `httpStatus` says more when the server answered;
+ * Why a document could not be opened or printed, or its file could not be given:
+ * - `network`: the file, or code of the library, did not arrive, or not all of it; `httpStatus` says more when the server answered;
  * - `invalid`: the file is not a PDF, or it is damaged;
  * - `version`: the files of pdf.js that the app serves are of another version;
- * - `unknown`: `cause` has the error of pdf.js.
+ * - `unknown`: `cause` has the error of pdf.js or of the browser.
  */
 export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
 

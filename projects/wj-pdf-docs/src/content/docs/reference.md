@@ -23,6 +23,7 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
+| `[printOptions]` | `WjPdfPrintOptions \| null` | `null`    | What to print, and how, when `print()` does not say it. See [Print](../document/print/) |
 | `[label]`        | `string \| null`      | `null`         | The name of the document for screen readers. Without one it is the text `document`. See [Accessibility](../reading/accessibility/) |
 
 Outputs:
@@ -32,7 +33,8 @@ Outputs:
 | `(loaded)`           | `WjPdfLoaded`          | The document is open                                 |
 | `(failed)`           | `WjPdfError`           | The document could not be opened                     |
 | `(passwordRequired)` | `WjPdfPasswordRequest` | A password is needed, or the one given was wrong     |
-| `(pageFailed)`       | `WjPdfPageFailed`      | A page could not be drawn. The others go on          |
+| `(pageFailed)`       | `WjPdfPageFailed`      | A page could not be drawn. The others go on, but a print stops |
+| `(printed)`          | `WjPdfPrinted`         | The print window was asked for                       |
 
 Signals to read:
 
@@ -44,6 +46,8 @@ Signals to read:
 | `progress()`      | `number \| null`     | How much of the file has arrived, from 0 to 1, or `null` when it is not known     |
 | `effectiveZoom()` | `number`             | The zoom in use, where 1 is 100 %, also when `zoom` is a word                     |
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
+| `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
+| `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
 
 What is not a signal:
 
@@ -60,11 +64,14 @@ Methods:
 | `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
 | `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
 | `download(fileName?, options?)` | `Promise<boolean>`    | Gives the file to the reader, with the notes when `notes` is `true`, and says whether it did. See [Download](../document/download/) |
+| `print(options?)`       | `Promise<boolean>`            | Prepares the pages and opens the print window, and says whether it did. See [Print](../document/print/) |
+| `cancelPrint()`         | Nothing                       | Stops the pages that are being prepared for the print                                                |
+| `pagesToPrint(options?)` | `readonly number[]`         | The pages that `print()` would print with these options, from 1                                      |
 | `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
 | `pageSize(page)`        | `WjPdfPageSize \| null`      | The size of a page, from 1. That of page 1 until it has arrived; `null` when there is no such page    |
 | `drawThumbnail(page, host)` | `() => void`             | Keeps a small drawing of a page in an element of yours. Call what it gives to take it away. See [Thumbnails](../reading/thumbnails/) |
 
-`download()` and `getData()` wait for the whole file, and fail with a `WjPdfError` when nothing more arrives.
+`download()` and `getData()` wait for the whole file, and fail with a `WjPdfError` when nothing more arrives. `print()` fails with one when a page cannot be printed.
 
 ### `WjPdfToolbar`
 
@@ -151,8 +158,15 @@ Methods:
 | `renderWorker` | `'auto' \| boolean`                                    | `'auto'` | Whether the pages are drawn in a worker, where the browser can. `false` never does |
 | `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile`, `sidePanel` and `notes` | Which commands the toolbars show                                      |
 | `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars and of the side panels                                                      |
+| `defaults`     | `WjPdfDefaults`, or a function that gives them         | None     | What each viewer does when its own inputs say nothing |
 
 The functions run where `inject()` works, and the components follow the signals that they read.
+
+### `WjPdfDefaults`
+
+| Property       | Type                | What it is                                                           |
+| :------------- | :------------------ | :------------------------------------------------------------------- |
+| `printOptions` | `WjPdfPrintOptions` | What to print, and how. Each option counts alone                     |
 
 ### `WjPdfCommands`
 
@@ -688,6 +702,33 @@ With any other than `'applied'`, the layers and the notes have not changed, and 
 | `'newer-version'` | A newer version of the library wrote it |
 | `'other-document'` | It belongs to another document |
 
+## Print
+
+[Print](../document/print/) has the examples.
+
+### `WjPdfPrintOptions`
+
+All can be missing.
+
+| Property     | Type                | What it is                                                                       |
+| :----------- | :------------------ | :------------------------------------------------------------------------------- |
+| `pages`      | `readonly number[]` | From 1, in this order, each of them once. All of them when nobody says           |
+| `resolution` | `number`            | In dots for each inch, from 72 to 300. 150 when nobody says                      |
+| `notes`      | `boolean`           | Whether the notes of the layers that are shown are printed. They are when nobody says |
+
+### `WjPdfPrintProgress`
+
+| Property | Type     | What it is                       |
+| :------- | :------- | :------------------------------- |
+| `done`   | `number` | The pages that are ready         |
+| `total`  | `number` | The pages that will be printed   |
+
+### `WjPdfPrinted`
+
+| Property | Type                | What it is             |
+| :------- | :------------------ | :--------------------- |
+| `pages`  | `readonly number[]` | The pages, from 1      |
+
 ## Errors
 
 ### `WjPdfError`
@@ -703,10 +744,10 @@ An `Error`. Its message and its `cause` have the addresses without query, fragme
 
 | Value       | What happened                                                          |
 | :---------- | :--------------------------------------------------------------------- |
-| `'network'` | The file did not arrive, or not all of it                              |
+| `'network'` | The file did not arrive, or not all of it, or a part of the library did not |
 | `'invalid'` | The file is not a PDF, or it is damaged                                |
 | `'version'` | The files of pdf.js that the app serves are of another version         |
-| `'unknown'` | Something else: `cause` has the error of pdf.js                        |
+| `'unknown'` | Something else: `cause` has the error of pdf.js or of the browser      |
 
 ### `WjPdfPageFailed`
 

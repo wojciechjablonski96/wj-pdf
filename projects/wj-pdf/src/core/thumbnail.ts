@@ -1,11 +1,11 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import { turned, type Size } from './layout';
-import { PageCanvas, TIME_LIMIT } from './page-canvas';
+import { PageCanvas } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { WjPdfRotation } from './rotation';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 const HOST = 'wj-pdf-thumbnail';
 const FAILED = 'wj-pdf-thumbnail-failed';

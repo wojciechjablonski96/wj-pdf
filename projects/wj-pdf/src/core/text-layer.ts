@@ -2,10 +2,9 @@ import type { PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
 import { languageOf } from './language';
 import { PageMarks, streamText } from './marked-text';
-import { TIME_LIMIT } from './page-canvas';
 import { pageViewport } from './page-viewport';
 import type { Drawing } from './render-queue';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 /** The text of a page in the DOM. */
 export interface ShownText {

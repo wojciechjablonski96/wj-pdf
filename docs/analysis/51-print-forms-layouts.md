@@ -118,6 +118,7 @@ cancelPrint(): void;
 - `Ctrl+P` with the focus in the viewer or in its toolbar prints the document. The toolbar listens to it, when the command is on. Elsewhere the browser does what it always does.
 - The limit of the pixels of a canvas (D9) wins over the resolution: a page larger than about A3 is a little less sharp at 300 dpi.
 - A page that cannot be drawn stops the print with `pageFailed`, and nothing is printed: a printed document with a hole is worse than none.
+- [The analysis of the print](109-print.md) changes three details of this rule: `print()` fails with a `WjPdfError` too (P2), the notes need no lock (P4), and the pictures go away later (P7).
 - Where a named `@page` does not work, all the sheets have the size of the first page, and the others are made to fit.
 
 ## What makes copying harder

@@ -1,9 +1,9 @@
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
 
+import { drawInTime } from './draw-in-time';
 import type { Size } from './layout';
 import { pageViewport } from './page-viewport';
 import type { Drawing, RenderJob, RenderQueue } from './render-queue';
-import { startTimeLimit } from './time-limit';
 
 /** Pixels in a canvas (D9). A cautious guess, until an iPhone is measured (#1). */
 export const MAX_CANVAS_PIXELS = 16_000_000;
@@ -11,14 +11,8 @@ export const MAX_CANVAS_PIXELS = 16_000_000;
 /** The longest side of a canvas in Firefox; the other browsers allow more. */
 const MAX_CANVAS_SIDE = 32_767;
 
-/**
- * How long a drawing may take, in milliseconds. pdf.js waits for ever for data that was lost, or
- * for a worker that died, and the pages after this one would wait too.
- */
-export const TIME_LIMIT = 30_000;
-
 export interface PageCanvasOptions {
-  readonly kind: Exclude<RenderJob['kind'], 'text'>;
+  readonly kind: Exclude<RenderJob['kind'], 'text' | 'print'>;
   /** The page cannot be drawn. */
   readonly failed: (cause: unknown) => void;
   /** A drawing is in view, or failed: after `failed`. Not when another one took its place. */
@@ -51,7 +45,7 @@ export class PageCanvas {
 
   /** Asks for a drawing. `scale` is the zoom by the pixel ratio of the screen. */
   draw(scale: number): void {
-    const size = this.sizeAt(scale);
+    const size = canvasSize(this.page, scale, this.options.maxPixels);
     if (this.pending && isSame(this.pending.size, size)) {
       return;
     }
@@ -82,52 +76,28 @@ export class PageCanvas {
     this.pending = null;
   }
 
-  private sizeAt(scale: number): Size {
-    const { width, height } = pageViewport(this.page, scale);
-    const { maxPixels = MAX_CANVAS_PIXELS } = this.options;
-    const fit = Math.min(
-      1,
-      Math.sqrt(maxPixels / (width * height)),
-      MAX_CANVAS_SIDE / Math.max(width, height),
-    );
-    return {
-      width: Math.max(1, Math.floor(width * fit)),
-      height: Math.max(1, Math.floor(height * fit)),
-    };
-  }
-
   private start(size: Size): Drawing {
     if (this.page.destroyed) {
       // The document was closed while the job waited: pdf.js might never answer.
       return { promise: Promise.resolve(), cancel: () => undefined };
     }
     let isCancelled = false;
-    let task: RenderTask | null = null;
     let canvas: HTMLCanvasElement | null = null;
-    let late: Error | null = null;
     // pdf.js also stops the drawing by itself, when the document is closed. There is nobody to tell.
     const isStopped = () => isCancelled || this.page.destroyed;
 
-    const attempt = async () => {
-      canvas = createCanvas(size);
-      task = this.render(canvas);
-      await task.promise;
-    };
+    const drawing = drawInTime({
+      begin: () => {
+        canvas = createCanvas(size);
+        return this.render(canvas);
+      },
+      beforeSecond: () => this.discard(canvas),
+      isStopped,
+      timeLimit: this.options.timeLimit,
+    });
     const run = async () => {
-      const { timeLimit = TIME_LIMIT } = this.options;
-      const stopTimeLimit = startTimeLimit(timeLimit, () => {
-        late = new Error(`The page was not drawn in ${timeLimit / 1000} seconds.`);
-        task?.cancel();
-      });
       try {
-        await attempt().catch((cause: unknown) => {
-          if (late || isStopped() || !task?.isWorkerRendering) {
-            throw cause;
-          }
-          // The render worker may have died. If so, pdf.js now draws on the main thread.
-          this.discard(canvas);
-          return attempt();
-        });
+        await drawing.promise;
         if (!isCancelled) {
           this.show(canvas);
           this.finished = size;
@@ -139,12 +109,10 @@ export class PageCanvas {
           this.discard(canvas);
           this.pending = null;
           if (!isStopped()) {
-            this.options.failed(late ?? cause);
+            this.options.failed(cause);
             this.options.ended?.();
           }
         }
-      } finally {
-        stopTimeLimit();
       }
       // For the queue: one that was interrupted is drawn again.
       return !isCancelled;
@@ -152,7 +120,7 @@ export class PageCanvas {
 
     const cancel = () => {
       isCancelled = true;
-      task?.cancel();
+      drawing.cancel();
       // An unfinished first drawing stays in view: it is better than a white page.
       if (canvas !== this.shown) {
         release(canvas);
@@ -201,7 +169,21 @@ export class PageCanvas {
   }
 }
 
-function createCanvas({ width, height }: Size): HTMLCanvasElement {
+/** The size of the drawing of a page, in pixels: smaller than asked when a canvas could not hold it. */
+export function canvasSize(page: PDFPageProxy, scale: number, maxPixels = MAX_CANVAS_PIXELS): Size {
+  const { width, height } = pageViewport(page, scale);
+  const fit = Math.min(
+    1,
+    Math.sqrt(maxPixels / (width * height)),
+    MAX_CANVAS_SIDE / Math.max(width, height),
+  );
+  return {
+    width: Math.max(1, Math.floor(width * fit)),
+    height: Math.max(1, Math.floor(height * fit)),
+  };
+}
+
+export function createCanvas({ width, height }: Size): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -210,7 +192,7 @@ function createCanvas({ width, height }: Size): HTMLCanvasElement {
 }
 
 /** The memory goes at once: Safari waits for the garbage collector otherwise. */
-function release(canvas: HTMLCanvasElement | null): void {
+export function release(canvas: HTMLCanvasElement | null): void {
   if (canvas) {
     canvas.width = 0;
     canvas.height = 0;

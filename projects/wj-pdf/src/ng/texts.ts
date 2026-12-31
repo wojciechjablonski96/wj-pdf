@@ -1,5 +1,6 @@
 import { computed, inject, Injector, runInInjectionContext, type Signal } from '@angular/core';
 
+import type { WjPdfDefaults } from '../core/config';
 import { resolveTexts, resolveViewerTexts, type ViewerTexts, type WjPdfTexts } from '../core/texts';
 import { WJ_PDF_CONFIG } from './provide';
 
@@ -19,6 +20,13 @@ export function injectTexts(): Signal<WjPdfTexts> {
 /** Those of the viewer alone: an app without the toolbar does not carry the others. */
 export function injectViewerTexts(): Signal<ViewerTexts> {
   return injectWith(resolveViewerTexts);
+}
+
+/** What the app decided for all its viewers. */
+export function injectDefaults(): Signal<WjPdfDefaults> {
+  const injector = inject(Injector);
+  const config = inject(WJ_PDF_CONFIG, { optional: true });
+  return computed(() => readIn(injector, config?.defaults) ?? {});
 }
 
 function injectWith<T>(resolve: (texts?: Partial<WjPdfTexts>) => T): Signal<T> {

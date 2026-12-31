@@ -3,9 +3,8 @@ import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { safeAddress, shortText } from './addresses';
 import { resolveDestination, type Target } from './destinations';
 import { withoutSecrets } from './errors';
-import { TIME_LIMIT } from './page-canvas';
 import { pageViewport } from './page-viewport';
-import { startTimeLimit } from './time-limit';
+import { startTimeLimit, TIME_LIMIT } from './time-limit';
 
 /** On the `div` with the links of a page. Each area of a link is a `span` in it. */
 export const LINKS_CLASS = 'wj-pdf-links';
