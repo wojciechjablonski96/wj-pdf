@@ -11,6 +11,7 @@ export interface HostCommands {
   readonly search?: boolean;
   readonly page?: boolean;
   readonly zoom?: boolean;
+  readonly pointerTool?: boolean;
   readonly rotation?: boolean;
   readonly notes?: boolean;
   readonly fullscreen?: boolean;
@@ -41,6 +42,9 @@ export interface HostInputs {
   readonly wheelZoom?: boolean;
   /** `null` is for an app that does not say it. */
   readonly textLinks?: boolean | null;
+  readonly pointerTool?: HostPointerTool;
+  /** `null` is for an app that does not say it. */
+  readonly pageColors?: HostPageColors | null;
   readonly printOptions?: HostPrintOptions | null;
   /** Whether the app has the toolbar, above the viewer. */
   readonly toolbar?: boolean;
@@ -85,11 +89,20 @@ export interface HostNote {
 /** What the reader writes notes with. */
 export type HostTool = 'highlight' | 'text' | 'drawing';
 
+/** What the pointer of the reader does on the pages. */
+export type HostPointerTool = 'text' | 'hand';
+
+export interface HostPageColors {
+  readonly background: string;
+  readonly foreground: string;
+}
+
 /** What the app says once for all its viewers. */
 export interface HostDefaults {
   readonly printOptions?: HostPrintOptions;
   readonly zoom?: HostZoom;
   readonly textLinks?: boolean;
+  readonly pageColors?: HostPageColors | null;
 }
 
 /** A place of a page, in the units of the file. */
@@ -106,6 +119,7 @@ export interface HostState {
   readonly page: number;
   readonly zoom: HostZoom;
   readonly rotation: HostRotation;
+  readonly pointerTool: HostPointerTool;
   /** The readable signals. */
   readonly status: string;
   readonly error: { readonly kind: string; readonly httpStatus?: number } | null;
@@ -157,7 +171,7 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom`, `rotation`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
+ * `zoom`, `rotation`, `pointerTool`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
  * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * `commands` are those of the toolbar and `defaults` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes

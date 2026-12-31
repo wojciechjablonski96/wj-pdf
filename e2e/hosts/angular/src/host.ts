@@ -17,8 +17,10 @@ import {
   type WjPdfFileLayer,
   type WjPdfFileLayerEntry,
   type WjPdfNewNote,
+  type WjPdfPageColors,
   type WjPdfPasswordRequest,
   type WjPdfGoToOptions,
+  type WjPdfPointerTool,
   type WjPdfPrintOptions,
   type WjPdfRotation,
   type WjPdfSidePanelTab,
@@ -49,6 +51,8 @@ const DEFAULTS: Required<HostInputs> = {
   rotation: 0,
   wheelZoom: true,
   textLinks: null,
+  pointerTool: 'text',
+  pageColors: null,
   printOptions: null,
   toolbar: false,
   commands: null,
@@ -85,6 +89,8 @@ export class Host implements HostApi {
   protected readonly rotation = signal<WjPdfRotation>(0);
   protected readonly wheelZoom = signal(true);
   protected readonly textLinks = signal<boolean | undefined>(undefined);
+  protected readonly pointerTool = signal<WjPdfPointerTool>('text');
+  protected readonly pageColors = signal<WjPdfPageColors | undefined>(undefined);
   protected readonly printOptions = signal<WjPdfPrintOptions | null>(null);
   protected readonly hasToolbar = signal(false);
   protected readonly commands = signal<WjPdfCommands | null>(null);
@@ -129,6 +135,7 @@ export class Host implements HostApi {
   set(inputs: HostInputs): void {
     const { password, page, zoom, rotation, wheelZoom, textLinks, printOptions, thumbnails } =
       inputs;
+    const { pointerTool, pageColors } = inputs;
     void this.setSource(inputs);
     this.setToolbar(inputs);
     this.setPanel(inputs);
@@ -138,6 +145,8 @@ export class Host implements HostApi {
     if (rotation !== undefined) this.rotation.set(rotation);
     if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
     if (textLinks !== undefined) this.textLinks.set(textLinks ?? undefined);
+    if (pointerTool !== undefined) this.pointerTool.set(pointerTool);
+    if (pageColors !== undefined) this.pageColors.set(pageColors ?? undefined);
     if (printOptions !== undefined) this.printOptions.set(printOptions);
     if (thumbnails !== undefined) {
       this.thumbnails.set(Array.from({ length: thumbnails }, (_, index) => index + 1));
@@ -154,6 +163,7 @@ export class Host implements HostApi {
       page: this.page(),
       zoom: this.zoom(),
       rotation: this.rotation(),
+      pointerTool: this.pointerTool(),
       status: viewer?.status() ?? 'idle',
       error: error ? this.plain(error) : null,
       pageCount: viewer?.pageCount() ?? 0,

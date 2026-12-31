@@ -382,4 +382,9 @@ test('look: the app chooses the colours', async ({ example, page }) => {
   await page.getByLabel('Light').check();
   await page.getByLabel('Forest').check();
   await expect.poll(colour).toBe('rgb(223, 232, 223)');
+  const paper = page.locator('.wj-pdf-page').first();
+  await page.getByLabel('Sepia').check();
+  await expect(paper).toHaveCSS('background-color', 'rgb(244, 236, 216)');
+  await page.getByLabel('As the file').check();
+  await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });

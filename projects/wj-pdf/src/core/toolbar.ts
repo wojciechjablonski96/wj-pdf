@@ -1,5 +1,6 @@
 import type { WjPdfZoom } from './engine';
 import { toError, type WjPdfError } from './errors';
+import type { WjPdfPointerTool } from './hand-tool';
 import { clampScale } from './layout';
 import type { WjPdfStatus } from './loader';
 import { labelOf, pageNamed } from './page-labels';
@@ -16,6 +17,7 @@ export interface ToolbarViewer {
   readonly zoom: WritableSignal<WjPdfZoom>;
   readonly effectiveZoom: Signal<number>;
   readonly rotation: WritableSignal<WjPdfRotation>;
+  readonly pointerTool: WritableSignal<WjPdfPointerTool>;
   readonly downloading: Signal<boolean>;
   readonly canGoBack: Signal<boolean>;
   goTo(page: number): void;
@@ -48,6 +50,7 @@ export class Toolbar {
   readonly canGoBack = computed(() => this.isReady() && this.viewer().page() > 1);
   /** To the place before a jump. */
   readonly canReturn = computed(() => this.viewer().canGoBack());
+  readonly isHand = computed(() => this.viewer().pointerTool() === 'hand');
   readonly canGoOn = computed(() => this.isReady() && this.viewer().page() < this.pageCount());
   readonly pageCount = computed(() => this.viewer().pageCount());
   /** The pages have names, which can have letters: the field shows them. */
@@ -95,6 +98,12 @@ export class Toolbar {
 
   return(): boolean {
     return this.canReturn() && this.viewer().back();
+  }
+
+  /** Also without a document: it is a choice for the next one too. */
+  toggleHand(): boolean {
+    this.viewer().pointerTool.set(this.isHand() ? 'text' : 'hand');
+    return true;
   }
 
   goToFirst(): boolean {

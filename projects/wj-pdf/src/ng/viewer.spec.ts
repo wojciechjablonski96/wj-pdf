@@ -14,6 +14,7 @@ import { textPages } from '../../testing/raw-pdf';
 import type { WjPdfConfig, WjPdfDefaults } from '../core/config';
 import type { WjPdfZoom } from '../core/engine';
 import { Loader, type WjPdfPasswordRequest, type WjPdfSource } from '../core/loader';
+import type { WjPdfPageColors } from '../core/page-colors';
 import type { WjPdfRotation } from '../core/rotation';
 import { provideWjPdf } from './provide';
 import { WjPdfViewer } from './viewer';
@@ -92,16 +93,17 @@ class TurnedApp {
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
-/** An app that leaves the zoom and the links in the text to its defaults, as long as it says nothing. */
+/** An app that leaves what it can to its defaults, as long as it says nothing. */
 @Component({
   imports: [WjPdfViewer],
-  template: `<wj-pdf-viewer [src]="src" [textLinks]="textLinks()" />`,
+  template: `<wj-pdf-viewer [src]="src" [textLinks]="textLinks()" [pageColors]="pageColors()" />`,
   styles: STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class QuietApp {
   readonly src = textPages([[['See www.example.com', '20 0 0 20 50 700']]]);
   readonly textLinks = signal<boolean | undefined>(undefined);
+  readonly pageColors = signal<WjPdfPageColors | null | undefined>(undefined);
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
@@ -510,6 +512,25 @@ describe('WjPdfViewer, its defaults', () => {
     await until(() => expect(links(fixture)).toHaveLength(1));
     app.textLinks.set(false);
     await until(() => expect(links(fixture)).toEqual([]));
+  });
+
+  it('are a start for the tool of the pointer, and are followed for the colours', async () => {
+    const night = { background: '#101828', foreground: '#e0d0b0' };
+    const defaults = signal<WjPdfDefaults>({ pointerTool: 'hand', pageColors: night });
+    const { app, fixture } = await openedWith(defaults);
+    const isDark = () => !!elementOf(fixture).querySelector('.wj-pdf-dark-page');
+    expect(app.viewer().pointerTool()).toBe('hand');
+    await until(() => expect(isDark()).toBe(true));
+    defaults.set({ pointerTool: 'text' });
+    await until(() => expect(isDark()).toBe(false));
+    expect(app.viewer().pointerTool()).toBe('hand');
+    app.pageColors.set(night);
+    await until(() => expect(isDark()).toBe(true));
+    // What the app gives wins, also when it wants the colours of the file.
+    app.pageColors.set(null);
+    defaults.set({ pageColors: night });
+    await frames(3);
+    expect(isDark()).toBe(false);
   });
 });
 

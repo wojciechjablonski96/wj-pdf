@@ -150,7 +150,7 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   language. The reasons are in [the analysis](analysis/49-toolbar.md).
 - **D18. The app can drive everything from outside.** What a command of ours does, the app can do too: with a public member of the viewer, with a state of a component that it can
   bind, or with the browser, as for full screen. Each group of commands can be hidden, for the whole app in `provideWjPdf({ commands })` or for one toolbar. Each
-  colour but the white of the paper is a `--wj-pdf-*` property, and each text can be replaced. Each new step follows this rule. An app does not download the
+  colour of ours is a `--wj-pdf-*` property, and each text can be replaced. Each new step follows this rule. An app does not download the
   components, the sets of texts and the themes that it does not use, and a heavy part of the viewer is imported when it is needed, as in D7. From 0.4 on, each function
   can be taken away, done, read, kept for the next visit, replaced by one of the app, and set once for all the viewers (R21 in [the analysis of 0.4](analysis/51-print-forms-layouts.md)).
   An option limits the reader, never the app.
@@ -163,6 +163,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D22. Changing the pages makes a new document.** The open one never changes, and the app decides what to do with the new bytes. A password that would disappear, or a hidden layer that would
   appear, stops the change until the reader or the app says yes.
 - **D23. A layout is rows of pages.** The scrolls and the spreads are models of the viewer. A place is always a page and a part of its height, so it is good in every layout.
+
+- **D24. The colours of the pages are a filter of ours.** The drawing stays that of the file, and the browser colours it on the way to the screen: the render worker stays, a change
+  is seen at once, and the print and the saved file keep the colours of the file. The reasons are in [the analysis](analysis/111-small-things.md).
 
 The reasons for D20 to D23 are in [the analysis of 0.4](analysis/51-print-forms-layouts.md).
 
@@ -591,7 +594,7 @@ layer; they can be exported, saved, and applied again to the document later. The
 
 ### Milestone 0.4: printing, forms, layouts, and the rest
 
-After 0.3 and before step 18. The list is in [the functions](analysis/functions.md), the decisions are D18 and D20 to D23, and the design is in
+After 0.3 and before step 18. The list is in [the functions](analysis/functions.md), the decisions are D18 and D20 to D24, and the design is in
 [the analysis](analysis/51-print-forms-layouts.md), with the order of its eight groups. Each group gets its issue, which begins with an analysis of its own.
 The last one is to change the notes that the file already has: before 1.0 only a trial, because it decides the form of the saved data. Printing takes the notes of the visible layers.
 

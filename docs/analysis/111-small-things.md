@@ -151,16 +151,16 @@ readonly pointerTool?: boolean;
 
 **S9. The colours of the page are a filter of ours, not that of pdf.js.** R16 took `pageColors` from pdf.js; the names and the meaning stay, but the drawing stays that of the file and the browser colours it on the way to the screen.
 
-- *Why:* it keeps the render worker, and a change of colours is seen at once, with nothing drawn again. It is also the only way that can work in Safari, where it must still be tried: see the order of the work.
+- *Why:* it keeps the render worker, and a change of colours is seen at once, with nothing drawn again. It is also the only way that works in Safari: see the trial below.
 - *The arithmetic:* the lightness of each point, as the eye sees it, chooses a colour between `foreground` for black and `background` for white. pdf.js goes there in six steps, which leave bands in pictures and few steps on the edge of a letter. Ours is smooth, and it is the smooth one that was measured. Pictures change too.
 - *The filter:* `sRGB` numbers, the transparency as it is, the region exactly that of the drawing, a name that is used once, and an element of no size that is not `display: none`. Black on white uses no filter: it would only take away the colours of the pictures, and the documentation says that `null` is the way to the colours of the file.
 - *Where:* each drawing has the filter beside it, in the same root, so it works also in a shadow root and leaves with its page. The filter is never on the page or on its sheet.
-- *Thumbnails:* the viewer hands the colours to `drawThumbnail()`, which puts the filter on the canvas that it makes, also in an element of the app. The paper around it is of who made the element: our own list reads `pageColors` from the viewer for its paper.
+- *Thumbnails:* the viewer hands the colours to `drawThumbnail()`, which puts the filter on the canvas that it makes, also in an element of the app. The element around it, also one of the app, gets the two classes and the two colours of S10, so that its paper follows, and loses them at the end.
 - **Print keeps the colours of the file**, and so do `getData()` and the download.
 - *Wrong colours* give the colours of the file and tell the developer: one that the canvas does not take, or two that are the same. A colour that is partly transparent is taken over white. The canvas that reads them is in no page: `light-dark()` and the colours of the system give their light value, so an app that follows the scheme gives the colour of the scheme. On a server nothing is checked and nothing is drawn.
 - *The contrast is for the app to choose.* The documentation gives three pairs that are good to read, and an example with a button.
 
-**S10. What is over the page stays readable.** A page is *dark* when its `background` is darker than its `foreground`. On a light one, such as sepia, multiplying works as today, and nothing changes but the ink of the reader. The viewer has the class `wj-pdf-coloured` with any colours, and `wj-pdf-dark-page` with a dark page.
+**S10. What is over the page stays readable.** A page is *dark* when its `background` is darker than its `foreground`. On a light one, such as sepia, multiplying works as today, and nothing changes but the ink of the reader. The element that scrolls has the class `wj-pdf-coloured` with any colours, and `wj-pdf-dark-page` with a dark page.
 
 | What | With colours | On a dark page |
 | :--- | :--- | :--- |
@@ -171,7 +171,7 @@ readonly pointerTool?: boolean;
 | Paper, light of a page that waits, message of a page that fails, line of a thumbnail that fails | Mixed from `background` and `foreground` | The same |
 
 - *The numbers are tested:* on the pairs of the documentation, 4.5:1 for the words under a highlight, a hit and a selection and for the message, and 3:1 for the rings.
-- *The public CSS properties still win*, and the forced colours of the system win over all of this.
+- *The public CSS properties still win*, and the forced colours of the system win for the selection, the hits and the rings. The pages keep the colours of the app, as without them they keep those of the file.
 
 **S11. The toolbar gets two entries in its menu** (R1): "Go back", which is not available while `canGoBack` is `false`, and "Hand tool", which is on or off (`aria-pressed`). Both are commands, on by default, and either of them is enough for the menu to be there. The second one is not shown where no pointer is fine, as on a phone. No key: `Alt+←` belongs to the browser. The colours and `textLinks` have no entry. In the rules of the toolbar `goBack` already means the page before, so the new names there are `canReturn` and `return`.
 
@@ -215,7 +215,7 @@ readonly pointerTool?: boolean;
 
 ## Risks
 
-- **The filter in Safari was not tried.** SVG filters on elements are old there, but `url(#…)` with a `<base>` has had defects. The address of the filter is only its name (`#…`), which CSS reads in the same document whatever the base is; in full it would break when the router of the app changes the address.
+- **The filter was tried in Safari only with a canvas in software.** On 2026-12-31, on the machines of GitHub: Safari 27.2 on macOS 15 has the exact colours, also in a shadow root, and scrolls as without the filter (p50 17 ms, p95 17 to 18). Canvases in the graphics card stay white on that virtual machine even without a filter, so nothing can be said of them; WebKit 27.2 of Playwright has them right on macOS and on Ubuntu. Chromium 161 is exact, Firefox 162 is within one unit of 255. A Mac of a person is still the last word. The address of the filter is only its name (`#…`), which CSS reads in the same document whatever the base is; in full it would break when the router of the app changes the address.
 - **A filter over a large canvas costs memory** in the part of the browser that puts the page together. It was measured only on one machine and with five pages: the engine has fewer large ones in the window.
 - **A guess can be wrong.** That is why it is off, and why the title shows the address. In a scanned page with invisible text, what is seen and what is written can differ, and nobody can tell from outside.
 - **Links of the reader's own notes are not touched:** an address in a text note stays text.

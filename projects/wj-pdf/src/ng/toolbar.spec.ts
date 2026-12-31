@@ -417,6 +417,28 @@ describe('WjPdfToolbar, its menu', () => {
     expect(bar.isOff('Go back')).toBe(true);
   });
 
+  it('takes the hand and leaves it, where a pointer is fine', async () => {
+    const { app, fixture, bar } = await opened();
+    expect(bar.find('Hand tool').ariaPressed).toBe('false');
+    await bar.press('More commands');
+    await bar.press('Hand tool');
+    expect(app.viewer().pointerTool()).toBe('hand');
+    expect(bar.find('Hand tool').ariaPressed).toBe('true');
+    expect(isOpen(bar.menu)).toBe(false);
+    app.viewer().pointerTool.set('text');
+    await fixture.whenStable();
+    expect(bar.find('Hand tool').ariaPressed).toBe('false');
+  });
+
+  it('has no hand where there are only fingers', async () => {
+    const real = globalThis.matchMedia.bind(globalThis);
+    vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
+      real(query === '(any-pointer: fine)' ? 'not all' : query),
+    );
+    const { bar } = await opened();
+    expect(bar.names()).not.toContain('Hand tool');
+  });
+
   it('stays open after a turn', async () => {
     const { bar } = await opened();
     await bar.press('More commands');
@@ -582,7 +604,7 @@ describe('WjPdfToolbar, what the app decides', () => {
   const FIND = 'Find';
   const ZOOM = ['Zoom out', 'Zoom in', 'Zoom'];
   const ENDS = ['Go back', 'First page', 'Last page'];
-  const TURNS = ['Rotate clockwise', 'Rotate counterclockwise'];
+  const TURNS = ['Rotate clockwise', 'Rotate counterclockwise', 'Hand tool'];
   const ABOUT = 'Document properties';
 
   it('shows the commands that the app wants, also while it is open', async () => {
@@ -614,7 +636,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false, back: false, rotation: false })).toEqual([
+    expect(await shown({ page: false, back: false, rotation: false, pointerTool: false })).toEqual([
       FIND,
       ...ZOOM,
       ...WITH_MENU,
@@ -633,21 +655,19 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
-    expect(await shown({ rotation: false, print: false, download: false })).toEqual([
-      ...START,
-      'More commands',
-      ABOUT,
-      ...ENDS,
-    ]);
+    expect(
+      await shown({ rotation: false, pointerTool: false, print: false, download: false }),
+    ).toEqual([...START, 'More commands', ABOUT, ...ENDS]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false, back: false, rotation: false, download: false })).toEqual([
-      FIND,
-      ...ZOOM,
-      'Print',
-      'More commands',
-      'Print',
-      ABOUT,
-    ]);
+    expect(
+      await shown({
+        page: false,
+        back: false,
+        rotation: false,
+        pointerTool: false,
+        download: false,
+      }),
+    ).toEqual([FIND, ...ZOOM, 'Print', 'More commands', 'Print', ABOUT]);
     await bar.press('More commands');
     expect(isOpen(bar.menu)).toBe(true);
     const none = {
@@ -655,6 +675,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       page: false,
       back: false,
       rotation: false,
+      pointerTool: false,
       print: false,
       download: false,
       properties: false,
@@ -683,6 +704,7 @@ describe('WjPdfToolbar, what the app decides', () => {
         assets: ASSETS,
         texts: () => inject(Session).texts(),
         commands: () => ({ rotation: inject(Session).canTurn() }),
+        defaults: { pointerTool: 'hand' },
       }),
     );
     expect(bar.names()).toContain('Rotate clockwise');
@@ -707,7 +729,9 @@ describe('WjPdfToolbar, what the app decides', () => {
       'Torna indietro',
       'Prima pagina',
       'Ultima pagina',
+      'Strumento mano',
     ]);
+    expect(bar.find('Strumento mano').ariaPressed).toBe('true');
     expect(bar.element.textContent).toContain('di 50');
     expect(bar.find('Riduci').title).toBe('Riduci');
   });

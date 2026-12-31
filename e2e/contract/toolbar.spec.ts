@@ -135,6 +135,7 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
     'Torna indietro',
     'Prima pagina',
     'Ultima pagina',
+    'Strumento mano',
   ]);
   const none = {
     back: false,
@@ -144,6 +145,7 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
     print: false,
     download: false,
     properties: false,
+    pointerTool: false,
   };
   await viewer.set({ commands: none });
   await expect(toolbar.getByRole('button')).toHaveCount(0);

@@ -19,6 +19,11 @@ export interface WjPdfCommands {
   /** The two turns. On by default. */
   readonly rotation?: boolean;
   /**
+   * The hand that moves the document with the mouse, in the menu. It is not shown where there are only
+   * fingers, which already move it. On by default.
+   */
+  readonly pointerTool?: boolean;
+  /**
    * The tools for the notes, the undo and the redo. Off by default: what the reader writes is lost, if
    * the app does not save it.
    */
@@ -44,6 +49,7 @@ const DEFAULTS: ShownCommands = {
   back: true,
   zoom: true,
   rotation: true,
+  pointerTool: true,
   notes: false,
   fullscreen: true,
   print: true,
@@ -65,6 +71,7 @@ export function shownCommands(
     back: isShown('back'),
     zoom: isShown('zoom'),
     rotation: isShown('rotation'),
+    pointerTool: isShown('pointerTool'),
     notes: isShown('notes'),
     fullscreen: isShown('fullscreen'),
     print: isShown('print'),

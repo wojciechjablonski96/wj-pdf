@@ -50,6 +50,7 @@ export interface WjPdfCommands {
     readonly notes?: boolean;
     readonly openFile?: boolean;
     readonly page?: boolean;
+    readonly pointerTool?: boolean;
     readonly print?: boolean;
     readonly properties?: boolean;
     readonly rotation?: boolean;
@@ -69,6 +70,8 @@ export interface WjPdfConfig {
 
 // @public
 export interface WjPdfDefaults {
+    readonly pageColors?: WjPdfPageColors | null;
+    readonly pointerTool?: WjPdfPointerTool;
     readonly printOptions?: WjPdfPrintOptions;
     readonly textLinks?: boolean;
     readonly zoom?: WjPdfZoom;
@@ -460,6 +463,14 @@ export interface WjPdfOutlineEntry {
 export type WjPdfOutlineStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
 // @public
+export interface WjPdfPageColors {
+    // (undocumented)
+    readonly background: string;
+    // (undocumented)
+    readonly foreground: string;
+}
+
+// @public
 export interface WjPdfPageFailed {
     // (undocumented)
     readonly cause: unknown;
@@ -502,6 +513,9 @@ export interface WjPdfPlace {
     readonly page: number;
     readonly position: number;
 }
+
+// @public
+export type WjPdfPointerTool = 'text' | 'hand';
 
 // @public
 export interface WjPdfPrinted {
@@ -724,6 +738,7 @@ export interface WjPdfTexts {
     readonly goBack: string;
     // (undocumented)
     readonly green: string;
+    readonly handTool: string;
     // (undocumented)
     readonly highlightAll: string;
     readonly highlighted: string;
@@ -1026,6 +1041,7 @@ export class WjPdfViewer {
     readonly notes: WjPdfNotes;
     readonly outline: WjPdfDocumentOutline;
     readonly page: ModelSignal<number>;
+    readonly pageColors: InputSignal<WjPdfPageColors | null | undefined>;
     readonly pageCount: Signal<number>;
     readonly pageFailed: OutputEmitterRef<WjPdfPageFailed>;
     readonly pageLabels: Signal<readonly string[] | null>;
@@ -1034,6 +1050,7 @@ export class WjPdfViewer {
     readonly password: InputSignal<string | null>;
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly place: Signal<WjPdfPlace | null>;
+    readonly pointerTool: ModelSignal<WjPdfPointerTool>;
     print(options?: WjPdfPrintOptions): Promise<boolean>;
     readonly printed: OutputEmitterRef<WjPdfPrinted>;
     readonly printing: Signal<WjPdfPrintProgress | null>;
@@ -1088,6 +1105,16 @@ export class WjPdfViewer {
             "required": false;
             "isSignal": true;
         };
+        "pointerTool": {
+            "alias": "pointerTool";
+            "required": false;
+            "isSignal": true;
+        };
+        "pageColors": {
+            "alias": "pageColors";
+            "required": false;
+            "isSignal": true;
+        };
         "label": {
             "alias": "label";
             "required": false;
@@ -1102,6 +1129,7 @@ export class WjPdfViewer {
         "page": "pageChange";
         "zoom": "zoomChange";
         "rotation": "rotationChange";
+        "pointerTool": "pointerToolChange";
         "loaded": "loaded";
         "failed": "failed";
         "passwordRequired": "passwordRequired";

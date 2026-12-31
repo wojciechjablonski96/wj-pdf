@@ -173,7 +173,7 @@
         (change)="takeFile(picker)"
       />
     }
-    @if (hasFileCommands() || hasPlaceCommands() || shown().rotation) {
+    @if (hasFileCommands() || hasPlaceCommands() || hasViewCommands()) {
       @if (hasFileButtons()) {
         <span class="wj-pdf-toolbar-line wj-pdf-toolbar-wide"></span>
       }
@@ -238,7 +238,7 @@
             <wj-pdf-icon name="info" />{{ texts().properties }}
           </button>
         }
-        @if (hasFileCommands() && (hasPlaceCommands() || shown().rotation)) {
+        @if (hasFileCommands() && (hasPlaceCommands() || hasViewCommands())) {
           <hr class="wj-pdf-toolbar-rule" />
         }
         @if (shown().back) {
@@ -269,7 +269,7 @@
             <wj-pdf-icon name="last" />{{ texts().lastPage }}
           </button>
         }
-        @if (hasPlaceCommands() && shown().rotation) {
+        @if (hasPlaceCommands() && hasViewCommands()) {
           <hr class="wj-pdf-toolbar-rule" />
         }
         @if (shown().rotation) {
@@ -288,6 +288,16 @@
             (click)="rules.turn(270)"
           >
             <wj-pdf-icon name="counterclockwise" />{{ texts().rotateCounterclockwise }}
+          </button>
+        }
+        @if (shown().pointerTool) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-pressed]="rules.isHand()"
+            (click)="closeAfter(rules.toggleHand())"
+          >
+            <wj-pdf-icon name="hand" />{{ texts().handTool }}
           </button>
         }
       </div>

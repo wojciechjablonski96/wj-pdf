@@ -18,6 +18,19 @@
   --window: var(--global--wj-pdf-background, light-dark(#e9e9ee, #1b1b1f));
   --focus-color: var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
   --focus-ring: 2px solid var(--focus-color);
+
+  /* On a page of the colours of the file. */
+  --waiting: #e4e4ea;
+  --message: #595959;
+}
+
+/*
+ * The app has given the colours of the pages. The engine writes the two, paper and ink, and the classes: the
+ * second one when the ink is lighter than the paper.
+ */
+.wj-pdf-coloured {
+  --waiting: color-mix(in srgb, var(--global--wj-pdf-ink) 12%, var(--global--wj-pdf-paper));
+  --message: color-mix(in srgb, var(--global--wj-pdf-ink) 90%, var(--global--wj-pdf-paper));
 }
 
 /* Even the weakest rule wins over the one of the browser for `hidden`. */
@@ -100,6 +113,10 @@
   background: #fff;
 }
 
+:where(.wj-pdf-coloured .wj-pdf-page) {
+  background: var(--global--wj-pdf-paper);
+}
+
 /*
  * The page as the file gives it: its drawing, its notes, its text and its links. It turns about its corner: about
  * its centre there would be half pixels. The engine writes its sides at a zoom of 1.
@@ -147,15 +164,23 @@
 
 /* A page that cannot be drawn is not one that waits: a line goes across it. */
 .wj-pdf-thumbnail-failed::before {
+  --paper: #ececf0;
+  --line: #a0a0aa;
+
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to top left,
-    #ececf0 calc(50% - 0.0625rem),
-    #a0a0aa calc(50% - 0.0625rem) calc(50% + 0.0625rem),
-    #ececf0 calc(50% + 0.0625rem)
+    var(--paper) calc(50% - 0.0625rem),
+    var(--line) calc(50% - 0.0625rem) calc(50% + 0.0625rem),
+    var(--paper) calc(50% + 0.0625rem)
   );
   content: '';
+}
+
+.wj-pdf-coloured.wj-pdf-thumbnail-failed::before {
+  --paper: var(--waiting);
+  --line: color-mix(in srgb, var(--global--wj-pdf-ink) 45%, var(--global--wj-pdf-paper));
 }
 
 /* Only the text over it is selected. */
@@ -183,6 +208,12 @@
 
 .wj-pdf-highlights {
   mix-blend-mode: multiply;
+}
+
+/* On a dark paper nothing would be left of them. */
+.wj-pdf-dark-page .wj-pdf-highlights {
+  opacity: 0.35;
+  mix-blend-mode: normal;
 }
 
 /* Nothing of the letters of the app: they are part of the document. */
@@ -213,7 +244,7 @@
   position: absolute;
   z-index: 3;
 
-  /* On paper, which is white in any scheme. */
+  /* On paper, which is light in any scheme. */
   color-scheme: light;
   outline: var(--focus-ring);
   outline-style: dashed;
@@ -254,6 +285,15 @@
   border-radius: 50%;
   background: #fff;
   content: '';
+}
+
+.wj-pdf-coloured .wj-pdf-note-handle::before {
+  background: var(--global--wj-pdf-paper);
+}
+
+/* What marks something on a dark paper has the light colours of a dark scheme. */
+.wj-pdf-dark-page :is(.wj-pdf-note-frame, .wj-pdf-links) {
+  color-scheme: dark;
 }
 
 /* On a small note, four of them would leave nothing to move it by. */
@@ -422,7 +462,7 @@
   outline: var(--focus-ring);
 }
 
-/* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
+/* In the middle of a page that cannot be drawn, on the paper, which no scheme changes. */
 .wj-pdf-page-message {
   position: absolute;
   inset: 0;
@@ -430,7 +470,7 @@
   place-content: center;
   margin: 0;
   padding: 1rem;
-  color: #595959;
+  color: var(--message);
   font:
     0.875rem / 1.4 system-ui,
     sans-serif;
@@ -443,7 +483,7 @@
  * never blinks. `transform` does not paint again at each frame, while pdf.js works.
  */
 .wj-pdf-waiting::before {
-  --light: var(--global--wj-pdf-page-waiting-color, #e4e4ea);
+  --light: var(--global--wj-pdf-page-waiting-color, var(--waiting));
 
   position: absolute;
   inset: 0;
@@ -453,7 +493,7 @@
   pointer-events: none;
   content: '';
 
-  /* On the paper, which is white in any scheme. */
+  /* On the paper, which no scheme changes. */
   color-scheme: light;
 }
 
@@ -514,6 +554,22 @@
   /* The colour of the selection goes on the paper, and leaves the letters dark. */
   color-scheme: light;
   mix-blend-mode: multiply;
+
+  --selection: rgb(59 91 169 / 30%);
+  --hit: rgb(255 205 60 / 65%);
+  --current-hit: rgb(255 140 0 / 80%);
+  --current-hit-line: rgb(140 50 0);
+}
+
+/* On a dark paper the colours go over the letters, which stay light enough to be read. */
+.wj-pdf-dark-page .wj-pdf-text {
+  --selection: rgb(120 150 230 / 35%);
+  --hit: rgb(255 205 60 / 35%);
+  --current-hit: rgb(255 140 0 / 35%);
+  --current-hit-line: var(--global--wj-pdf-ink);
+
+  color-scheme: dark;
+  mix-blend-mode: normal;
 }
 
 .wj-pdf-text[data-main-rotation='90'] {
@@ -570,6 +626,20 @@
   user-select: none;
 }
 
+/* The hand that moves the document. The links and the notes keep their own pointers. */
+.wj-pdf-hand {
+  cursor: grab;
+}
+
+.wj-pdf-holding,
+.wj-pdf-holding * {
+  cursor: grabbing;
+}
+
+.wj-pdf-hand .wj-pdf-text > * {
+  cursor: inherit;
+}
+
 /* The text of the whole document is being read for a copy. */
 .wj-pdf-scroller.wj-pdf-copying,
 .wj-pdf-scroller.wj-pdf-copying * {
@@ -584,7 +654,7 @@
 
 .wj-pdf-text ::selection {
   color: transparent;
-  background: var(--global--wj-pdf-selection-background, rgb(59 91 169 / 30%));
+  background: var(--global--wj-pdf-selection-background, var(--selection));
 }
 
 /*
@@ -593,14 +663,14 @@
  */
 .wj-pdf-text ::highlight(wj-pdf-hit) {
   color: transparent;
-  background-color: var(--global--wj-pdf-hit-background, rgb(255 205 60 / 65%));
+  background-color: var(--global--wj-pdf-hit-background, var(--hit));
 }
 
 .wj-pdf-text ::highlight(wj-pdf-current-hit) {
   color: transparent;
-  background-color: var(--global--wj-pdf-current-hit-background, rgb(255 140 0 / 80%));
+  background-color: var(--global--wj-pdf-current-hit-background, var(--current-hit));
   text-decoration: underline 0.125rem
-    var(--global--wj-pdf-current-hit-underline-color, rgb(140 50 0));
+    var(--global--wj-pdf-current-hit-underline-color, var(--current-hit-line));
 }
 
 /*
@@ -616,7 +686,7 @@
   pointer-events: none;
   user-select: none;
 
-  /* On the paper, which is white in any scheme. */
+  /* On the paper, which is light in any scheme. */
   color-scheme: light;
 }
 
@@ -754,8 +824,20 @@
   stroke-linejoin: round;
 }
 
+/* What has the colours of the file takes those of the app, if there are any. */
+.wj-pdf-sheet > canvas,
+.wj-pdf-thumbnail > div > canvas,
+.wj-pdf-notes:not(.wj-pdf-highlights),
+.wj-pdf-line,
+.wj-pdf-note-paper {
+  filter: var(--global--wj-pdf-filter);
+}
+
 .wj-pdf-links > a:hover > span {
-  background: var(--global--wj-pdf-link-hover-background, rgb(59 91 169 / 12%));
+  background: var(
+    --global--wj-pdf-link-hover-background,
+    light-dark(rgb(59 91 169 / 12%), rgb(169 192 245 / 20%))
+  );
 }
 
 /* The ring is around each area: that of the browser would be around all of them together. */

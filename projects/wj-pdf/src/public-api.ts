@@ -13,6 +13,8 @@ export type { WjPdfAttachment } from './core/attachments';
 export type { WjPdfFileLayer, WjPdfFileLayerEntry, WjPdfFileLayerGroup } from './core/file-layers';
 export type { WjPdfFileProperties } from './core/file-properties';
 export type { WjPdfFileSignature } from './core/file-signatures';
+export type { WjPdfPointerTool } from './core/hand-tool';
+export type { WjPdfPageColors } from './core/page-colors';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
 export type {
   WjPdfDrawing,

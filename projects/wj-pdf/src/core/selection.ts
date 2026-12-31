@@ -25,6 +25,8 @@ export interface SelectionOptions {
   readonly changed: (pages: PageRange) => void;
   /** A copy was made without the text of this many pages. */
   readonly missing: (count: number) => void;
+  /** Whether a drag of this pointer selects. */
+  readonly canDrag: (event: PointerEvent) => boolean;
   /** In the event of a copy of the whole document, which has the text of the mounted pages. */
   readonly allCopied: (first: SelectedText) => void;
 }
@@ -47,7 +49,11 @@ export function isOnNoteBar(target: EventTarget | null): boolean {
  * Without the class, the browser selects up to the end of the page over each blank, and back at the
  * next line: the selection flashes.
  */
-function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
+function followDrag(
+  scroller: HTMLElement,
+  canDrag: (event: PointerEvent) => boolean,
+  signal: AbortSignal,
+): void {
   let isDown = false;
   let isOverText = false;
 
@@ -69,6 +75,7 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
     // A menu can swallow the end of the last one.
     end();
     isDown =
+      canDrag(event) &&
       isPrimary &&
       button === 0 &&
       target instanceof Node &&
@@ -101,7 +108,7 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
 
 /** Follows the selection of the browser in a viewer, and writes the copied text. Returns what stops it. */
 export function followSelection(scroller: HTMLElement, options: SelectionOptions): () => void {
-  const { hosts, pageCount, changed, missing, allCopied } = options;
+  const { hosts, pageCount, changed, missing, canDrag, allCopied } = options;
   const stop = new AbortController();
   const { signal } = stop;
 
@@ -145,7 +152,7 @@ export function followSelection(scroller: HTMLElement, options: SelectionOptions
   scroller.addEventListener('copy', copied, { signal });
   scroller.addEventListener('keydown', pressed, { signal });
   document.addEventListener('selectionchange', moved, { signal });
-  followDrag(scroller, signal);
+  followDrag(scroller, canDrag, signal);
   followWayOut(() => scroller.classList.contains(SELECTING_CLASS), signal);
   return () => stop.abort();
 }

@@ -56,6 +56,18 @@ async function printed(viewer: ViewerPage, options?: HostPrintOptions): Promise<
   return pictures;
 }
 
+test('a print has the colours of the file, whatever those of the screen are', async ({
+  viewer,
+}) => {
+  const pageColors = { background: 'white', foreground: 'red' };
+  await viewer.read({ src: SMALL, pageColors });
+  const pictures = await printed(viewer);
+  expect(pictures).toHaveLength(3);
+  for (const picture of pictures) {
+    expect(picture).toMatchObject({ hasInk: true, hasRed: false });
+  }
+});
+
 const sizesOf = (pictures: Picture[]) => pictures.map(({ width, height }) => [width, height]);
 
 test('all the pages go on paper, each of its size, whatever is on the screen', async ({
