@@ -1,5 +1,18 @@
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
+/**
+ * pdf.js can also leave the answer of the server unhandled, when its worker is late (#76). Only the page
+ * can tell it from others: Chromium gives the test no more than the name of its class, made short.
+ */
+function passOverMissingFile(): void {
+  addEventListener('unhandledrejection', (event) => {
+    const { name, message } = Object(event.reason) as { name?: unknown; message?: unknown };
+    if (name === 'ResponseException' && /\/missing\.pdf"/.test(String(message))) {
+      event.preventDefault();
+    }
+  });
+}
+
 /** An example, open in a browser. */
 export class ExamplePage {
   /** Errors of the console and of the page, and files that are missing. */
@@ -23,15 +36,7 @@ export class ExamplePage {
         this.problems.push(`${response.status()} ${response.url()}`);
       }
     });
-    page.on('pageerror', (error) => {
-      // pdf.js can also leave the answer of the server unhandled, when its worker is late (#76). WebKit
-      // writes the name of the error first.
-      if (
-        !/^(ResponseException: )?Unexpected server response .*\/missing\.pdf"/.test(error.message)
-      ) {
-        this.problems.push(error.message);
-      }
-    });
+    page.on('pageerror', (error) => this.problems.push(error.message));
     page.on('request', (request) => {
       const url = request.url();
       if (!/^(blob|data):/.test(url) && !url.startsWith(folder)) this.strangers.push(url);
@@ -63,6 +68,7 @@ export class ExamplePage {
 export const test = base.extend<{ example: ExamplePage }>({
   example: async ({ page, baseURL }, use) => {
     if (!baseURL) throw new Error('The configuration has no address');
+    await page.addInitScript(passOverMissingFile);
     const example = new ExamplePage(page, baseURL);
     await use(example);
     expect(example.problems).toEqual([]);
