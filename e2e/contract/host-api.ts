@@ -1,6 +1,9 @@
 export type HostZoom = number | 'page-width' | 'page-fit';
 export type HostRotation = 0 | 90 | 180 | 270;
 
+/** The tabs of the side panel. */
+export type HostTab = 'thumbnails' | 'outline';
+
 /** The groups of commands of the toolbar. */
 export interface HostCommands {
   readonly sidePanel?: boolean;
@@ -34,8 +37,11 @@ export interface HostInputs {
   readonly fullscreen?: boolean;
   /** Whether the search bar of this toolbar is open. */
   readonly searchOpen?: boolean;
-  /** Whether the app has the outline beside the viewer. The button of the toolbar changes it too. */
+  /** Whether the app has the side panel beside the viewer. The button of the toolbar changes it too. */
   readonly sidePanelOpen?: boolean;
+  /** The tabs of this panel, and the one that is shown. */
+  readonly tabs?: readonly HostTab[];
+  readonly tab?: HostTab;
   /** How many thumbnails the app has beside the viewer, from page 1, in elements of its own. */
   readonly thumbnails?: number;
 }
@@ -79,6 +85,7 @@ export interface HostState {
   /** `current` is the title of the entry of the current page. */
   readonly outline: { readonly status: string; readonly current: string | null };
   readonly sidePanelOpen: boolean;
+  readonly tab: HostTab;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
    * `passwordRequired` its `reason`, for `pageFailed` its `page`. Those of the toolbar are here too: for
@@ -89,7 +96,8 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom`, `rotation`, `searchOpen` and `sidePanelOpen` both ways. The address has what is decided once for the whole app: with
+ * `zoom`, `rotation`, `searchOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
+ * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * and `commands` are those of the toolbar, in JSON. A file that the reader opens from the toolbar goes
  * to the viewer.

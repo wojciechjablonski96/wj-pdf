@@ -9,7 +9,6 @@ import {
   inject,
   Injector,
   input,
-  LOCALE_ID,
   model,
   output,
   untracked,
@@ -23,6 +22,7 @@ import { FullScreen } from '../core/full-screen';
 import { SearchRules } from '../core/search-rules';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
+import { injectLocale } from './locale';
 import { WJ_PDF_CONFIG } from './provide';
 import { SearchBar } from './search-bar';
 import { injectTexts, readIn } from './texts';
@@ -67,7 +67,7 @@ export class WjPdfToolbar {
   readonly searchOpen = model(false);
   /**
    * Whether the panel of the app is open, as the button of the command `sidePanel` shows. The toolbar
-   * has no panel: the app shows its own, such as a `<wj-pdf-outline>`, while this is `true`.
+   * has no panel: the app shows its own, such as a `<wj-pdf-side-panel>`, while this is `true`.
    */
   readonly sidePanelOpen = model(false);
 
@@ -80,8 +80,7 @@ export class WjPdfToolbar {
   private readonly destroyRef = inject(DestroyRef);
   // The viewer already says what to do when it is missing.
   private readonly config = inject(WJ_PDF_CONFIG, { optional: true });
-  // Angular takes "en_US" too, and the browser does not.
-  private readonly locale = inject(LOCALE_ID).replaceAll('_', '-');
+  private readonly locale = injectLocale();
   private readonly numbers = new Intl.NumberFormat(this.locale);
   private readonly percentages = new Intl.NumberFormat(this.locale, { style: 'percent' });
 

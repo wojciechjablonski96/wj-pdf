@@ -48,7 +48,11 @@ export interface WjPdfTexts {
   readonly closeSearch: string;
   /** The button that opens and closes the panel of the app, beside the pages. */
   readonly sidePanel: string;
-  /** The name of the outline, for screen readers. */
+  /** The name of the list of thumbnails, and of its tab. */
+  readonly thumbnails: string;
+  /** The name of a thumbnail, for screen readers. */
+  readonly thumbnail: (page: string) => string;
+  /** The name of the outline, and of its tab. */
   readonly outline: string;
   readonly noOutline: string;
   readonly outlineFailed: string;
@@ -90,6 +94,8 @@ const ENGLISH: WjPdfTexts = {
   wholeWord: 'Whole words',
   closeSearch: 'Close the search',
   sidePanel: 'Side panel',
+  thumbnails: 'Pages',
+  thumbnail: (page) => `Page ${page}`,
   outline: 'Outline',
   noOutline: 'This document has no outline',
   outlineFailed: 'The outline cannot be read',

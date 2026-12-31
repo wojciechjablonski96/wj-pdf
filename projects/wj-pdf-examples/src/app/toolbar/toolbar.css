@@ -20,7 +20,7 @@ wj-pdf-viewer {
 }
 
 @media (width < 40rem) {
-  wj-pdf-outline {
+  wj-pdf-side-panel {
     position: absolute;
     inset-block: 0;
     z-index: 1;

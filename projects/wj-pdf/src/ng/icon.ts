@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  ViewEncapsulation,
+} from '@angular/core';
 
 import { ICONS, type IconName } from '../core/icons';
 
@@ -6,6 +12,9 @@ import { ICONS, type IconName } from '../core/icons';
 @Component({
   selector: 'wj-pdf-icon',
   templateUrl: './icon.html',
+  styleUrl: '../core/icon.css',
+  // The styles are shared with the icons of the other frameworks, and use class names only.
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Icon {

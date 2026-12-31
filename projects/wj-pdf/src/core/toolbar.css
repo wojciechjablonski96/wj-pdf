@@ -288,17 +288,6 @@
   inset-inline-end: 8px;
 }
 
-.wj-pdf-icon {
-  display: block;
-  inline-size: 20px;
-  block-size: 20px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Over the lower edge, so that the pages do not move. */
 .wj-pdf-toolbar-progress {
   position: absolute;

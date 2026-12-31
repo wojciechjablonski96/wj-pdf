@@ -9,13 +9,14 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
-  WjPdfOutline,
+  WjPdfSidePanel,
   WjPdfToolbar,
   WjPdfViewer,
   type WjPdfCommands,
   type WjPdfError,
   type WjPdfPasswordRequest,
   type WjPdfRotation,
+  type WjPdfSidePanelTab,
   type WjPdfSource,
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
@@ -38,13 +39,15 @@ const DEFAULTS: Required<HostInputs> = {
   fullscreen: false,
   searchOpen: false,
   sidePanelOpen: false,
+  tabs: ['thumbnails', 'outline'],
+  tab: 'thumbnails',
   thumbnails: 0,
 };
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
 @Component({
   selector: 'host-root',
-  imports: [WjPdfOutline, WjPdfToolbar, WjPdfViewer],
+  imports: [WjPdfSidePanel, WjPdfToolbar, WjPdfViewer],
   templateUrl: './host.html',
   styleUrl: './host.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +66,8 @@ export class Host implements HostApi {
   protected readonly fullscreenElement = signal<HTMLElement | null>(null);
   protected readonly searchOpen = signal(false);
   protected readonly sidePanelOpen = signal(false);
+  protected readonly tabs = signal<readonly WjPdfSidePanelTab[]>([]);
+  protected readonly tab = signal<WjPdfSidePanelTab>('thumbnails');
   /** The pages. */
   protected readonly thumbnails = signal<readonly number[]>([]);
 
@@ -96,6 +101,7 @@ export class Host implements HostApi {
     const { password, page, zoom, rotation, wheelZoom, thumbnails } = inputs;
     void this.setSource(inputs);
     this.setToolbar(inputs);
+    this.setPanel(inputs);
     if (password !== undefined) this.password.set(password);
     if (page !== undefined) this.page.set(page);
     if (zoom !== undefined) this.zoom.set(zoom);
@@ -137,6 +143,7 @@ export class Host implements HostApi {
         current: viewer?.outline.current()?.title ?? null,
       },
       sidePanelOpen: this.sidePanelOpen(),
+      tab: this.tab(),
       outputs: this.outputs,
     };
   }
@@ -210,12 +217,17 @@ export class Host implements HostApi {
   }
 
   private setToolbar(inputs: HostInputs): void {
-    const { toolbar, commands, fileName, fullscreen, searchOpen, sidePanelOpen } = inputs;
+    const { toolbar, commands, fileName, fullscreen, searchOpen } = inputs;
     if (toolbar !== undefined) this.hasToolbar.set(toolbar);
     if (commands !== undefined) this.commands.set(commands);
     if (fileName !== undefined) this.fileName.set(fileName);
     if (searchOpen !== undefined) this.searchOpen.set(searchOpen);
-    if (sidePanelOpen !== undefined) this.sidePanelOpen.set(sidePanelOpen);
     if (fullscreen !== undefined) this.fullscreenElement.set(fullscreen ? this.element : null);
+  }
+
+  private setPanel({ sidePanelOpen, tabs, tab }: HostInputs): void {
+    if (sidePanelOpen !== undefined) this.sidePanelOpen.set(sidePanelOpen);
+    if (tabs !== undefined) this.tabs.set(tabs);
+    if (tab !== undefined) this.tab.set(tab);
   }
 }

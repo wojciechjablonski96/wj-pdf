@@ -31,7 +31,7 @@
   />
   <div class="row">
     @if (isPanelOpen()) {
-      <wj-pdf-outline [viewer]="viewer" />
+      <wj-pdf-side-panel [viewer]="viewer" [(tab)]="tab" />
     }
     <wj-pdf-viewer
       #viewer

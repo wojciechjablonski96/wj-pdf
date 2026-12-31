@@ -233,7 +233,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
 test('the button of the side panel and the app open and close it', async ({ page, viewer }) => {
   await viewer.start({ commands: { sidePanel: true } });
   await viewer.read({ src: OUTLINE, toolbar: true });
-  const panel = page.locator('.wj-pdf-outline');
+  const panel = page.locator('.wj-pdf-side-panel');
   await expect(button(page, 'Side panel')).toHaveAttribute('aria-expanded', 'false');
   await button(page, 'Side panel').click();
   await expect(panel).toBeVisible();

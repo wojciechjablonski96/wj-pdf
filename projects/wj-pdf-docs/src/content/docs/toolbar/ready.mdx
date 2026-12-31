@@ -56,13 +56,13 @@ Without the commands for the zoom, the reader still zooms with Ctrl and the whee
 
 ## The side panel
 
-With `{ sidePanel: true }` the first button opens and closes a panel, which is of the app: the toolbar only says whether it is wanted, with `[(sidePanelOpen)]`. It is made for the [outline](../../reading/outline/), and the panel can have anything else.
+With `{ sidePanel: true }` the first button opens and closes a panel, which is of the app: the toolbar only says whether it is wanted, with `[(sidePanelOpen)]`. `<wj-pdf-side-panel>` is one ready to use, with the [thumbnails](../../reading/thumbnails/) and the [outline](../../reading/outline/) in two tabs; the button works with any other too.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ sidePanel: true }" [(sidePanelOpen)]="isPanelOpen" />
 <div class="row">
   @if (isPanelOpen()) {
-    <wj-pdf-outline [viewer]="viewer" />
+    <wj-pdf-side-panel [viewer]="viewer" [(tab)]="tab" />
   }
   <wj-pdf-viewer #viewer src="/report.pdf" />
 </div>
@@ -80,7 +80,12 @@ wj-pdf-viewer {
 }
 ```
 
-On a small screen there is no space for both: the example above puts the panel over the pages there.
+- **`[tabs]`** says which tabs there are, and in which order: `['outline']`, for example. With one there is no choice, so no buttons. Tabs of your own are not possible: for those, make a panel with `<wj-pdf-thumbnails>` and `<wj-pdf-outline>` in it.
+- **`[(tab)]`** is the tab that is shown, `'thumbnails'` at the start. Keep it in your app, as above, and the panel opens again on the same one.
+- **`[(openEntries)]`** is that of the [outline](../../reading/outline/#open-and-closed-branches).
+- The tabs are one stop of the keyboard: the arrows left and right, `Home` and `End` go from one to the other.
+
+It takes the height that the app gives, and is 240 px wide until a rule of yours says otherwise. On a small screen there is no space for both: the example above puts the panel over the pages there.
 
 ## The search bar
 

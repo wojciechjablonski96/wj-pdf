@@ -1,0 +1,118 @@
+/*
+ * The look of the list of thumbnails. As in viewer.css, the `--wj-pdf-*` properties are of the app: they
+ * are only read, each in one place, and `--global--` keeps them out of a namespace.
+ */
+
+/* The app decides the size and the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-thumbnails) {
+  box-sizing: border-box;
+
+  /* In a row, it is the viewer that takes the space that is left. */
+  flex: none;
+  inline-size: 240px;
+}
+
+/* Even the weakest rule wins over the one of the browser for `hidden`. */
+:where(.wj-pdf-thumbnails:not([hidden])) {
+  display: block;
+}
+
+.wj-pdf-thumbnails {
+  --accent: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+
+  /*
+   * Its rows give it no height: without one from the app it would be as high as all of them, and each of
+   * them would be drawn.
+   */
+  contain: size;
+  overflow: hidden auto;
+
+  /* The list says where it is by itself, when its rows change. */
+  overflow-anchor: none;
+
+  /* The keys and the wheel must not scroll the app after the last row. */
+  overscroll-behavior: contain;
+
+  /* The rows must not get narrower, and so lower, because of a scrollbar that they need no more. */
+  scrollbar-gutter: stable;
+  border-inline-end: 1px solid
+    var(--global--wj-pdf-panel-border-color, light-dark(#cfcfd8, #4a4a55));
+  background: var(--global--wj-pdf-panel-background, light-dark(#f9f9fb, #2b2a33));
+  color: var(--global--wj-pdf-panel-color, light-dark(#1b1b1f, #ececf1));
+}
+
+.wj-pdf-thumbnails:focus-visible {
+  outline: var(--accent);
+  outline-offset: -2px;
+}
+
+.wj-pdf-thumbnails-list {
+  position: relative;
+}
+
+/* All have the same height, which is measured: the space between them is inside. */
+.wj-pdf-thumbnails-row {
+  position: absolute;
+  inset-inline: 0;
+  padding-block: 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.wj-pdf-thumbnails-frame {
+  box-sizing: border-box;
+  inline-size: min(var(--global--wj-pdf-thumbnail-width, 110px) + 14px, 100%);
+  margin-inline: auto;
+  padding: 7px 7px 4px;
+  border-radius: 4px;
+  line-height: 20px;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .wj-pdf-thumbnails-row:hover > .wj-pdf-thumbnails-frame {
+    background: var(--global--wj-pdf-panel-hover-background, light-dark(#0000000f, #ffffff17));
+  }
+}
+
+.wj-pdf-thumbnails-row[aria-current] > .wj-pdf-thumbnails-frame {
+  background: var(--global--wj-pdf-panel-active-background, light-dark(#dbe3f6, #3a4668));
+}
+
+.wj-pdf-thumbnails-row:focus-visible > .wj-pdf-thumbnails-frame {
+  outline: var(--accent);
+}
+
+/* It has the shape of page 1, and the other pages are in the middle of it. */
+.wj-pdf-thumbnails-box {
+  display: grid;
+  place-items: center;
+  margin-block-end: 4px;
+}
+
+.wj-pdf-thumbnails-paper {
+  /* The drawing follows the round corners. */
+  overflow: clip;
+  outline: 1px solid var(--global--wj-pdf-page-border-color, light-dark(#0000001a, #ffffff1f));
+  border-radius: var(--global--wj-pdf-page-border-radius, 2px);
+  background: #fff;
+  box-shadow: var(
+    --global--wj-pdf-page-shadow,
+    0 1px 2px light-dark(#0000001f, #0009),
+    0 6px 16px light-dark(#00000014, #0006)
+  );
+
+  /* Paper is white for everybody. */
+  forced-color-adjust: none;
+}
+
+/* The background alone would not be enough for everyone. */
+.wj-pdf-thumbnails-row[aria-current] .wj-pdf-thumbnails-paper {
+  outline: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .wj-pdf-thumbnails-row[aria-current] .wj-pdf-thumbnails-paper {
+    outline-color: Highlight;
+  }
+}

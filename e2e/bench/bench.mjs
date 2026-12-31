@@ -15,8 +15,8 @@ const DOCUMENTS = ['/fixtures/heavy.pdf', '/fixtures/text.pdf'];
 /** In 500 pages, ten have the needle. */
 const SEARCHED = '/fixtures/mixed.pdf';
 const WINDOW = { width: 1000, height: 900 };
-/** As many as are in view, in a column of the host that is this wide. */
-const THUMBNAILS = { count: 6, width: 156 };
+/** The side panel, which opens on the thumbnails. */
+const PANEL_WIDTH = 240;
 /** What is left by 16 px on each side, and by a scrollbar of 15 px. */
 const PAGE_WIDTH = WINDOW.width - 2 * 16 - 15;
 const VIEWERS = [
@@ -39,14 +39,14 @@ const median = (values) => sorted(values)[values.length >> 1];
  * Runs in the page before the app: opens the document at once, looks for the query if there is one, and
  * waits for the first dark pixel on a page of the viewer.
  */
-function openAndWatch({ src, query, thumbnails }) {
+function openAndWatch({ src, query, sidePanelOpen }) {
   let app;
   Object.defineProperty(window, 'host', {
     configurable: true,
     get: () => app,
     set(host) {
       app = host;
-      host.open({ src, thumbnails });
+      host.open({ src, sidePanelOpen });
       // The framework adds the viewer a moment later.
       const asking = setInterval(() => {
         if (query) host.search({ query });
@@ -118,13 +118,13 @@ async function ready(port, src) {
 
 /** Opens the document in a new context, and gives the page to `measure` after the first ink. */
 async function withDocument(setting, { port }, measure) {
-  const { browser, src, renderWorker, query, thumbnails = 0 } = setting;
-  const width = WINDOW.width + (thumbnails ? THUMBNAILS.width : 0);
+  const { browser, src, renderWorker, query, sidePanelOpen = false } = setting;
+  const width = WINDOW.width + (sidePanelOpen ? PANEL_WIDTH : 0);
   const context = await browser.newContext({ viewport: { ...WINDOW, width } });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  await page.addInitScript(openAndWatch, { src, query, thumbnails });
+  await page.addInitScript(openAndWatch, { src, query, sidePanelOpen });
   await page.goto(`http://localhost:${port}/?renderWorker=${renderWorker}`);
   let result;
   try {
@@ -264,8 +264,8 @@ async function measureThumbnails(browser) {
   ];
   for (const src of [...DOCUMENTS, SEARCHED]) {
     for (const renderWorker of [true, false]) {
-      const settings = [THUMBNAILS.count, 0].map((thumbnails) => ({
-        ...{ browser, src, renderWorker, thumbnails },
+      const settings = [true, false].map((sidePanelOpen) => ({
+        ...{ browser, src, renderWorker, sidePanelOpen },
       }));
       const runs = await runsOf(INK_RUNS, settings, measure);
       console.log(`\n${src}, render worker ${renderWorker ? 'on' : 'off'}, medians in ms`);

@@ -1,9 +1,10 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
 import {
-  WjPdfOutline,
+  WjPdfSidePanel,
   WjPdfToolbar,
   WjPdfViewer,
   type WjPdfCommands,
+  type WjPdfSidePanelTab,
   type WjPdfSource,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
@@ -11,7 +12,7 @@ import { Language } from './language';
 
 @Component({
   selector: 'example-toolbar',
-  imports: [WjPdfOutline, WjPdfToolbar, WjPdfViewer],
+  imports: [WjPdfSidePanel, WjPdfToolbar, WjPdfViewer],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.css',
   host: {
@@ -25,6 +26,8 @@ export class Toolbar {
   protected readonly fileName = signal<string | null>(null);
   protected readonly message = signal('');
   protected readonly isPanelOpen = signal(false);
+  /** Kept here, so the panel opens again on the same tab. */
+  protected readonly tab = signal<WjPdfSidePanelTab>('thumbnails');
   protected readonly commands = signal<Required<WjPdfCommands>>({
     sidePanel: true,
     search: true,

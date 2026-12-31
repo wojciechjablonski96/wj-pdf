@@ -1,11 +1,11 @@
 ---
 title: Colours and shapes
-description: The CSS properties of the viewer, of its toolbar and of its outline, light and dark.
+description: The CSS properties of the viewer, of its toolbar and of its side panel, light and dark.
 ---
 
 import Example from '../../../components/Example.astro';
 
-The look is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest with CSS properties, on the viewer, on the toolbar, on the outline, or on any parent of them.
+The look is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest with CSS properties, on the viewer, on the toolbar, on the side panel, or on any parent of them.
 
 <Example name="look" title="A document in three looks, light and dark" />
 
@@ -47,15 +47,18 @@ A colour can have two values, for light and for dark: `light-dark(#dfe8df, #1621
 | `--wj-pdf-toolbar-field-background`  | The page field and the zoom list                                  | `#fff`, `#1f1f26`        |
 | `--wj-pdf-progress-color`            | The line that shows how much of the document has arrived          | `#3b5ba9`, `#a9c0f5`     |
 
-## The outline
+## The side panel
+
+They are for the panel, and for the thumbnails and the outline also without it. The papers of the thumbnails have the edge, the corners and the shadow of the pages, which are among the properties of the viewer: set those on a parent of both.
 
 | Property                           | What it changes                            | Default, light and dark  |
 | :--------------------------------- | :----------------------------------------- | :----------------------- |
 | `--wj-pdf-panel-background`        | The panel                                  | `#f9f9fb`, `#2b2a33`     |
-| `--wj-pdf-panel-color`             | Its texts and its arrows                   | `#1b1b1f`, `#ececf1`     |
+| `--wj-pdf-panel-color`             | Its texts, its icons and its arrows        | `#1b1b1f`, `#ececf1`     |
 | `--wj-pdf-panel-border-color`      | Its edge towards the pages                 | `#cfcfd8`, `#4a4a55`     |
-| `--wj-pdf-panel-hover-background`  | A row, or its arrow, under the pointer     | `#0000000f`, `#ffffff17` |
-| `--wj-pdf-panel-active-background` | The row of the place where the reader is   | `#dbe3f6`, `#3a4668`     |
+| `--wj-pdf-panel-hover-background`  | A row, an arrow or a tab under the pointer | `#0000000f`, `#ffffff17` |
+| `--wj-pdf-panel-active-background` | The row where the reader is, the open tab  | `#dbe3f6`, `#3a4668`     |
+| `--wj-pdf-thumbnail-width`         | The width of a thumbnail                   | `110px`                  |
 
 ## The colours of the system
 

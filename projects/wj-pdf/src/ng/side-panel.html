@@ -1,0 +1,42 @@
+@if (shown().length > 1) {
+  <div class="wj-pdf-side-panel-tabs" role="tablist" [attr.aria-label]="texts().sidePanel">
+    @for (each of shown(); track each) {
+      <button
+        #button
+        class="wj-pdf-side-panel-tab"
+        role="tab"
+        type="button"
+        [attr.aria-controls]="idOf(each)"
+        [attr.aria-label]="texts()[each]"
+        [attr.aria-selected]="each === chosen()"
+        [id]="`${idOf(each)}-tab`"
+        [tabindex]="each === chosen() ? 0 : -1"
+        [title]="texts()[each]"
+        (click)="tab.set(each)"
+        (keydown)="press($event)"
+      >
+        <wj-pdf-icon [name]="each" />
+      </button>
+    }
+  </div>
+}
+@for (each of shown(); track each) {
+  <div
+    #content
+    class="wj-pdf-side-panel-content"
+    [attr.aria-labelledby]="$count > 1 ? `${idOf(each)}-tab` : null"
+    [attr.role]="$count > 1 ? 'tabpanel' : null"
+    [attr.tabindex]="$count > 1 && isEmpty(each) ? 0 : null"
+    [hidden]="each !== chosen()"
+    [id]="idOf(each)"
+  >
+    @switch (each) {
+      @case ('thumbnails') {
+        <wj-pdf-thumbnails [viewer]="viewer()" />
+      }
+      @case ('outline') {
+        <wj-pdf-outline [viewer]="viewer()" [(openEntries)]="openEntries" />
+      }
+    }
+  </div>
+}

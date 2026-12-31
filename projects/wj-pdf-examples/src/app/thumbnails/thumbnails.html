@@ -1,0 +1,17 @@
+<div class="example-bar">
+  <label>
+    Size
+    <input
+      #size
+      max="200"
+      min="60"
+      type="range"
+      [value]="width()"
+      (input)="width.set(size.valueAsNumber)"
+    />
+  </label>
+</div>
+<div class="row">
+  <wj-pdf-thumbnails [style.--wj-pdf-thumbnail-width.px]="width()" [viewer]="viewer" />
+  <wj-pdf-viewer #viewer src="sample.pdf" />
+</div>

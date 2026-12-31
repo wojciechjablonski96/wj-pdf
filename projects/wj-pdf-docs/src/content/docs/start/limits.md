@@ -7,7 +7,7 @@ description: What is not there yet, what to know before you choose the viewer, a
 
 | What                                                                              | When it is planned |
 | :-------------------------------------------------------------------------------- | :----------------- |
-| Thumbnails, more for the keyboard and screen readers                              | 0.2                |
+| More for the keyboard and screen readers                                          | 0.2                |
 | Notes of the reader over the pages, in layers that can be saved and applied again | 0.3                |
 | Printing, forms, two pages side by side, attachments, properties of the file      | 0.4                |
 | Server-side rendering, texts written from right to left in selection and search   | 1.0                |

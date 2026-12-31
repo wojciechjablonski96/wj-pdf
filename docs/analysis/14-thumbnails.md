@@ -117,7 +117,8 @@ drawThumbnail(page: number, host: HTMLElement): () => void;
 - **The width of the box is a CSS property, `--wj-pdf-thumbnail-width`**, 110 px, never more than the list. No input: it is a matter of look, as the width of the panel.
 - **The height of a row is measured** on a row that exists, with a `ResizeObserver`: the number follows the font of the app and the spacing that the reader wants. Until the first one is measured there is only that one.
 - In the DOM there are the rows in the window, one on each side, and the one of the `Tab` stop, wherever it is. The latter is not drawn when it is out of the window.
-- When the height of the rows changes, the row at the top stays the same.
+- When the height of the rows changes, the row at the top stays the same, or the marked one stays in the window if it was in it.
+- **The rows give no height to the list** (`contain: size`). Without a height from the app it would be as high as all of them, and it would draw the whole document.
 - Browsers limit the height of an element, Firefox to about 17 million pixels: 90,000 pages of A4 at 110 px. Beyond it the last rows cannot be reached there by scrolling. The viewer itself has this limit much earlier.
 
 ### N5. The mark, and how the list follows
@@ -170,7 +171,7 @@ readonly openEntries = model<ReadonlySet<WjPdfOutlineEntry> | null>(null);
 - **Notes (0.3), attachments and layers of the file (0.4) will be other names.** From 1.0, the type may grow in a minor version, and the default of `tabs` may not: an app that only updates sees the same panel. An app that must have a tab of its own makes its panel.
 - Two buttons with an icon, as in the mock, 32 px each, with a name and a tooltip, in a `role="tablist"` with a name. The `tabpanel` is named by its tab, and gets `tabindex="0"` when nothing in it can have the focus. The ids are different for each panel.
 - Left, Right, `Home` and `End` move between the tabs, go round at the ends, and choose at once.
-- If the app changes `tab` while the focus is in the content, the focus goes to the button of the new tab.
+- If the app changes `tab` while the focus is in the content, or takes away the tab that has it, the focus goes to the button of the tab that is shown. Without buttons it goes to the panel.
 - **The tab that is not chosen stays in the DOM, with `hidden`**, so the open branches remain. By O7 and N8, a list that is not seen reads and draws nothing.
 - The width is 240 px, as that of the outline, and any rule of the app wins over it. In the panel the lists are as wide as it is, and have no border of their own.
 
@@ -180,7 +181,7 @@ readonly openEntries = model<ReadonlySet<WjPdfOutlineEntry> | null>(null);
 
 ### N9. Look and texts
 
-- The colours are the `--wj-pdf-panel-*` of O8. The paper has the border and the shadow of the pages. With forced colours the mark is a `Highlight` border around the paper, and the focus a ring around the row.
+- The colours are the `--wj-pdf-panel-*` of O8. The paper has the border, the round corners and the shadow of the pages, from the same `--wj-pdf-page-*`. The chosen tab has a line under its icon too, so that it does not depend on a background alone. The width of a thumbnail is `--wj-pdf-thumbnail-width`, 110 px. With forced colours the mark is a `Highlight` border around the paper, and the focus a ring around the row.
 - A row that waits is a white paper with its number: no moving picture for each one.
 - New texts. The numbers are already written for the reader, as in the others:
 
@@ -232,6 +233,19 @@ Measured on 30 December 2026 in Chromium on Windows, medians of 15 runs, six thu
 | `mixed.pdf` | off           | 1.05      | 1.05                   | 1.00               | 1.00                  |
 
 The first ink is within its limit of 1.10 everywhere. The other three have no limit.
+
+Measured again on 31 December 2026, on the same machine, with `<wj-pdf-side-panel>` open from the start instead of the thumbnails of the host:
+
+| Document    | Render worker | First ink | Text of the first page | Jump to a far page | Frame p95 of a scroll |
+| :---------- | :------------ | :-------- | :--------------------- | :----------------- | :-------------------- |
+| `heavy.pdf` | on            | 1.03      | 1.03                   | 1.10               | 1.01                  |
+| `heavy.pdf` | off           | 1.08      | 1.08                   | 0.97               | 1.00                  |
+| `text.pdf`  | on            | 1.00      | 1.09                   | 0.73               | 1.01                  |
+| `text.pdf`  | off           | 1.07      | 1.08                   | 1.15               | 1.00                  |
+| `mixed.pdf` | on            | 1.08      | 1.10                   | 0.95               | 1.01                  |
+| `mixed.pdf` | off           | 1.08      | 1.08                   | 1.06               | 1.01                  |
+
+The first ink is within the limit again, and closer to it: on the light documents 7 or 8 % is 10 to 16 ms. An earlier run ended when a page of the browser crashed, after three of the six rows (1.00, 0.95 and 1.09). It happened around the end of the time given to the command, and not again in the whole run; the cause was not looked for.
 
 ## Order of the work
 

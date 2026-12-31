@@ -9,13 +9,16 @@ const codeOf = (folder: string) =>
     .map((name) => readFileSync(`${folder}/${name}`, 'utf8'))
     .join('\n');
 
-test('an app without the toolbar and the outline does not carry them, nor their texts', () => {
+test('an app without the toolbar and the panel does not carry them, nor their texts', () => {
   const [app, viewerOnly] = ['dist/host-angular', 'dist/host-angular-viewer'].map(codeOf);
   expect(viewerOnly).toContain('wj-pdf-viewer');
   for (const part of [
     'wj-pdf-toolbar',
     'wj-pdf-search-bar',
     'wj-pdf-outline',
+    // The viewer has a class for each drawing, `wj-pdf-thumbnail`.
+    'wj-pdf-thumbnails',
+    'wj-pdf-side-panel',
     'This document has no outline',
     'More commands',
     'Altri comandi',

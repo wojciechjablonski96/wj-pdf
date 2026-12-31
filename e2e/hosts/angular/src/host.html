@@ -21,7 +21,7 @@
       </div>
     }
     @if (sidePanelOpen()) {
-      <wj-pdf-outline [viewer]="viewer" />
+      <wj-pdf-side-panel [tabs]="tabs()" [viewer]="viewer" [(tab)]="tab" />
     }
     <wj-pdf-viewer
       #viewer

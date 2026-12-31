@@ -6,9 +6,12 @@ export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } fro
 export type { WjPdfDocumentOutline, WjPdfOutlineEntry, WjPdfOutlineStatus } from './core/outline';
 export type { WjPdfRotation } from './core/rotation';
 export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';
+export type { WjPdfSidePanelTab } from './core/side-panel';
 export type { WjPdfTexts } from './core/texts';
 export { WJ_PDF_IT } from './core/texts-it';
 export { WjPdfOutline } from './ng/outline';
 export { provideWjPdf } from './ng/provide';
+export { WjPdfSidePanel } from './ng/side-panel';
+export { WjPdfThumbnails } from './ng/thumbnails';
 export { WjPdfToolbar } from './ng/toolbar';
 export { WjPdfViewer } from './ng/viewer';

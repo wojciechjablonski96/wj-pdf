@@ -11,7 +11,7 @@ const marked = (page: Page) => page.locator('.wj-pdf-outline-row[aria-current="l
 const arrow = (page: Page, name: string) => row(page, name).locator('.wj-pdf-outline-arrow');
 
 async function read(page: Page, viewer: ViewerPage): Promise<void> {
-  await viewer.read({ src: OUTLINE, zoom: 1, sidePanelOpen: true });
+  await viewer.read({ src: OUTLINE, zoom: 1, sidePanelOpen: true, tab: 'outline' });
   await expect(rows(page)).toHaveText(FIRST_ROWS);
   await expect(marked(page)).toHaveText('Chapter 1');
 }
@@ -162,7 +162,7 @@ test('nothing is read until there is an outline to show', async ({ page, viewer 
   await viewer.read({ src: OUTLINE });
   await page.waitForTimeout(300);
   expect((await viewer.get()).outline.status).toBe('idle');
-  await viewer.set({ sidePanelOpen: true });
+  await viewer.set({ sidePanelOpen: true, tab: 'outline' });
   await expect(rows(page)).toHaveText(FIRST_ROWS);
   expect((await viewer.get()).outline.status).toBe('ready');
 });

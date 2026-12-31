@@ -1,0 +1,94 @@
+---
+title: Thumbnails
+description: Small drawings of the pages beside the document, ready to use or in elements of your own.
+---
+
+import Example from '../../../components/Example.astro';
+
+`<wj-pdf-thumbnails>` shows a small drawing of each page, goes to the one that the reader chooses, and marks the current one.
+
+<Example name="thumbnails" title="A document with its thumbnails" />
+
+```ts
+import { WjPdfThumbnails, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
+
+@Component({
+  selector: 'app-root',
+  imports: [WjPdfThumbnails, WjPdfViewer],
+  template: `
+    <wj-pdf-thumbnails [viewer]="viewer" />
+    <wj-pdf-viewer #viewer src="/report.pdf" />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      height: 100vh;
+    }
+    wj-pdf-viewer {
+      flex: 1;
+      min-width: 0;
+    }
+  `,
+})
+export class App {}
+```
+
+The app decides where it goes and when it is there. It takes the height that the app gives, and without one nothing is seen: its rows give it none, or it would draw the whole document. It is 240 px wide until a rule of yours says otherwise. To have it in tabs with the [outline](../outline/), use the [side panel](../../toolbar/ready/#the-side-panel).
+
+## What the reader can do
+
+- A click on a page goes to it.
+- With the keyboard it is one stop. The arrows go up and down, `Page Up` and `Page Down` a window at a time, `Home` and `End` to the ends; `Enter` or the space bar goes to the page. To move among them does not move the document.
+- The current page is marked while the reader scrolls, and the list goes with it. It stays still while the pointer is over it.
+
+## What to know
+
+- **The size** is `--wj-pdf-thumbnail-width`, 110 px at the start: see [Colours and shapes](../../look/colours/).
+- All rows are as high as that of page 1. A page of another shape is in the middle of its row, smaller when it is higher.
+- Only the rows near the window are there, so a document with thousands of pages is as fast as a short one. While the list is hidden, nothing is drawn.
+- The number under a page is its place in the document, not the name that the file may give it.
+
+## Thumbnails of your own
+
+`viewer.drawThumbnail(page, host)` keeps a small drawing of a page in an element of yours, and gives back a function that takes it away.
+
+```html
+@for (page of pages(); track page) {
+  <button type="button" (click)="viewer.goTo(page)">
+    <span #paper class="paper"></span>
+    Page {{ page }}
+  </button>
+}
+```
+
+```ts
+readonly viewer = viewChild.required(WjPdfViewer);
+readonly papers = viewChildren<ElementRef<HTMLElement>>('paper');
+readonly pages = signal([1, 2, 3]);
+
+constructor() {
+  effect((onCleanup) => {
+    const stops = this.papers().map((paper, index) =>
+      this.viewer().drawThumbnail(this.pages()[index], paper.nativeElement),
+    );
+    onCleanup(() => stops.forEach((stop) => stop()));
+  });
+}
+```
+
+```css
+.paper {
+  display: block;
+  width: 110px;
+  height: 156px;
+  background: white;
+}
+```
+
+- **The size is yours.** The drawing is as large as fits in the element, in the middle, and follows it when it changes. Without a size nothing is drawn, so a panel that is hidden costs nothing.
+- **`viewer.pageSize(page)`** is the size of a page as the reader sees it, to give the element the same shape. It is that of page 1 until the page has arrived. A template or a `computed` follows it. Give the height a limit, such as twice the width: a file can have a page 1 px wide and 100,000 high.
+- **It lasts through the documents**, and follows the rotation of the viewer. It can begin before a document is open.
+- **The pages to read go first.** A page that must be drawn interrupts a thumbnail, which is drawn again later.
+- **Only what is in view.** Each drawing takes memory, up to 4 MB: with a long document, make the elements near the window only.
+- **A name.** A screen reader does not see the drawing: give the page a name, as the button above does.
+- **A page that cannot be drawn** has a line across it, from the class `wj-pdf-thumbnail-failed`. The `warn` of the configuration says why.

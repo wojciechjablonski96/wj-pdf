@@ -4,7 +4,7 @@
  */
 export interface WjPdfCommands {
   /**
-   * The button that opens and closes a panel of the app, such as one with a `<wj-pdf-outline>`: see
+   * The button that opens and closes a panel of the app, such as a `<wj-pdf-side-panel>`: see
    * `sidePanelOpen`. Off by default.
    */
   readonly sidePanel?: boolean;

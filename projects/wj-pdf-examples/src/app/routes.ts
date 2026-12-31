@@ -48,6 +48,11 @@ export const routes: Routes = [
     loadComponent: () => import('./outline/outline').then((m) => m.Outline),
   },
   {
+    path: 'thumbnails',
+    title: 'The thumbnails of the pages',
+    loadComponent: () => import('./thumbnails/thumbnails').then((m) => m.Thumbnails),
+  },
+  {
     path: 'look',
     title: 'The look, light and dark',
     loadComponent: () => import('./look/look').then((m) => m.Look),

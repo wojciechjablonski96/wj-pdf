@@ -15,7 +15,7 @@ test('the list opens each example, with its title', async ({ example, page }) =>
   // An address that does not exist goes to the list.
   await example.page.goto('#/nothing');
   const links = page.getByRole('link');
-  await expect(links).toHaveCount(10);
+  await expect(links).toHaveCount(11);
 
   for (const title of await links.allTextContents()) {
     await page.getByRole('link', { name: title }).click();
@@ -157,15 +157,30 @@ test('outline: goes to a place, opens and closes all', async ({ example, page })
   await expect(inner).toHaveCount(0);
 });
 
+test('thumbnails: go to a page, in the size that the reader wants', async ({ example, page }) => {
+  await example.open('thumbnails');
+  const paper = page.getByRole('option', { name: 'Page 2', exact: true }).locator('canvas');
+  await paper.click();
+  await example.expectPage(CONTENTS);
+  const before = (await paper.boundingBox())!.width;
+  await page.getByLabel('Size').fill('180');
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeGreaterThan(before + 50);
+});
+
 test('toolbar: the button opens the side panel, unless it is not wanted', async ({
   example,
   page,
 }) => {
   await example.open('toolbar');
   await example.button('Side panel').click();
+  await expect(page.getByRole('listbox', { name: 'Pages' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Outline' }).click();
   await expect(page.getByRole('tree', { name: 'Outline' })).toBeVisible();
   await example.button('Side panel').click();
   await expect(page.getByRole('tree')).toHaveCount(0);
+  // On the same tab.
+  await example.button('Side panel').click();
+  await expect(page.getByRole('tree')).toBeVisible();
   await page.getByLabel('Side panel', { exact: true }).and(page.getByRole('checkbox')).uncheck();
   await expect(example.button('Side panel')).toHaveCount(0);
 });

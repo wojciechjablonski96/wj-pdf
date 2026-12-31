@@ -20,6 +20,7 @@ import {
 import { FocusKeeper } from '../core/focus-keeper';
 import type { WjPdfOutlineEntry } from '../core/outline';
 import { OutlineTree, type OutlineRow, type TreeAnswer } from '../core/outline-tree';
+import { scrollInto } from '../core/scroll-into';
 import { injectTexts } from './texts';
 import type { WjPdfViewer } from './viewer';
 import { watchIn } from './watch';
@@ -190,7 +191,7 @@ export class WjPdfOutline {
     const row = this.elementOf(this.tree.stop());
     this.isFocusLate = !row;
     if (row) {
-      this.bringIn(row);
+      scrollInto(this.element, row.getBoundingClientRect());
       row.focus();
     }
   }
@@ -200,21 +201,7 @@ export class WjPdfOutline {
     this.isMarkLate = this.isPointed;
     const row = this.elementOf(this.tree.mark());
     if (row && !this.isPointed) {
-      this.bringIn(row);
-    }
-  }
-
-  /** `scrollIntoView()` would scroll the page of the app too. */
-  private bringIn(row: HTMLElement): void {
-    const { element } = this;
-    const top = element.getBoundingClientRect().top + element.clientTop;
-    const box = row.getBoundingClientRect();
-    const above = box.top - top;
-    const below = box.bottom - top - element.clientHeight;
-    if (above < 0) {
-      element.scrollTop += above;
-    } else if (below > 0) {
-      element.scrollTop += Math.min(below, above);
+      scrollInto(this.element, row.getBoundingClientRect());
     }
   }
 

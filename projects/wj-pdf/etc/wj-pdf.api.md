@@ -168,6 +168,46 @@ export interface WjPdfSearch {
 // @public
 export type WjPdfSearchStatus = 'idle' | 'searching' | 'done';
 
+// @public
+export class WjPdfSidePanel {
+    constructor();
+    readonly openEntries: ModelSignal<ReadonlySet<WjPdfOutlineEntry> | null>;
+    readonly tab: ModelSignal<WjPdfSidePanelTab>;
+    readonly tabs: InputSignal<readonly WjPdfSidePanelTab[]>;
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfSidePanel, "wj-pdf-side-panel", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+        "tabs": {
+            "alias": "tabs";
+            "required": false;
+            "isSignal": true;
+        };
+        "tab": {
+            "alias": "tab";
+            "required": false;
+            "isSignal": true;
+        };
+        "openEntries": {
+            "alias": "openEntries";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {
+        "tab": "tabChange";
+        "openEntries": "openEntriesChange";
+    }, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfSidePanel, never>;
+}
+
+// @public
+export type WjPdfSidePanelTab = 'thumbnails' | 'outline';
+
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 
@@ -230,6 +270,8 @@ export interface WjPdfTexts {
     readonly searchMissing: (count: string) => string;
     readonly searchPage: (page: string) => string;
     readonly sidePanel: string;
+    readonly thumbnail: (page: string) => string;
+    readonly thumbnails: string;
     readonly toolbar: string;
     // (undocumented)
     readonly wholeWord: string;
@@ -238,6 +280,22 @@ export interface WjPdfTexts {
     readonly zoomIn: string;
     // (undocumented)
     readonly zoomOut: string;
+}
+
+// @public
+export class WjPdfThumbnails {
+    constructor();
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfThumbnails, "wj-pdf-thumbnails", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+    }, {}, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfThumbnails, never>;
 }
 
 // @public

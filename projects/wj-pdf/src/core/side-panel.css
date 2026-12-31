@@ -1,0 +1,95 @@
+/*
+ * The look of the side panel. As in viewer.css, the `--wj-pdf-*` properties are of the app: they are only
+ * read, each in one place, and `--global--` keeps them out of a namespace.
+ */
+
+/* The app decides the size and the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-side-panel) {
+  box-sizing: border-box;
+
+  /* In a row, it is the viewer that takes the space that is left. */
+  flex: none;
+  inline-size: 240px;
+}
+
+/* Even the weakest rule wins over the one of the browser for `hidden`. */
+:where(.wj-pdf-side-panel:not([hidden])) {
+  display: flex;
+}
+
+.wj-pdf-side-panel {
+  --edge: 1px solid var(--global--wj-pdf-panel-border-color, light-dark(#cfcfd8, #4a4a55));
+  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+
+  flex-direction: column;
+  overflow: hidden;
+  border-inline-end: var(--edge);
+  background: var(--global--wj-pdf-panel-background, light-dark(#f9f9fb, #2b2a33));
+  color: var(--global--wj-pdf-panel-color, light-dark(#1b1b1f, #ececf1));
+}
+
+.wj-pdf-side-panel:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* As high as the toolbar. */
+.wj-pdf-side-panel-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 44px;
+  padding-inline: 8px;
+  border-block-end: var(--edge);
+}
+
+.wj-pdf-side-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .wj-pdf-side-panel-tab:hover {
+    background: var(--global--wj-pdf-panel-hover-background, light-dark(#0000000f, #ffffff17));
+  }
+}
+
+/* The background alone would not be enough for everyone: a line under the icon too. */
+.wj-pdf-side-panel-tab[aria-selected='true'] {
+  border-block-end: 2px solid currentcolor;
+  background: var(--global--wj-pdf-panel-active-background, light-dark(#dbe3f6, #3a4668));
+}
+
+.wj-pdf-side-panel-tab:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.wj-pdf-side-panel-content {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.wj-pdf-side-panel-content:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* The panel has the size and the edge. Two classes: the styles of the lists may come after these. */
+.wj-pdf-side-panel .wj-pdf-side-panel-content > * {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+}

@@ -1,0 +1,37 @@
+<!-- eslint-disable @angular-eslint/template/role-has-required-aria -- the rows mark a place, and select nothing -->
+@if (list.rows().length > 0) {
+  <div
+    #rows
+    class="wj-pdf-thumbnails-list"
+    role="listbox"
+    [attr.aria-label]="texts().thumbnails"
+    [style.block-size.px]="list.height()"
+  >
+    @for (page of list.rows(); track page) {
+      <div
+        class="wj-pdf-thumbnails-row"
+        role="option"
+        [attr.aria-current]="page === list.mark() ? 'page' : null"
+        [attr.aria-label]="texts().thumbnail(format(page))"
+        [attr.aria-posinset]="page"
+        [attr.aria-setsize]="list.count()"
+        [style.inset-block-start.px]="list.topOf(page)"
+        [tabindex]="page === list.stop() ? 0 : -1"
+      >
+        <div class="wj-pdf-thumbnails-frame">
+          <div class="wj-pdf-thumbnails-box" [style.aspect-ratio]="1 / list.shape()">
+            <div
+              class="wj-pdf-thumbnails-paper"
+              [isWanted]="list.isNear(page)"
+              [style.block-size.%]="list.sidesOf(page).height"
+              [style.inline-size.%]="list.sidesOf(page).width"
+              [viewer]="viewer()"
+              [wjPdfThumbnail]="page"
+            ></div>
+          </div>
+          <span>{{ format(page) }}</span>
+        </div>
+      </div>
+    }
+  </div>
+}

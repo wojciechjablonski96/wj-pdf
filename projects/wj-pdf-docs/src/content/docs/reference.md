@@ -85,6 +85,32 @@ Methods:
 | :------------- | :-------------------------------------------------------------------------------------------------------- |
 | `openSearch()` | Opens the search bar, puts the cursor in its field and selects the text, also when it is already open     |
 
+### `WjPdfSidePanel`
+
+`<wj-pdf-side-panel>` has the thumbnails and the outline in tabs. See [The side panel](../toolbar/ready/#the-side-panel).
+
+| Input             | Type                                     | Default                     | What it is                                                         |
+| :---------------- | :--------------------------------------- | :-------------------------- | :----------------------------------------------------------------- |
+| `[viewer]`        | `WjPdfViewer`                            | Required                    | The viewer of the document                                         |
+| `[tabs]`          | `readonly WjPdfSidePanelTab[]`           | `['thumbnails', 'outline']` | The tabs there are, in this order. With one, there are no buttons  |
+| `[(tab)]`         | `WjPdfSidePanelTab`                      | `'thumbnails'`              | The tab that is shown. The first one, when it is not among `tabs`  |
+| `[(openEntries)]` | `ReadonlySet<WjPdfOutlineEntry> \| null` | `null`                      | As in `WjPdfOutline`                                               |
+
+### `WjPdfSidePanelTab`
+
+| Value          | Shows                       |
+| :------------- | :-------------------------- |
+| `'thumbnails'` | the pages, small, in a list |
+| `'outline'`    | the outline of the document |
+
+### `WjPdfThumbnails`
+
+`<wj-pdf-thumbnails>` shows a small drawing of each page. See [Thumbnails](../reading/thumbnails/).
+
+| Input      | Type          | Default  | What it is                 |
+| :--------- | :------------ | :------- | :------------------------- |
+| `[viewer]` | `WjPdfViewer` | Required | The viewer of the document |
+
 ### `WjPdfOutline`
 
 `<wj-pdf-outline>` shows the outline of the document as a tree. See [Outline](../reading/outline/).
@@ -107,7 +133,7 @@ Methods:
 | `assets`       | `string`                                               | Required | The folder with the files of pdf.js. See [Install](../start/install/)           |
 | `renderWorker` | `'auto' \| boolean`                                    | `'auto'` | Whether the pages are drawn in a worker, where the browser can. `false` never does |
 | `commands`     | `WjPdfCommands`, or a function that gives them         | All but `openFile` and `sidePanel` | Which commands the toolbars show                                      |
-| `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars and of the outlines                                                       |
+| `texts`        | `Partial<WjPdfTexts>`, or a function that gives them   | English  | The texts of the toolbars and of the side panels                                                      |
 
 The functions run where `inject()` works, and the components follow the signals that they read.
 
@@ -117,7 +143,7 @@ All are `boolean`, and can be missing.
 
 | Name         | What it shows                                        | When nobody says                   |
 | :----------- | :--------------------------------------------------- | :--------------------------------- |
-| `sidePanel`  | The button of the panel of the app, such as the outline | Hidden                          |
+| `sidePanel`  | The button of the side panel                         | Hidden                          |
 | `search`     | The search bar and its button                        | Shown                              |
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
@@ -164,8 +190,10 @@ All are `boolean`, and can be missing.
 | `matchAccents`           | `Match accents`                               |
 | `wholeWord`              | `Whole words`                                 |
 | `closeSearch`            | `Close the search`                            |
-| `sidePanel`              | `Side panel`, the button of the panel of the app |
-| `outline`                | `Outline`, for screen readers                 |
+| `sidePanel`              | `Side panel`, the button of the panel, and the name of its tabs |
+| `thumbnails`             | `Pages`, the thumbnails and their tab         |
+| `thumbnail`              | `Page 4`, for screen readers: a function of the number, already written as in the language |
+| `outline`                | `Outline`, the outline and its tab            |
 | `noOutline`              | `This document has no outline`                |
 | `outlineFailed`          | `The outline cannot be read`                  |
 
