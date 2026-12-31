@@ -18,6 +18,7 @@ const OPTIONS: NotesViewOptions = {
   picked: signal(null),
   actions: {
     origin: signal(null),
+    colors: signal({}),
     layers: signal([]),
     change: vi.fn(),
     changeMore: vi.fn(),

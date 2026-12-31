@@ -113,6 +113,22 @@ export type WjPdfNoteAccess = 'open' | 'locked' | 'fixed';
 export type WjPdfNoteChange<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNote ? Partial<Omit<N, 'id' | 'kind' | 'created' | 'changed'>> : never;
 
 // @public
+export interface WjPdfNoteColor {
+    readonly color: string;
+    readonly name: string;
+}
+
+// @public
+export interface WjPdfNoteColors {
+    // (undocumented)
+    readonly drawing?: readonly WjPdfNoteColor[];
+    // (undocumented)
+    readonly highlight?: readonly WjPdfNoteColor[];
+    // (undocumented)
+    readonly text?: readonly WjPdfNoteColor[];
+}
+
+// @public
 export interface WjPdfNoteCommon {
     // (undocumented)
     readonly author?: string | undefined;
@@ -163,6 +179,7 @@ export interface WjPdfNotes {
     change(id: string, change: WjPdfNoteChange): boolean;
     // (undocumented)
     changeLayer(id: string, change: WjPdfNoteLayerChange): boolean;
+    readonly colors: WritableSignal<WjPdfNoteColors>;
     readonly currentLayer: Signal<string | null>;
     edit(run: () => void, options?: {
         readonly undo?: boolean;

@@ -411,7 +411,7 @@ never be deleted when its replacement is not written.
 **As built in the third part of C1**, the small bar:
 
 - It has five colours, smaller and larger, the comment, and delete. A highlight has no size and a picture no colour. A note of a colour that is not among the five has it first, to go back to.
-- The light colours are for the highlights, the dark ones for the texts and the drawings. The app cannot choose them yet: it is to decide with the buttons of the toolbar (D1), which show the same ones.
+- The light colours are for the highlights, the dark ones for the texts and the drawings. The toolbar shows the same ones, and the app can give its own for each kind, with `notes.colors`: a signal, as `notes.style`. A wrong colour in it is left out.
 - It is a part of the page and not of the sheet, so it stays upright on a page that is turned. It is under the note, above it at the end of the page, and over a note as tall as the page. It stays in the window while the note does, and is hidden during a drag.
 - It does not move while the pointer is on it: who presses "larger" twice finds the button still there.
 - It is over the links and over the frame. A press that begins in it and ends on the page, as when the reader selects what is written in the field, selects no other note.

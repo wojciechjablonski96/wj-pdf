@@ -101,6 +101,29 @@ notes.undo();
 - What a new note does not say comes from `notes.style`, a signal that you can write.
 - To show who wrote a note, give its `author`. The library does not know the reader.
 
+## The colours to choose from
+
+The reader chooses from five colours, in the toolbar and in the bar of a selected note. `notes.colors` is a signal with those of your app, for the kinds of notes that you want:
+
+```ts
+notes.colors.set({
+  highlight: [
+    { name: 'To check', color: '#ffd166' },
+    { name: 'Approved', color: '#9be7a8' },
+  ],
+});
+notes.style.update((style) => ({
+  ...style,
+  highlight: { ...style.highlight, color: '#ffd166' },
+}));
+```
+
+- The `name` is what the tooltip and the screen readers say: write it in the language of the reader.
+- Set `notes.style` too. A new note begins with that colour, which is shown first as "Another colour" when it is not among yours. So is the colour of a note that has another one.
+- Under a highlight the words must still be read, so take light colours.
+- A colour that is not `#rrggbb`, or has no name, is left out.
+- The bar of a note that is already selected keeps the colours it has, until the reader selects a note again.
+
 ## The highlighter
 
 The [toolbar](../../toolbar/ready/#the-notes) has a button for each tool, with `{ notes: true }`. For a button of your own, `notes.tool` is a signal that you can write. With `'highlight'`, what the reader selects with the mouse or the pen is highlighted when the button goes up:

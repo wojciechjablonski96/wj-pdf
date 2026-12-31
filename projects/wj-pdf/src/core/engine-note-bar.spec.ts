@@ -1,7 +1,7 @@
 import { addStyles, EngineHost } from '../../testing/engine-host';
 import { NEW } from '../../testing/note-samples';
 import type { EngineInputs } from './engine';
-import { DARK_COLORS, LIGHT_COLORS } from './note-colors';
+import { NOTE_STYLE } from './note-style';
 import type { WjPdfNewNote } from './note-types';
 
 const hosts: EngineHost[] = [];
@@ -155,7 +155,7 @@ describe('the buttons', () => {
     expect(pressed(host)).toBe('Blue');
     host.engine.notes.undo();
     host.sync();
-    expect(noteOf(host)['color']).toBe(LIGHT_COLORS[0].color);
+    expect(noteOf(host)['color']).toBe(NOTE_STYLE.highlight.color);
     expect(pressed(host)).toBe('Yellow');
   });
 
@@ -163,9 +163,20 @@ describe('the buttons', () => {
     const host = await opened(text({ color: '#123456' }));
     expect(pressed(host)).toBe('Another colour');
     button(host, 'Red').click();
-    expect(noteOf(host)['color']).toBe(DARK_COLORS[1].color);
+    expect(noteOf(host)['color']).toBe('#e03131');
     button(host, 'Another colour').click();
     expect(noteOf(host)['color']).toBe('#123456');
+  });
+
+  it('have the colours of the app', async () => {
+    const host = await opened(highlight());
+    host.engine.notes.colors.set({ highlight: [{ name: 'Our violet', color: '#7a3cff' }] });
+    host.engine.notes.select(null);
+    host.sync();
+    host.engine.notes.select('a');
+    host.sync();
+    button(host, 'Our violet').click();
+    expect(noteOf(host)['color']).toBe('#7a3cff');
   });
 
   it('size the note from its corner at the top left', async () => {

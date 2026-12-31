@@ -1,6 +1,7 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
 import { NoteBar } from './note-bar';
+import { colorsFor } from './note-colors';
 import { NoteField } from './note-field';
 import { NoteFrame } from './note-frame';
 import type { Corner } from './note-grip';
@@ -203,18 +204,26 @@ export class SelectedNote {
     if (!isWanted) {
       return;
     }
-    this.bar ??= new NoteBar(this.sheet, note, isOpen, this.options.texts(), {
-      paint: (color) => this.change(note.id, { color }),
-      size: (isLarger) => this.size(isLarger),
-      comment: (text) => this.change(note.id, { comment: text || undefined }),
-      remove: () => this.delete(),
-      leave: () => this.focus(),
-    });
+    this.bar ??= this.newBar(note, isOpen);
     this.bar.update({
       note,
       box: this.placeOf(boxOf(note, this.drawings.textWidth(note)), this.options.turn()),
       canShrink: !!this.sizeOf(note, false),
       canGrow: !!this.sizeOf(note, true),
+    });
+  }
+
+  private newBar(note: WjPdfNote, isOpen: boolean): NoteBar {
+    const { actions, texts } = this.options;
+    const names = texts();
+    const colors =
+      note.kind === 'picture' ? [] : colorsFor(note.kind, note.color, actions.colors(), names);
+    return new NoteBar(this.sheet, note, isOpen, names, colors, {
+      paint: (color) => this.change(note.id, { color }),
+      size: (isLarger) => this.size(isLarger),
+      comment: (text) => this.change(note.id, { comment: text || undefined }),
+      remove: () => this.delete(),
+      leave: () => this.focus(),
     });
   }
 

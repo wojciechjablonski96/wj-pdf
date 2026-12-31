@@ -1,13 +1,17 @@
 import { NoteCommands, type NotesViewer } from './note-commands';
 import { NOTE_STYLE } from './note-style';
-import type { WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
+import type { WjPdfNoteColors, WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
 import { computed, signal } from './signals';
+import { resolveViewerTexts } from './texts';
+
+const TEXTS = resolveViewerTexts();
 
 /** A viewer with a document, and `steps` things to undo. */
 function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
   const status = signal<ReturnType<NotesViewer['status']>>('ready');
   const tool = signal<WjPdfNoteTool | null>(null);
   const style = signal<WjPdfNoteStyle>(NOTE_STYLE);
+  const colors = signal<WjPdfNoteColors>({});
   const steps = signal(1);
   const undone = signal(0);
   const move = (from: typeof steps, to: typeof steps) => {
@@ -23,6 +27,7 @@ function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
     notes: {
       tool,
       style,
+      colors,
       canUndo: computed(() => steps() > 0),
       canRedo: computed(() => undone() > 0),
       undo: () => move(steps, undone),
@@ -31,7 +36,7 @@ function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
   };
   const tools = signal(wanted);
   const commands = new NoteCommands(signal(viewer), tools);
-  return { commands, status, tool, style, steps, tools };
+  return { commands, status, tool, style, colors, steps, tools };
 }
 
 function key(init: KeyboardEventInit, on: HTMLElement = document.body): KeyboardEvent {
@@ -142,17 +147,26 @@ describe('NoteCommands, what a new note begins with', () => {
     const { commands, tool } = rules();
     const names = () => commands.ranges().map(({ name }) => name);
     expect(commands.color()).toBeUndefined();
-    expect(commands.colors()).toEqual([]);
+    expect(commands.colors(TEXTS)).toEqual([]);
     tool.set('highlight');
     expect(commands.color()).toBe('#ffdd57');
-    expect(commands.colors()[0]!.name).toBe('yellow');
+    expect(commands.colors(TEXTS)[0]!.name).toBe('Yellow');
     expect(names()).toEqual([]);
     tool.set('text');
     expect(names()).toEqual(['size']);
     expect(commands.amount('size')).toBe(14);
     tool.set('drawing');
     expect(names()).toEqual(['thickness', 'opacity']);
-    expect(commands.colors()[0]!.name).toBe('black');
+    expect(commands.colors(TEXTS)[0]!.name).toBe('Black');
+  });
+
+  it('offers the colours of the app', () => {
+    const { commands, tool, colors } = rules();
+    const violet = { name: 'Our violet', color: '#7a3cff' };
+    tool.set('highlight');
+    colors.set({ highlight: [violet] });
+    commands.paint(violet.color);
+    expect(commands.colors(TEXTS)).toEqual([violet]);
   });
 
   it('changes only the tool in use', () => {
@@ -174,7 +188,7 @@ describe('NoteCommands, what a new note begins with', () => {
     const { commands, tool, style } = rules();
     tool.set('text');
     style.set({ ...NOTE_STYLE, text: { color: '#123456', size: 20 } });
-    expect(commands.colors()[0]).toEqual({ name: 'otherColor', color: '#123456' });
+    expect(commands.colors(TEXTS)[0]).toEqual({ name: 'Another colour', color: '#123456' });
     style.set(null as unknown as WjPdfNoteStyle);
     expect(commands.color()).toBe('#000000');
     commands.setRange('size', 30);

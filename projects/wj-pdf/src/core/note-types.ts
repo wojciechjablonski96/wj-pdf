@@ -137,6 +137,21 @@ export type WjPdfNoteChange<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNo
   ? Partial<Omit<N, 'id' | 'kind' | 'created' | 'changed'>>
   : never;
 
+/** A colour that the reader can choose. */
+export interface WjPdfNoteColor {
+  /** What it is called, for who does not see it: `Yellow`. */
+  readonly name: string;
+  /** `#rrggbb`. */
+  readonly color: string;
+}
+
+/** The colours that the reader can choose, for each kind of note. Without a list, those of the library. */
+export interface WjPdfNoteColors {
+  readonly highlight?: readonly WjPdfNoteColor[];
+  readonly text?: readonly WjPdfNoteColor[];
+  readonly drawing?: readonly WjPdfNoteColor[];
+}
+
 /** What a new note begins with, when it does not say. */
 export interface WjPdfNoteStyle {
   readonly highlight: { readonly color: string; readonly opacity: number };

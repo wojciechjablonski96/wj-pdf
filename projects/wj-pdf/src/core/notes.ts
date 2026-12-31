@@ -18,6 +18,7 @@ import type {
   WjPdfNotesData,
   WjPdfNotesExportOptions,
   WjPdfNotesStatus,
+  WjPdfNoteColors,
   WjPdfNoteStyle,
   WjPdfNoteTool,
 } from './note-types';
@@ -44,6 +45,12 @@ export interface WjPdfNotes {
   readonly currentLayer: Signal<string | null>;
   /** What a new note begins with. A wrong value counts as the one of the library. */
   readonly style: WritableSignal<WjPdfNoteStyle>;
+  /**
+   * What the reader chooses the colour from, in the toolbar and in the bar of the next note that is
+   * selected. A wrong colour is left out. That of `style` stays as it is: change it too, if it is not
+   * among them.
+   */
+  readonly colors: WritableSignal<WjPdfNoteColors>;
   /**
    * What the reader is writing with. It stays on until `Escape`, and is `null` again with another
    * document. A wrong value counts as `null`.
@@ -258,6 +265,7 @@ function shownIn(store: NoteStore): WjPdfNote[] {
 
 export class Notes implements WjPdfNotes {
   readonly style = signal<WjPdfNoteStyle>(NOTE_STYLE);
+  readonly colors = signal<WjPdfNoteColors>({});
   readonly tool: WritableSignal<WjPdfNoteTool | null> = linkedSignal({
     source: () => this.options.document(),
     computation: () => null,

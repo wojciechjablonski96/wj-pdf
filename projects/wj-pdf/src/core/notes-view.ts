@@ -45,7 +45,10 @@ export interface NotesViewOptions {
   /** The selected note, on any page, as it is now. */
   readonly picked: Signal<PickedNote | null>;
   /** What the reader does to it. */
-  readonly actions: Pick<Notes, 'origin' | 'layers' | 'change' | 'changeMore' | 'remove' | 'say'>;
+  readonly actions: Pick<
+    Notes,
+    'colors' | 'origin' | 'layers' | 'change' | 'changeMore' | 'remove' | 'say'
+  >;
   /** Something that may have the focus has left the DOM. */
   readonly frameRemoved: () => void;
   /** A change is on the page before who watches the notes knows of it. */

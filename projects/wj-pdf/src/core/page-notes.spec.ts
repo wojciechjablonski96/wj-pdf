@@ -57,6 +57,7 @@ function shownPage() {
     turn,
     actions: {
       origin: signal(null),
+      colors: signal({}),
       layers: signal([]),
       change: vi.fn(),
       changeMore: vi.fn(),

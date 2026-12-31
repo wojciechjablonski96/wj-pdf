@@ -397,6 +397,7 @@ Signals to write:
 | `tool` | `WjPdfNoteTool \| null` | What the reader is writing with. `null` again with `Escape` and with another document |
 | `author` | `string \| null` | Written in each new note of the reader. It stays with another document |
 | `style` | `WjPdfNoteStyle` | What a new note begins with. It stays with another document |
+| `colors` | `WjPdfNoteColors` | What the reader chooses the colour from. It stays with another document |
 
 | Method | Gives | What it does |
 | :- | :- | :- |
@@ -555,6 +556,23 @@ A `WjPdfNoteLayer` where each member is optional, without its `id`. What is left
 | Not in it | Why |
 | :- | :- |
 | `id` | It never changes |
+
+### `WjPdfNoteColor`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `name` | `string` | What the colour is called, for the tooltip and for screen readers |
+| `color` | `string` | `#rrggbb` |
+
+### `WjPdfNoteColors`
+
+Each member is optional. Without a list there are the five colours of the library, and with an empty one, or one with only wrong colours, there is only the colour that the note already has.
+
+| Property | Type | At the start |
+| :- | :- | :- |
+| `highlight` | `readonly WjPdfNoteColor[]` | Yellow, green, blue, pink, coral: light, to read the words under them |
+| `text` | `readonly WjPdfNoteColor[]` | Black, red, pink, green, blue: dark, to be seen on the paper |
+| `drawing` | `readonly WjPdfNoteColor[]` | As for the text |
 
 ### `WjPdfNoteStyle`
 

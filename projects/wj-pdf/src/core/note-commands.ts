@@ -1,10 +1,11 @@
 import type { IconName } from './icons';
 import type { WjPdfStatus } from './loader';
-import { colorsFor, type NoteColor } from './note-colors';
+import { colorsFor } from './note-colors';
 import { NOTE_STYLE, startOf } from './note-style';
 import { isTool } from './note-tools';
-import type { WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
+import type { WjPdfNoteColor, WjPdfNoteColors, WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
 import { computed, signal, type Signal, type WritableSignal } from './signals';
+import type { NoteTexts } from './texts';
 import { undoKey } from './undo-keys';
 
 /** What the buttons for the notes need of a viewer: only what every app can use too (D17). */
@@ -13,6 +14,7 @@ export interface NotesViewer {
   readonly notes: {
     readonly tool: WritableSignal<WjPdfNoteTool | null>;
     readonly style: WritableSignal<WjPdfNoteStyle>;
+    readonly colors: Signal<WjPdfNoteColors>;
     readonly canUndo: Signal<boolean>;
     readonly canRedo: Signal<boolean>;
     undo(): boolean;
@@ -94,10 +96,6 @@ export class NoteCommands {
     return tool && startOf(tool, this.viewer().notes.style());
   });
   readonly color = computed(() => this.look()?.['color'] as string | undefined);
-  readonly colors = computed((): readonly NoteColor[] => {
-    const color = this.color();
-    return color ? colorsFor(this.inUse() === 'highlight', color) : [];
-  });
   /** As wide as what the app has set, or the line would show another value. */
   readonly ranges = computed((): readonly NoteRange[] => {
     const tool = this.inUse();
@@ -119,6 +117,13 @@ export class NoteCommands {
   /** The text that names its button. */
   text(tool: WjPdfNoteTool): ToolButton['text'] {
     return BUTTONS[tool].text;
+  }
+
+  /** What the reader chooses the colour of the tool in use from. */
+  colors(texts: NoteTexts): readonly WjPdfNoteColor[] {
+    const tool = this.inUse();
+    const color = this.color();
+    return tool && color ? colorsFor(tool, color, this.viewer().notes.colors(), texts) : [];
   }
 
   /** Takes a tool, or puts it down. Whether it is now in use. */

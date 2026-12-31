@@ -233,7 +233,11 @@
 
 .wj-pdf-toolbar-colors {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+
+  /* Six in a row: an app can give more. */
+  max-inline-size: 212px;
   margin-inline: -4px;
 }
 

@@ -1,9 +1,8 @@
 import { ICONS, type IconName } from './icons';
 import { BarPlace } from './note-bar-place';
 import { MAX_TEXT } from './note-check';
-import { colorsFor } from './note-colors';
 import type { NoteBox } from './note-shapes';
-import type { WjPdfNote } from './note-types';
+import type { WjPdfNote, WjPdfNoteColor } from './note-types';
 import { isPlainTab, NOTE_BAR_CLASS } from './tab-order';
 import type { NoteTexts } from './texts';
 
@@ -54,6 +53,8 @@ export class NoteBar {
     private readonly note: WjPdfNote,
     private readonly isOpen: boolean,
     private readonly texts: NoteTexts,
+    /** To choose from. A picture has none. */
+    private readonly choices: readonly WjPdfNoteColor[],
     private readonly actions: BarActions,
   ) {
     const { ownerDocument } = sheet;
@@ -120,16 +121,15 @@ export class NoteBar {
   }
 
   private addTools(): void {
-    const { texts, note, actions } = this;
+    const { texts, note, choices, actions } = this;
     this.tools.className = 'wj-pdf-note-tools';
     this.tools.setAttribute('role', 'toolbar');
     this.tools.setAttribute('aria-label', texts.noteTools);
-    const color = colorOf(note);
-    for (const one of color === null ? [] : colorsFor(note.kind === 'highlight', color)) {
-      const button = this.addButton(texts[one.name], () => actions.paint(one.color));
+    for (const { name, color } of choices) {
+      const button = this.addButton(name, () => actions.paint(color));
       button.classList.add('wj-pdf-note-color');
-      button.style.setProperty('--color', one.color);
-      this.colors.set(button, one.color);
+      button.style.setProperty('--color', color);
+      this.colors.set(button, color);
     }
     if (note.kind !== 'highlight') {
       this.smaller = this.addButton(texts.smallerNote, () => actions.size(false), 'smaller');

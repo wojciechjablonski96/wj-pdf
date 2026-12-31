@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import type { NoteCommands, NoteRange } from '../core/note-commands';
 import type { WjPdfTexts } from '../core/texts';
@@ -16,6 +16,8 @@ export class NoteLook {
   /** Write a number, and a part of one, for the reader. */
   readonly format = input.required<(value: number) => string>();
   readonly percentText = input.required<(percent: number) => string>();
+
+  protected readonly colors = computed(() => this.rules().colors(this.texts()));
 
   protected textOf(name: NoteRange['name']): string {
     const value = this.rules().amount(name);

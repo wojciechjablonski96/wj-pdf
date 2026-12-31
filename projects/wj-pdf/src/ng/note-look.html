@@ -1,13 +1,13 @@
 <div aria-hidden="true" class="wj-pdf-toolbar-label">{{ texts().noteColor }}</div>
 <div class="wj-pdf-toolbar-colors" role="group" [attr.aria-label]="texts().noteColor">
-  @for (one of rules().colors(); track one.color) {
+  @for (one of colors(); track one.color) {
     <button
       class="wj-pdf-toolbar-color"
       type="button"
-      [attr.aria-label]="texts()[one.name]"
+      [attr.aria-label]="one.name"
       [attr.aria-pressed]="one.color === rules().color()"
       [style.--color]="one.color"
-      [title]="texts()[one.name]"
+      [title]="one.name"
       (click)="rules().paint(one.color)"
     ></button>
   }
