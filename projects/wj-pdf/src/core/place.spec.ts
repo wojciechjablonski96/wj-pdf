@@ -550,6 +550,16 @@ describe('Place, with one band at a time', () => {
     expect(edges()).toEqual([true, true]);
   });
 
+  it('knows that also when the last step of an animated scroll is a small one', () => {
+    const reader = turning();
+    // The browser scrolls to whole pixels, and the end is a little after the last one.
+    reader.sizes.set(pages(9, { width: 600, height: 842.04 }));
+    reader.goTo(4);
+    reader.scrollTo(reader.end - 2);
+    reader.scrollTo(reader.end);
+    expect(reader.place.isAtEdge(1)).toBe(true);
+  });
+
   it('goes to the end of a band', () => {
     const reader = turning();
     reader.place.goTo(4);

@@ -169,7 +169,9 @@ export class Place {
   isAtEdge(step: 1 | -1): boolean {
     return untracked(() => {
       const top = this.top();
-      return (step < 0 ? top : this.endOf(this.layout()) - top) <= ROUNDING;
+      const left = step < 0 ? top : this.endOf(this.layout()) - top;
+      // Once for the browser, and once for a last step so small that the anchor has not followed it.
+      return left <= 2 * ROUNDING;
     });
   }
 
