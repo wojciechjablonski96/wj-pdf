@@ -204,7 +204,7 @@ All are `boolean`, and can be missing.
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
-| `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text`, `Drawing` and `Picture`: what a note is, for screen readers |
+| `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text note`, `Drawing` and `Picture`: what a note is, for screen readers |
 | `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
 | `copied`                 | `Copied`, for screen readers, after it        |
 | `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |

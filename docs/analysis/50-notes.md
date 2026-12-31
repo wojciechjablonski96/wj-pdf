@@ -62,8 +62,8 @@ Not tried: Acrobat, which needs a licence and a person; Preview on macOS; a pen 
 | `core/note-reader.ts`                      | Reads the data that `apply()` is given                                                  | A1   |
 | `core/note-style.ts`                       | What a new note begins with                                                             | A1   |
 | `core/note-history.ts`, `core/note-trial.ts` | Undo and redo, and whether a step can still be undone                                 | A1   |
-| `core/notes-view.ts`, `core/notes.css`     | The notes over the pages. Imported on demand                                            | A2   |
-| `core/note-shapes.ts`                      | Geometry: what is at a point, the box of a note. No DOM                                 | A2   |
+| `core/notes-view.ts`                       | The notes over the pages. Imported on demand. Its few styles are in `viewer.css`        | A2   |
+| `core/note-shapes.ts`                      | Geometry: the box and the outline of a note; what is at a point, from C1. No DOM        | A2, C1 |
 | `core/notes-pdf.ts`                        | Writes the notes in the PDF. Imported on demand                                         | B    |
 | `core/note-tools.ts` and one file for each tool | The pointer and the keys. Imported on demand                                       | C    |
 | `ng/notes.*`, `ng/toolbar.*`, `ng/side-panel.*` | The components                                                                     | D, E |
@@ -209,7 +209,7 @@ interface WjPdfPicture extends WjPdfNoteCommon {
   optional one.
 - `WjPdfNoteStyle` has, for each tool, what the notes it makes begin with: `{ highlight: { color, opacity }, text: { color, size }, drawing: { color, opacity, thickness } }`.
 - **Places are in the user space of the page, as in the file**: points, y upwards, before any turn, and not from the corner that is seen when the page does not start from 0, 0. They do not depend on zoom, turn or screen, `saveDocument()`
-  wants them, and the tools for PDF use them too. They are rounded to two decimals. `placeAt()` gives them.
+  wants them, and the tools for PDF use them too. They are rounded to two decimals. `placeAt()` gives them, with `rotation`: how far the page is turned, clockwise, for who looks at it now.
 - `rotation` is clockwise, and is the turn of the page in the file plus the turn of the viewer when the note was made: what was upright for the writer stays so.
 - `x`, `y` of a text are the top left corner of its first line, as the writer saw it. Lines are 1.35 × `size` apart, as pdf.js writes them. A line ends only where the writer ended it: programs do not all wrap in the same way.
 - `x`, `y`, `width`, `height` of a picture are its box in the file, `x`, `y` the lowest left corner. `rotation` turns what is inside.
@@ -265,7 +265,7 @@ interface WjPdfNotesApplied {
 - Limits: 100 layers; 20,000 notes; 10,000 characters for a text, a comment or an `alt`; 200 for a name or an author; 2,000 quads; 200,000 numbers for a drawing and 5,000,000 for all; for the `data` of a picture 10 million characters, and 100 million
   for all of them together.
 - The size in pixels of a picture is not known to the check: a small file can declare 16,000 × 16,000, and take 1 GB when it is drawn. **Step A2 reads it from the head of the file before it draws one, step B before it writes one**, and both refuse what is
-  too large or is not a picture. Ids, names and authors are any text: they never go into HTML, a selector or an address.
+  too large or is not a picture. In A2 the pictures of a page may have 64 million pixels together, 256 MB. Ids, names and authors are any text: they never go into HTML, a selector or an address.
 - A picture has no other address than `data:`: the notes of a stranger must not make requests. No SVG. Colours go into styles, so they are `#rrggbb` and nothing else. Texts go in the page as text, never as HTML.
 - **What `export()` gives, `apply()` takes whole.** The same check serves `add()`, `change()`, `addLayer()`, `changeLayer()` and the tools, so that the viewer never holds what it would refuse at the next visit.
 

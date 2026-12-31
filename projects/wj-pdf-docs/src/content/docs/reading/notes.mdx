@@ -3,13 +3,17 @@ title: Notes
 description: Highlights, texts, drawings and pictures over a document, in layers that your app saves and applies again.
 ---
 
+import Example from '../../../components/Example.astro';
+
 `viewer.notes` keeps notes over the open document: highlights, texts, drawings and pictures. They are in layers, as sheets of glass over the pages: one for the teacher, one for the student, each shown or hidden as a whole. The file does not change.
 
 The notes are yours to save. The library gives them as plain data, and stores nothing by itself.
 
 :::caution
-This version has the data of the notes only. They are not drawn on the pages yet, and the reader has no tools to write them.
+In this version your app writes the notes. The reader sees them, and has no tools to write them yet.
 :::
+
+<Example name="notes" title="Notes that are saved a moment after each change, and come back at the next visit" />
 
 ## Saving and applying again
 
@@ -48,6 +52,9 @@ export class App {
 }
 ```
 
+- To save by itself, as the example does, an `effect` reads `notes()` and `layers()`, and waits a moment after the last change. It must look at `unsaved()` first: without it, it would save an empty set over the notes that have not arrived yet.
+- Let the reader write only when the saved notes are there: `apply()` takes the place of what was written before it.
+- Two viewers on the same document, each saving by itself, write one over the other: the last one wins.
 - Another document **forgets the notes** of the one before. Save them first: `unsaved()` says whether there is something to lose.
 - Call `markSaved()` with the data that you saved, once it is safe. What the reader changes while your server answers stays unsaved.
 - `apply()` takes data from anywhere, and checks all of it. What is wrong is left out, and the answer says how much. Then `incomplete()` is `true`: saving now would lose what was left out. If you save all the same, `markSaved()` ends it.
@@ -91,6 +98,31 @@ notes.undo();
 - A method that cannot do what you ask changes nothing, and answers `false` or `null`.
 - What a new note does not say comes from `notes.style`, a signal that you can write.
 - To show who wrote a note, give its `author`. The library does not know the reader.
+
+## Going to a note, and placing one
+
+```ts
+// From a list of the notes, to the note in its page.
+viewer.notes.goTo(note.id);
+
+// Where the reader clicks: (click)="put($event)" on <wj-pdf-viewer>.
+protected put(event: MouseEvent): void {
+  const { notes } = this.viewer();
+  const place = notes.placeAt(event.clientX, event.clientY);
+  if (place) notes.add({ kind: 'text', text: 'Here', ...place });
+}
+```
+
+`placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
+
+## On the page
+
+- The highlights are under the other notes, and mix with the page as ink does: the letters stay readable. Then come the notes of the layers, from the lowest.
+- The notes do not stop the pointer: the text under them can be selected, and the links work.
+- Zoom and rotation move them with the page. The thumbnails do not show them.
+- For screen readers each note is an image, with what it is, its words or the `alt` of a picture, and its comment. Give each picture an `alt`.
+- The code that draws them is downloaded with the first note. When it does not arrive, the console says it, and the viewer tries again with the next change.
+- The pictures of a page have at most 64 million pixels together. One that is too much is not drawn, and stays in the data.
 
 ## What to know
 
