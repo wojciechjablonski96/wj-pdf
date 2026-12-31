@@ -45,6 +45,8 @@ export interface NotesViewOptions {
   readonly actions: Pick<Notes, 'change' | 'changeMore' | 'remove' | 'say'>;
   /** Something that may have the focus has left the DOM. */
   readonly frameRemoved: () => void;
+  /** A change is on the page before who watches the notes knows of it. */
+  readonly drawnEarly: () => void;
 }
 
 /** What the notes of a page take, or what is left for them. */
@@ -117,7 +119,10 @@ export class NotesView {
       drawn: (id) => this.shown.get(id) ?? null,
       nameOf: (note) => this.nameOf(note),
       textWidth: (note) => this.textWidth(note),
-      redraw: (now) => this.update(this.inOrder.map((note) => (note.id === now.id ? now : note))),
+      redraw: (now) => {
+        this.update(this.inOrder.map((note) => (note.id === now.id ? now : note)));
+        this.options.drawnEarly();
+      },
     });
   }
 

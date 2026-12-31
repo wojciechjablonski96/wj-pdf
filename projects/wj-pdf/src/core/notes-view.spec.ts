@@ -15,6 +15,7 @@ const OPTIONS: NotesViewOptions = {
   picked: signal(null),
   actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
   frameRemoved: vi.fn(),
+  drawnEarly: vi.fn(),
 };
 const closes: (() => void)[] = [];
 let sheet: HTMLElement;

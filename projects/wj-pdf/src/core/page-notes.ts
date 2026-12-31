@@ -3,7 +3,7 @@ import type { PDFPageProxy } from 'pdfjs-dist';
 import type { WjPdfNote, WjPdfNoteLayer } from './note-types';
 import type { NotesView, NotesViewOptions } from './notes-view';
 import type { Part } from './part';
-import type { Signal } from './signals';
+import { signal, type Signal } from './signals';
 import type { Watch } from './watch';
 
 /** The part of the library that draws the notes. An app without notes never downloads it. */
@@ -11,7 +11,7 @@ export type NotesPart = Part<typeof import('./notes-view')>;
 
 export const NO_NOTES: readonly WjPdfNote[] = [];
 
-export interface PageNotesOptions extends NotesViewOptions {
+export interface PageNotesOptions extends Omit<NotesViewOptions, 'drawnEarly'> {
   /** Those of the page, from the lowest. None while the page is far. */
   readonly notes: Signal<readonly WjPdfNote[]>;
   readonly part: NotesPart;
@@ -55,14 +55,19 @@ export function showNotes(
   let view: NotesView | null = null;
   let wanted = NO_NOTES;
   let isStopped = false;
+  // How many times a change was drawn before this page was told of it. An undo may come before that too:
+  // then the notes are those of the last time, and only this says that they are to be drawn again.
+  const early = signal(0);
+  const drawnEarly = () => early.update((count) => count + 1);
   const show = ({ NotesView: View }: typeof import('./notes-view')) => {
     if (!view) {
-      view = new View(sheet, page, options);
+      view = new View(sheet, page, { ...options, drawnEarly });
       views.set(pageNumber, view);
     }
     view.update(wanted);
   };
-  const stopNotes = watch(notes, (now) => {
+  const read = () => ({ now: notes(), early: early() });
+  const stopNotes = watch(read, ({ now }) => {
     wanted = now;
     if (view) {
       view.update(now);

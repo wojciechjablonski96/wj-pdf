@@ -103,6 +103,19 @@ describe('a drag of the note', () => {
     expect(placeOf(host)).toEqual([100, 200]);
   });
 
+  it('is undone on the page too, before who watches the notes has seen it', async () => {
+    const host = await opened();
+    const before = drawing(host).getBoundingClientRect();
+    const go = press(frame(host)!);
+    go('pointermove', 30, 20);
+    go('pointerup', 30, 20);
+    host.engine.notes.undo();
+    host.sync();
+    expect(placeOf(host)).toEqual([100, 200]);
+    expect(drawing(host).getBoundingClientRect().left).toBeCloseTo(before.left, 0);
+    expectFrameAround(host);
+  });
+
   it('goes where the hand goes, on a page that is turned', async () => {
     const host = await opened(PICTURE, 90);
     const go = press(frame(host)!);

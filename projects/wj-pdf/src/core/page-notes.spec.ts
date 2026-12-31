@@ -33,15 +33,16 @@ function shownPage() {
   let pick!: () => void;
   const views = new Map<number, NotesView>();
   const notes = (() => NO_NOTES) as Signal<readonly WjPdfNote[]>;
+  const picked = signal(null);
   const stop = showNotes(document.createElement('div'), { pageNumber: 3 } as PDFPageProxy, {
     notes,
-    picked: signal(null),
+    picked,
     part: new Part(load, () => undefined) as unknown as NotesPart,
     watch: (read: unknown, act: unknown) => {
-      if (read === notes) {
-        give = act as typeof give;
-      } else {
+      if (read === picked) {
         pick = act as typeof pick;
+      } else {
+        give = (now) => (act as (value: object) => void)({ now });
       }
       return () => told.push('unwatched');
     },
