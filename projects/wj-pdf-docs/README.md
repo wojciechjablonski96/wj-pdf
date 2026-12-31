@@ -3,7 +3,8 @@
 ## Overview
 
 The guide of `wj-pdf` (#11): Markdown pages made into a static site by [Starlight](https://starlight.astro.build), with the live
-examples of [`wj-pdf-examples`](../wj-pdf-examples/src/app). It will be at <https://wojciechjablonski96.github.io/wj-pdf/> with the first release.
+examples of [`wj-pdf-examples`](../wj-pdf-examples/src/app). It is at
+<https://wojciechjablonski96.github.io/wj-pdf/>; [Releasing](../../docs/releasing.md#the-documentation-site) says how it gets there.
 
 A package of its own, with its own lock file: the workspace does not install it.
 

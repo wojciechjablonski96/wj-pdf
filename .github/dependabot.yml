@@ -1,0 +1,67 @@
+version: 2
+# The cooldown leaves a bad version a week to be found and taken away. It does not hold back a
+# correction of security.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # Angular packages only work in lockstep; one PR per release instead of a dozen.
+      angular:
+        patterns:
+          - '@angular/*'
+          - '@angular-devkit/*'
+          - 'angular-eslint'
+      # Each asks for the very same version of vitest.
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+      # Two versions of Playwright ask for two versions of each browser.
+      playwright:
+        patterns:
+          - 'playwright'
+          - '@playwright/*'
+      # The configuration asks for one major version of stylelint.
+      stylelint:
+        patterns:
+          - 'stylelint'
+          - 'stylelint-*'
+      # pdfjs-dist is in no group: a red check then has one possible cause. A new major of it is tried
+      # too, and taken by hand even when it is green (S5 of docs/analysis/11-docs-and-release.md).
+    ignore:
+      # Angular says which TypeScript it supports: raised by hand, together with Angular.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # A new Angular is taken by hand, with what the viewer accepts and the documentation.
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'angular-eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'ng-packagr'
+        update-types: ['version-update:semver-major']
+  # The site, a package of its own.
+  - package-ecosystem: npm
+    directory: /projects/wj-pdf-docs
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

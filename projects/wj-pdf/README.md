@@ -3,14 +3,15 @@
 A PDF viewer component for Angular, built on signals. [pdf.js](https://github.com/mozilla/pdf.js) reads and draws
 the pages; the DOM and the state are ours, with no iframe.
 
-It shows a document, scrolls, zooms, turns the pages, follows links and the outline, searches the text, downloads the file, and lets the reader select and copy the text. A
-toolbar and a side panel, with the thumbnails and the outline, are there for the apps that want them. It needs Angular 22.2 or later.
+It shows a document, scrolls, zooms, turns the pages, follows links and the outline, searches the text, downloads the file, and lets the reader select and copy the text.
+The reader can also highlight, draw and write on the pages, in layers that the app saves and puts back. A toolbar and a side panel, with the
+thumbnails and the outline, are there for the apps that want them. It needs Angular 22, from 22.2.
 
-**The guide, with live examples: <https://wojciechjablonski96.github.io/wj-pdf/>**. It will be online with the first version.
+**The guide, with live examples: <https://wojciechjablonski96.github.io/wj-pdf/>**.
 
 ## Install
 
-The package is not on npm yet. When it is:
+The package is not on npm yet: the first version will be 1.0. Then:
 
 ```bash
 npm install @wojciechjablonski/pdf-viewer-angular pdfjs-dist@6

@@ -4,6 +4,8 @@
   "description": "A PDF viewer component for Angular, built on signals and pdf.js, with no iframe.",
   "license": "MIT",
   "author": "Wojciech Jablonski",
+  "homepage": "https://wojciechjablonski96.github.io/wj-pdf/",
+  "bugs": "https://github.com/wojciechjablonski96/wj-pdf/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wojciechjablonski96/wj-pdf.git",

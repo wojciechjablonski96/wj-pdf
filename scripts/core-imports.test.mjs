@@ -6,7 +6,11 @@ import { ESLint } from 'eslint';
 const eslint = new ESLint();
 
 async function rulesBroken(file, code) {
-  const [result] = await eslint.lintText(`${code}\n`, { filePath: `projects/wj-pdf/src/${file}` });
+  return rulesBrokenAt(`projects/wj-pdf/src/${file}`, code);
+}
+
+async function rulesBrokenAt(filePath, code) {
+  const [result] = await eslint.lintText(`${code}\n`, { filePath });
   return result.messages.map((message) => message.ruleId);
 }
 
@@ -28,6 +32,8 @@ for (const [name, code] of Object.entries(FORBIDDEN)) {
 const FORBIDDEN_IN_THE_MIDDLE = {
   'an import() of Angular': "export const a = () => import('@angular/core');",
   'an import() type of Angular': "export type A = import('@angular/core').Signal<1>;",
+  'an import() of the component': "export const a = () => import('../ng/viewer');",
+  'an import() type of the public API': "export type A = import('../public-api').WjPdfZoom;",
 };
 for (const [name, code] of Object.entries(FORBIDDEN_IN_THE_MIDDLE)) {
   test(`${name} fails in core/`, async () => {
@@ -37,9 +43,16 @@ for (const [name, code] of Object.entries(FORBIDDEN_IN_THE_MIDDLE)) {
 
 test('core/signals.ts may import Angular, and nothing else of a framework', async () => {
   assert.deepEqual(await rulesBroken('core/signals.ts', FORBIDDEN['an export']), []);
-  assert.deepEqual(await rulesBroken('core/signals.ts', FORBIDDEN['an import of the component']), [
-    'no-restricted-imports',
-  ]);
+  for (const name of ['an import of React', 'an import of Vue', 'an import of the component']) {
+    const broken = await rulesBroken('core/signals.ts', FORBIDDEN[name]);
+    assert.deepEqual(broken, ['no-restricted-imports'], name);
+  }
+});
+
+test('the scripts have rules too', async () => {
+  for (const file of ['scripts/check-docs.mjs', 'stylelint.config.js']) {
+    assert.deepEqual(await rulesBrokenAt(file, 'const a = b;'), ['no-unused-vars', 'no-undef']);
+  }
 });
 
 test('core/ may import its own files, and pdf.js on demand', async () => {

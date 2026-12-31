@@ -4,7 +4,7 @@ description: What wj-pdf does, what it is made of, and how stable it is.
 ---
 
 `@wojciechjablonski/pdf-viewer-angular` is a component that shows a PDF inside an Angular app. The reader scrolls, zooms, turns the pages,
-follows links and the outline, searches, selects and copies the text, and downloads the file. A toolbar and a side panel, with the thumbnails and the outline, are there for the apps that want them.
+follows links and the outline, searches, selects and copies the text, highlights, draws and writes on the pages, and downloads the file. A toolbar and a side panel, with the thumbnails and the outline, are there for the apps that want them.
 
 [pdf.js](https://github.com/mozilla/pdf.js), of Mozilla, reads the file and draws its pages. All the rest is ours: there is no iframe and none of the viewer that comes with pdf.js, so the
 page, the zoom, the look and the commands belong to your app.
@@ -26,7 +26,7 @@ page, the zoom, the look and the commands belong to your app.
 
 ## Stability
 
-Nothing is published on npm yet. The first releases will be 0.x: **a new 0.x can change names and behaviour**, and its notes will say what.
+Nothing is published on npm yet. The first version will be 1.0, when the viewer is finished: until then **names and behaviour can change**, and this guide follows them.
 From 1.0 only a new major version will break your code.
 
 What is public is in the [reference](../../reference/), and nothing else is: the classes and the elements inside the components can change at any time.

@@ -5,12 +5,11 @@ description: What is not there yet, what to know before you choose the viewer, a
 
 ## Not there yet
 
-| What                                                                              | When it is planned |
-| :-------------------------------------------------------------------------------- | :----------------- |
-| Headings, lists, tables and descriptions of pictures, for screen readers          | 0.2                |
-| Notes of the reader over the pages, in layers that can be saved and applied again | 0.3                |
-| Printing, forms, two pages side by side, attachments, properties of the file      | 0.4                |
-| Server-side rendering, texts written from right to left in selection and search   | 1.0                |
+All of this is planned before 1.0, in this order:
+
+1. A panel with the notes and their layers; pictures and signatures as notes.
+2. Printing, forms, two pages side by side, attachments, properties of the file.
+3. Server-side rendering; texts written from right to left, in selection and search.
 
 The [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md) has the details. It can change.
 
@@ -52,7 +51,7 @@ The aim is the last two versions of Chrome, Edge, Firefox and Safari, on iOS too
 | Chromium, Firefox, WebKit        | Automatic tests at every change, on Linux                            |
 | Chrome 159, Edge 159, Firefox 162 | The prototype, by hand and with measures, on Windows 11              |
 | Safari on a Mac                  | Never. WebKit is its engine, but not the whole of it                 |
-| iPhone and iPad                  | Not yet. The first release waits for it                              |
+| iPhone and iPad                  | Not yet. Version 1.0 waits for it                                    |
 | Chrome on Android                | Never                                                                |
 
 - Full screen is not possible on an iPhone, which allows it only for videos. The toolbar does not show the command there.

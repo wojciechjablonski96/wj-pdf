@@ -5,13 +5,24 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const eslintConfigPrettier = require('eslint-config-prettier');
 const sonarjs = require('eslint-plugin-sonarjs');
+const globals = require('globals');
 
 /** core/ is shared by Angular, React and Vue (docs/wj-pdf-plan.md, D2). */
-const FRAMEWORKS = '^(@angular/|@vue/|(react|react-dom|vue)(/|$))';
+const OTHER_FRAMEWORKS = '@vue/|(react|react-dom|vue)(/|$)';
+const FRAMEWORKS = `^(@angular/|${OTHER_FRAMEWORKS})`;
 const OUTSIDE_CORE = {
   regex: '^(\\.\\./)+(ng/|public-api)',
   message: 'core/ may not import a component.',
 };
+
+/** Finds the imports in the middle of a file, which `no-restricted-imports` does not see. */
+function inTheMiddle(regex, message) {
+  const source = regex.replaceAll('/', '\\/');
+  return {
+    selector: `:matches(TSImportType, ImportExpression)[source.value=/${source}/]`,
+    message,
+  };
+}
 
 /** Prefix of the selectors of a project. */
 function selectors(prefix) {
@@ -41,6 +52,12 @@ module.exports = defineConfig([
     'projects/wj-pdf-docs/public/examples/',
   ]),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
+  {
+    // The scripts and the configuration; some of them run a part of their code in a page.
+    files: ['**/*.{js,mjs}'],
+    extends: [eslint.configs.recommended, eslintConfigPrettier],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   {
     files: ['**/*.ts'],
     extends: [
@@ -88,19 +105,26 @@ module.exports = defineConfig([
           ],
         },
       ],
-      // The rule above does not see an import in the middle of a file.
       'no-restricted-syntax': [
         'error',
-        {
-          selector: `:matches(TSImportType, ImportExpression)[source.value=/${FRAMEWORKS.replaceAll('/', '\\/')}/]`,
-          message: 'core/ may not import a framework.',
-        },
+        inTheMiddle(FRAMEWORKS, 'core/ may not import a framework.'),
+        inTheMiddle(OUTSIDE_CORE.regex, OUTSIDE_CORE.message),
       ],
     },
   },
   {
     files: ['projects/wj-pdf/src/core/signals.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [OUTSIDE_CORE] }] },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            OUTSIDE_CORE,
+            { regex: `^(${OTHER_FRAMEWORKS})`, message: 'These signals are of Angular (D3).' },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['**/*.html'],

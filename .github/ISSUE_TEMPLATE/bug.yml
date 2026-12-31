@@ -1,0 +1,61 @@
+name: A bug
+description: The viewer does something wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+      description: A screenshot helps when the problem can be seen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: The steps, one by one. Say so if one of the live examples of the documentation shows it.
+      placeholder: |
+        1. Open the document.
+        2. Turn page 3 to the right.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The PDF file
+      description: >-
+        If it happens with one file only, attach it or a link to it. This page is public: only a file
+        without private data. If you cannot, say which program made it, and whether Firefox shows it well.
+  - type: textarea
+    id: code
+    attributes:
+      label: The smallest code that shows it
+      description: The template, the configuration, or a link to a project. Without private data.
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions of the viewer and of pdf.js
+      description: What `npm ls @wojciechjablonski/pdf-viewer-angular pdfjs-dist` says. Only the latest version of the viewer gets fixes.
+    validations:
+      required: true
+  - type: input
+    id: angular
+    attributes:
+      label: Version of Angular
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      description: With their versions, and the screen reader if you use one.
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Errors in the console
+      render: text

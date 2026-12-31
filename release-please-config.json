@@ -3,8 +3,9 @@
   "bootstrap-sha": "872c99e70cc24e24171c39085e5251f0a99dc40d",
   "release-type": "node",
   "include-component-in-tag": false,
-  "bump-minor-pre-major": true,
   "packages": {
-    "projects/wj-pdf": {}
+    "projects/wj-pdf": {
+      "release-as": "1.0.0"
+    }
   }
 }

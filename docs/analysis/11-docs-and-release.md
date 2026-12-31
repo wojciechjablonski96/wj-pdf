@@ -1,10 +1,13 @@
 # Documentation site and release 0.1
 
-**Later on 2026-12-30 the owner decided to publish only when the viewer is finished.** Parts 1 to 3 are done now; parts 4 to 7 come after step 18 of
-the plan. Where this document says 0.1, read the first version that is published.
+**Two later decisions of the owner change this document.** On 2026-12-30: nothing goes on npm until the viewer is finished. On 2026-12-31: the
+repository and the site are public now, and the first version is 1.0.0. So parts 1 to 5 are done now, and parts 6 and 7 come after step 18 of the plan.
+Where this document says 0.1, read 1.0.0. S7 is replaced by [Releasing](../releasing.md#the-first-version): a token is used
+once, for one day. The jobs of S6 are written in part 4, and stay off until the variable `RELEASES` is `on`; building and attaching the package are
+jobs of their own, so that no code of a dependency runs where `main` can be written.
 
 Status: approved by the owner on 2026-12-30, with the six choices at the end. Issue #11, step 11 of [the plan](../wj-pdf-plan.md). D1 to D18 are decisions of the
-plan, S1 to S9 those of this document. Reviewed with egm and corrected. Nothing here has been built or published.
+plan, S1 to S9 those of this document. Reviewed with egm and corrected.
 
 ## Problem
 
@@ -64,7 +67,9 @@ also when our own jobs no longer use it, and GitHub says that self-hosted runner
 3. A search for secrets in the whole history with a tool made for it; a look at the logs, and the runs that say too much are deleted; a new
    token for SonarQube.
 4. Public.
-5. Secret scanning, push protection, private reports of vulnerabilities, and a rule on `main` that requires `ci-ok`.
+5. Secret scanning, push protection, private reports of vulnerabilities, and a rule on `main` that requires `ci-ok`. CI of a pull request from
+   outside waits for the owner's yes. A squash takes title and text from the pull request. Discussions are on, for the questions. The environment `npm`
+   asks for the owner, and takes `main` only.
 6. Pages, with GitHub Actions as its source; its environment takes `main` and the tags `v*`.
 
 SonarQube stays: wj-grid is public, runs on `ubuntu-latest`, and reaches the same server. A pull request from a fork does not get the token and
@@ -186,6 +191,9 @@ Two settings of GitHub are needed: Actions may open pull requests, and a squash 
 `BREAKING CHANGE:` footer reaches the changelog. CI does not start by itself on the release pull request: it is closed and opened again.
 
 ### S7. The first publication is a 0.0.1 by hand, and 0.1.0 comes from CI
+
+**Replaced on 2026-12-31.** There is no 0.0.1: CI publishes 1.0.0 itself, once, with a token that lives one day, and with provenance. The trust is set
+after it, for the version that follows. What is below is the reasoning of the first plan.
 
 npm accepts the trust only for a package that exists, and drops it when nothing is published through it within
 [two days](https://docs.npmjs.com/trusted-publishers).

@@ -290,9 +290,9 @@ These can go in parallel, and the second to merge rebases:
 - 12, 13 and 14, after 11. They share `public-api.ts`, the API report, the docs and the files of the toolbar (`core/commands.ts`,
   `core/icons.ts`, the texts, `core/toolbar.ts`, the template): merge in this order.
 
-**Nothing is published before the viewer is finished**, as the owner decided on 2026-12-30: no package on npm, no public repository, no site
-online until step 18. The numbers from 0.1 to 0.4 are milestones, not releases. So parts 4 to 7 of step 11 come after step 18, which depends on
-its first three parts only, and "the release" of a step before it is the end of its milestone.
+**Nothing goes on npm before the viewer is finished**, as the owner decided on 2026-12-30: the first version is 1.0.0, after step 18. The numbers
+from 0.1 to 0.4 are milestones, not releases, and "the release" of a step before 18 is the end of its milestone. The repository and the site are
+public from 2026-12-31, by a second decision of the owner. So only parts 6 and 7 of step 11 come after step 18.
 
 0.3 comes before 0.4, and both before step 18. Steps 16 and 17 can go beside them.
 
@@ -331,7 +331,7 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 - **Done when:** CI is green in three browser engines, the API report exists, and an Angular import added to another core file
   fails the lint. Then `main` is protected and requires `ci-ok`.
 - **State:** GitHub does not protect branches of a private repository on the free plan. `main` is protected when the repository
-  becomes public, in step 11. Until then `ci-ok` is checked by hand before a merge. The release job comes with step 11.
+  becomes public, in part 5 of step 11. The release jobs are there from part 4, and are turned on for 1.0.0.
 
 ### Step 3: Signals, layout and place
 
@@ -453,11 +453,11 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 - **Files:** `projects/wj-pdf-examples/**`, `projects/wj-pdf-docs/**`, `e2e/examples/**`, `README.md`, `SECURITY.md`, `docs/releasing.md`,
   `angular.json`, `.github/dependabot.yml`, `.github/workflows/`.
 - **Do:** as in [the analysis](analysis/11-docs-and-release.md), in its seven parts: examples in one app, a site that shows them with their
-  code, Dependabot and a job with the oldest pdf.js in place of a weekly one, a public repository, then 0.0.1 by hand and the next by CI.
-  Parts 1 to 3, up to the site, come now; parts 4 to 7 after step 18 (see [Order](#order)).
+  code, Dependabot and a job with the oldest pdf.js in place of a weekly one, a public repository with the site online, then 1.0.0 by CI, as in
+  [Releasing](releasing.md#the-first-version). Parts 6 and 7 come after step 18 (see [Order](#order)).
 - **Test:** each example works in the three browsers, with the recommended policy, served from a folder, without console errors.
-- **Done when:** a new Angular app that follows only the install page shows a PDF. npm accepts a workflow only for a package that
-  exists, so the first publish is by hand, and needs the owner's go.
+- **Done when:** a new Angular app that follows only the install page shows a PDF. npm trusts a workflow only for a package that
+  exists, so the first publish uses a token that lives one day, and needs the owner's go.
 
 ### Step 12: Search
 
