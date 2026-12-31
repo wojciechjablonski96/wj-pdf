@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { test } from './example-test';
 
@@ -273,11 +273,14 @@ test('place: begins from the first page when what is kept is not good', async ({
   }
 });
 
+/** What the example of the notes says: the viewer has a status of its own, for screen readers. */
+const told = (page: Page) => page.locator('[role="status"]:not(.wj-pdf-spoken)');
+
 test('notes: are saved by themselves, and come back', async ({ example, page }) => {
   await example.open('notes');
   await example.expectPage(COVER);
   // They arrive after the document: until then the reader cannot write.
-  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(told(page)).toHaveText('Saved');
   const words = page.getByLabel('Words');
   await words.fill('Check this number');
   await example.button('Add to this page').click();
@@ -289,13 +292,13 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
   ];
   // A note over the edge of the page has a place in the window too, and nobody sees it.
   expect(note!.y).toBeGreaterThan(sheet!.y);
-  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(told(page)).toHaveText('Saved');
 
   await words.fill('Here');
   await page.getByLabel('Put it where I click').check();
   await page.locator('.wj-pdf-scroller').click({ position: { x: 200, y: 200 } });
   await expect(page.getByRole('img', { name: 'Here' })).toBeInViewport();
-  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(told(page)).toHaveText('Saved');
 
   await page.reload();
   await expect(page.getByRole('img', { name: 'Here' })).toBeInViewport();
@@ -306,7 +309,7 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
 test('notes: what cannot be read is not written over', async ({ example, page }) => {
   await page.addInitScript(() => localStorage.setItem('wj-pdf-example:notes of sample.pdf', '{'));
   await example.open('notes');
-  await expect(page.getByRole('status')).toContainText('Saving is off');
+  await expect(told(page)).toContainText('Saving is off');
   await page.getByLabel('Words').fill('New');
   await example.button('Add to this page').click();
   await expect(page.getByRole('img', { name: 'New' })).toBeInViewport();
