@@ -19,6 +19,7 @@ import {
 
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
 import { DETAILS } from './details-source.mjs';
+import { FILE } from './file-source.mjs';
 import { ENTRIES, OUTLINE_PAGES, TURNED_PAGE } from './outline-source.mjs';
 import { NEEDLES, SEARCH_LINES } from './search-source.mjs';
 
@@ -393,6 +394,33 @@ export async function detailedPages() {
   );
 }
 
+/** A page with a square in each layer, and files in it: see file-source.mjs. */
+export async function filePages() {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const { context, catalog } = document;
+  const { side, layers, group, attachments } = FILE;
+  const page = document.addPage([side * layers.length, side]);
+  const OCGs = layers.map(({ name }) =>
+    context.register(context.obj({ Type: 'OCG', Name: PDFString.of(name) })),
+  );
+  const Properties = Object.fromEntries(OCGs.map((layer, index) => [`L${index}`, layer]));
+  const squares = layers.map(
+    ({ color }, index) =>
+      `/OC /L${index} BDC ${color.join(' ')} rg ${index * side} 0 ${side} ${side} re f EMC`,
+  );
+  page.node.set(PDFName.of('Contents'), context.register(context.stream(squares.join('\n'))));
+  page.node.set(PDFName.of('Resources'), context.obj({ Properties }));
+  const D = {
+    Order: [[PDFString.of(group), OCGs[0], OCGs[1]]],
+    OFF: OCGs.filter((_, index) => layers[index].isHidden),
+  };
+  catalog.set(PDFName.of('OCProperties'), context.obj({ OCGs, D }));
+  for (const { file, text, description } of attachments) {
+    await document.attach(new TextEncoder().encode(text), file, { description });
+  }
+  return document.save();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
@@ -403,4 +431,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
   writeFileSync(new URL('outline.pdf', FOLDER), await outlinePages());
   writeFileSync(new URL('details.pdf', FOLDER), await detailedPages());
+  writeFileSync(new URL('file.pdf', FOLDER), await filePages());
 }

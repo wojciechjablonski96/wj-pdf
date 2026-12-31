@@ -1,6 +1,7 @@
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
 
 import { drawInTime } from './draw-in-time';
+import { AS_IN_FILE, type LayersLook } from './file-layers';
 import type { Size } from './layout';
 import { pageViewport } from './page-viewport';
 import type { Drawing, RenderJob, RenderQueue } from './render-queue';
@@ -26,15 +27,21 @@ export interface PageCanvasOptions {
   readonly timeLimit?: number;
 }
 
+/** What tells a drawing from another one of the same page. */
+interface Look {
+  readonly size: Size;
+  readonly layers: LayersLook;
+}
+
 /**
  * The drawing of one page, which fills its host. The host has the size of the page at the current
  * zoom, so an old drawing is stretched until the new one takes its place (D6).
  */
 export class PageCanvas {
   private shown: HTMLCanvasElement | null = null;
-  /** The size of `shown`, when it is finished. */
-  private finished: Size | null = null;
-  private pending: { readonly size: Size; readonly cancel: () => void } | null = null;
+  /** The look of `shown`, when it is finished. */
+  private finished: Look | null = null;
+  private pending: { readonly look: Look; readonly cancel: () => void } | null = null;
 
   constructor(
     private readonly host: HTMLElement,
@@ -44,21 +51,21 @@ export class PageCanvas {
   ) {}
 
   /** Asks for a drawing. `scale` is the zoom by the pixel ratio of the screen. */
-  draw(scale: number): void {
-    const size = canvasSize(this.page, scale, this.options.maxPixels);
-    if (this.pending && isSame(this.pending.size, size)) {
+  draw(scale: number, layers = AS_IN_FILE): void {
+    const look = { size: canvasSize(this.page, scale, this.options.maxPixels), layers };
+    if (this.pending && isSame(this.pending.look, look)) {
       return;
     }
     this.cancel();
-    if (this.finished && isSame(this.finished, size)) {
+    if (this.finished && isSame(this.finished, look)) {
       return;
     }
     const cancel = this.queue.add({
       kind: this.options.kind,
       index: this.page.pageNumber - 1,
-      start: () => this.start(size),
+      start: () => this.start(look),
     });
-    this.pending = { size, cancel };
+    this.pending = { look, cancel };
   }
 
   /** Frees the memory of the drawing, and what pdf.js keeps of the page (D8). */
@@ -76,7 +83,7 @@ export class PageCanvas {
     this.pending = null;
   }
 
-  private start(size: Size): Drawing {
+  private start(look: Look): Drawing {
     if (this.page.destroyed) {
       // The document was closed while the job waited: pdf.js might never answer.
       return { promise: Promise.resolve(), cancel: () => undefined };
@@ -88,8 +95,8 @@ export class PageCanvas {
 
     const drawing = drawInTime({
       begin: () => {
-        canvas = createCanvas(size);
-        return this.render(canvas);
+        canvas = createCanvas(look.size);
+        return this.render(canvas, look.layers);
       },
       beforeSecond: () => this.discard(canvas),
       isStopped,
@@ -100,7 +107,7 @@ export class PageCanvas {
         await drawing.promise;
         if (!isCancelled) {
           this.show(canvas);
-          this.finished = size;
+          this.finished = look;
           this.pending = null;
           this.options.ended?.();
         }
@@ -129,7 +136,7 @@ export class PageCanvas {
     return { promise: run(), cancel };
   }
 
-  private render(canvas: HTMLCanvasElement): RenderTask {
+  private render(canvas: HTMLCanvasElement, layers: LayersLook): RenderTask {
     const { width } = pageViewport(this.page, 1);
     // An unfinished thumbnail would be a white paper, and a page may interrupt it.
     const isInFrames = !this.shown && this.options.kind === 'page';
@@ -137,6 +144,7 @@ export class PageCanvas {
       canvas,
       viewport: pageViewport(this.page, canvas.width / width),
       partialFrames: isInFrames,
+      optionalContentConfigPromise: layers.config?.('display'),
     });
     if (isInFrames) {
       // Only the render worker sends frames. On the main thread each slice of an unfinished
@@ -200,6 +208,10 @@ export function release(canvas: HTMLCanvasElement | null): void {
   }
 }
 
-function isSame(a: Size, b: Size): boolean {
-  return a.width === b.width && a.height === b.height;
+function isSame(a: Look, b: Look): boolean {
+  return (
+    a.size.width === b.size.width &&
+    a.size.height === b.size.height &&
+    a.layers.key === b.layers.key
+  );
 }

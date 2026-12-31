@@ -28,6 +28,8 @@ import {
   type WjPdfZoom,
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
+import type { WjPdfAttachment } from '../core/attachments';
+import type { WjPdfFileLayerEntry } from '../core/file-layers';
 import type { WjPdfFileProperties } from '../core/file-properties';
 import type { WjPdfFileSignature } from '../core/file-signatures';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
@@ -154,7 +156,7 @@ export class WjPdfViewer {
   readonly printing: Signal<WjPdfPrintProgress | null> = this.engine.printing;
   /** Whether the focus is in the viewer, for the keys of the app. */
   readonly focused: Signal<boolean> = this.engine.focused;
-  /** What the file says of itself. `null` until it is read, just after the first page, as the next two. */
+  /** What the file says of itself. `null` until it is read, just after the first page, as the next three. */
   readonly properties: Signal<WjPdfFileProperties | null> = this.engine.details.properties;
   /**
    * The names of the pages, such as "iv", one for each page: an empty text where there is none. The list is
@@ -164,6 +166,13 @@ export class WjPdfViewer {
   /** The digital signatures, as the file tells them: **nothing of them is checked**. */
   readonly fileSignatures: Signal<readonly WjPdfFileSignature[] | null> =
     this.engine.details.signatures;
+  /** The files that are inside the document. The list is empty when there is none, or it cannot be read. */
+  readonly attachments: Signal<readonly WjPdfAttachment[] | null> = this.engine.details.attachments;
+  /**
+   * The parts of the pages that the file lets the reader hide, in its order. `null` until they are read,
+   * and empty when there is none. The layers of the notes are in `notes.layers`.
+   */
+  readonly fileLayers: Signal<readonly WjPdfFileLayerEntry[] | null> = this.engine.layers.entries;
   /** The search in the document: what to look for, what is found, and how to go from one to the next. */
   readonly search: WjPdfSearch = this.engine.search;
   /** The table of contents that is in the document. It is read only when `outline.load()` asks for it. */
@@ -247,6 +256,37 @@ export class WjPdfViewer {
    */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
     return this.engine.download(fileName, options);
+  }
+
+  /**
+   * The bytes of an attachment, by its `id` in `attachments`. `null` without a document, when it does
+   * not have it, or when it is closed meanwhile. It fails with a `WjPdfError`, whose kind is `password`
+   * when the attachment needs one.
+   */
+  getAttachment(id: string): Promise<Uint8Array | null> {
+    return this.engine.getAttachment(id);
+  }
+
+  /**
+   * Gives an attachment to the reader as a download, with its own name when there is no other one.
+   * Resolves to whether it did, and fails like `getAttachment`. **Nothing checks what is in it.**
+   */
+  downloadAttachment(id: string, fileName?: string): Promise<boolean> {
+    return this.engine.downloadAttachment(id, fileName);
+  }
+
+  /**
+   * Shows a layer of the file or hides it, by its `id` in `fileLayers`: in the pages, in their
+   * thumbnails and in the print. In `(loaded)` it is not too early: the pages wait for it. A hidden layer
+   * is not a secret: its text is still found and copied.
+   */
+  setFileLayer(id: string, visible: boolean): void {
+    this.engine.layers.set(id, visible);
+  }
+
+  /** Shows the layers as the file says. */
+  resetFileLayers(): void {
+    this.engine.layers.reset();
   }
 
   /**

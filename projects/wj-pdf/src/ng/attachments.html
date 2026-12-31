@@ -1,0 +1,30 @@
+@if (attachments(); as all) {
+  @if (all.length > 0) {
+    <ul class="wj-pdf-file-panel-list" [attr.aria-label]="texts().attachments">
+      @for (attachment of all; track attachment) {
+        <li>
+          <button
+            class="wj-pdf-file-panel-row"
+            type="button"
+            [attr.aria-disabled]="list.isRunning(attachment) || null"
+            [title]="texts().download"
+            (click)="list.download(attachment)"
+          >
+            <wj-pdf-icon name="download" />
+            <span class="wj-pdf-file-panel-text">
+              <bdi dir="ltr">{{ attachment.name }}</bdi>
+              @if (attachment.description; as description) {
+                <span class="wj-pdf-file-panel-more" dir="auto">{{ description }}</span>
+              }
+            </span>
+          </button>
+          @if (list.failureOf(attachment, texts()); as failure) {
+            <p class="wj-pdf-file-panel-failure">{{ failure }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+}
+<div class="wj-pdf-file-panel-line" role="status">{{ line() }}</div>
+<div class="wj-pdf-file-panel-spoken" role="status">{{ list.spoken(texts()) }}</div>

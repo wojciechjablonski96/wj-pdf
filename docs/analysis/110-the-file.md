@@ -1,6 +1,6 @@
 # The file: properties, names of the pages, signatures, attachments, layers
 
-Status: reviewed. Properties, names of the pages and signatures are built; attachments and layers are to be built. Issue #110, the second group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1 to R3, R8 to R12 and R21 are approved. This document says how they are built, adds when each thing is read (F1), and changes two details (F2, F9).
+Status: built. Issue #110, the second group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1 to R3, R8 to R12 and R21 are approved. This document says how they are built, adds when each thing is read (F1), and changes two details (F2, F9).
 D numbers are decisions of [the plan](../wj-pdf-plan.md), F1 to F15 those of this document. A **file layer** is a layer that the author of the file made. The layers of the notes are always **note layers**.
 
 ## Goals and non-goals
@@ -237,7 +237,7 @@ is told. When an attachment cannot be given, the panel says it under its name, a
 ## Tests
 
 - **Unit:** each function from pdf.js to our types, with the answers of the table above, the wrong ones too; a question that fails, alone; a document closed while it is read; choices before and after the layers are known; groups where one hides the others, and one that starts with two visible; a saved state given back in any order; a choice made while a print is prepared.
-- **Contract, without our toolbar and panel:** read the properties, the names, the signatures; go to a page by its name; take the bytes of an attachment and save one, with a bad name and with a password; hide a layer and look at the colour of the page, of the thumbnail and of the sheet, with the render worker and without it; give the choices back at the opening, with no frame that shows the hidden layer.
+- **Contract, without our toolbar and panel:** read the properties, the names, the signatures; go to a page by its name; take the bytes of an attachment and save one, with a bad name (the password is in the unit tests, with the real pdf.js: no tool of this repository writes a file that locks its attachments only); hide a layer and look at the colour of the page, of the thumbnail and of the sheet, with the render worker and without it; give the choices back at the opening, with no frame that shows the hidden layer.
 - **Contract, with them:** the window, the field and the two tabs with the keyboard, and axe on each.
 - **New fixtures:** `details` (properties, names, one of them twice, a false signature and an empty place for another, attachments) and `layers`.
 

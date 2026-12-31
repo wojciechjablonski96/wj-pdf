@@ -13,6 +13,10 @@ describe('toError', () => {
     expect(error).toMatchObject({ kind: 'invalid', cause, message: cause.message });
   });
 
+  it('tells that a password is needed', () => {
+    expect(toError(named('PasswordException', 'No password given')).kind).toBe('password');
+  });
+
   it('gives the status of the answer', () => {
     const error = toError(named('ResponseException', '', { status: 404 }));
     expect(error).toMatchObject({ kind: 'network', httpStatus: 404 });

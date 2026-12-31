@@ -45,7 +45,7 @@ export class Thumbnails {
     };
   }
 
-  /** The document, the rotation or the screen is another. */
+  /** The document, the rotation, the layers or the screen is another. */
   update(): void {
     this.all.forEach((thumbnail) => thumbnail.update());
   }

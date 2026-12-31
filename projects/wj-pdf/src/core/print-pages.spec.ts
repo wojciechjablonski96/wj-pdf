@@ -3,7 +3,8 @@ import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import { deferred } from '../../testing/deferred';
 import { savedNote } from '../../testing/note-samples';
 import { closeFiles, openFile } from '../../testing/open-file';
-import { emptyPages } from '../../testing/raw-pdf';
+import { emptyPages, layeredPage } from '../../testing/raw-pdf';
+import { AS_IN_FILE } from './file-layers';
 import type { ReadyState } from './loader';
 import type { WjPdfNote } from './note-types';
 import { printPages, type PrintPagesOptions } from './print-pages';
@@ -53,6 +54,7 @@ const print = (options: Partial<PrintPagesOptions> = {}) =>
     pages: [1, 2, 3],
     resolution: 96,
     notes: [],
+    layers: AS_IN_FILE,
     queue,
     stopped: stop.signal,
     keep: async (sheet) => void sheets.push(sheet),
@@ -114,6 +116,24 @@ describe('printPages', () => {
     file = await openFile(emptyPages([[600, 450]], '/Rotate 90'));
     await print({ pages: [1] });
     expect([sheets[0].width, sheets[0].height]).toEqual([600, 800]);
+  });
+
+  it('has the layers of the paper, or those that somebody chose', async () => {
+    const [color, isPrinted] = ['0 0 0', false];
+    file = await openFile(layeredPage([{ color }, { color, isPrinted }]));
+    const config = async (intent: 'display' | 'print') => {
+      const chosen = await file.document.getOptionalContentConfig({ intent });
+      chosen.setVisibility('5R', false, false);
+      chosen.setVisibility('6R', true, false);
+      return chosen;
+    };
+
+    await print({ pages: [1] });
+    await print({ pages: [1], layers: { key: '5R', config } });
+
+    const [first, second] = await Promise.all(sheets.map(look));
+    expect([isDark(first.at(60, 60)), isDark(first.at(200, 60))]).toEqual([true, false]);
+    expect([isDark(second.at(60, 60)), isDark(second.at(200, 60))]).toEqual([false, true]);
   });
 
   it('draws each note on its page only, and leaves none in the document', async () => {

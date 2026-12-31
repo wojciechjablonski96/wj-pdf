@@ -1,11 +1,12 @@
 /**
- * Why a document could not be opened or printed, or its file could not be given:
+ * Why a document could not be opened or printed, or its file or an attachment could not be given:
  * - `network`: the file, or code of the library, did not arrive, or not all of it; `httpStatus` says more when the server answered;
  * - `invalid`: the file is not a PDF, or it is damaged;
+ * - `password`: the attachment needs a password, which the viewer does not ask for;
  * - `version`: the files of pdf.js that the app serves are of another version;
  * - `unknown`: `cause` has the error of pdf.js or of the browser.
  */
-export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
+export type WjPdfErrorKind = 'network' | 'invalid' | 'password' | 'version' | 'unknown';
 
 /**
  * Made by the viewer only: an app reads it, and may use `instanceof`. An app may also record it: the
@@ -45,6 +46,9 @@ export function toError(cause: unknown, isWaiting = false): WjPdfError {
   }
   if (name === 'InvalidPDFException') {
     return new WjPdfError('invalid', cause);
+  }
+  if (name === 'PasswordException') {
+    return new WjPdfError('password', cause);
   }
   if (message.includes('does not match the Worker version')) {
     return new WjPdfError('version', cause);

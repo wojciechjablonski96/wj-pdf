@@ -6,7 +6,9 @@ import { dataOf, fileNameOf } from './document-data';
 import { Download } from './download';
 import { DrawScale } from './draw-scale';
 import { withoutSecrets, WjPdfError } from './errors';
+import { Attachments } from './attachments';
 import { FileDetails } from './file-details';
+import { FileLayers } from './file-layers';
 import { FocusKeeper } from './focus-keeper';
 import { FocusWithin } from './focus-within';
 import { Follower } from './follower';
@@ -189,6 +191,7 @@ export class Engine {
   /** The pages of the document that have arrived, by their index. */
   private readonly arrivedPages = new Map<number, PDFPageProxy>();
   private readonly fileDownload = new Download();
+  private readonly attachments = new Attachments();
   private readonly wholeCopy: WholeCopy;
 
   /** The last ones received, also while not attached. */
@@ -327,6 +330,8 @@ export class Engine {
   readonly outline: Outline;
   /** What the file says beside its pages. */
   readonly details: FileDetails;
+  /** The layers of the file. Those of the notes are in `notes`. */
+  readonly layers: FileLayers;
   /** The notes of the app and of the reader. */
   readonly notes: Notes;
   private readonly shownNotes = computed(() =>
@@ -373,6 +378,7 @@ export class Engine {
       warn: config.warn,
     });
     this.details = new FileDetails({ file: this.ready, warn: config.warn });
+    this.layers = new FileLayers({ document: this.document, warn: config.warn });
     this.outline = new Outline({
       document: this.document,
       place: this.place,
@@ -397,6 +403,7 @@ export class Engine {
     this.thumbnails = new Thumbnails({
       document: () => untracked(this.document),
       rotation: () => untracked(this.turn),
+      layers: () => untracked(this.layers.look),
       queue: this.queue,
       isRead: (index) => this.isRead(index),
       sized: (index, size) => this.keepSize(index, size),
@@ -537,6 +544,27 @@ export class Engine {
     return !!file && this.fileDownload.start(file, name, write);
   }
 
+  /** The bytes of an attachment. `null` without a document, and when it does not have it. */
+  async getAttachment(id: string): Promise<Uint8Array | null> {
+    const file = untracked(this.ready);
+    return file && this.attachments.read(file, id);
+  }
+
+  /** Gives an attachment to the reader. Resolves to whether it did. */
+  async downloadAttachment(id: string, fileName?: string): Promise<boolean> {
+    const file = untracked(this.ready);
+    try {
+      return !!file && (await this.attachments.download(file, id, fileName || undefined));
+    } catch (error) {
+      const { kind, cause = error } = error as Partial<WjPdfError>;
+      if (kind !== 'password') {
+        // The list of the attachments only says that it failed.
+        this.config.warn?.(`An attachment cannot be given: ${String(withoutSecrets(cause))}`);
+      }
+      throw error;
+    }
+  }
+
   pagesToPrint(options?: WjPdfPrintOptions): readonly number[] {
     return pagesToPrint(this.pageCount(), this.printChoices(options));
   }
@@ -549,6 +577,7 @@ export class Engine {
         pages: pagesToPrint(this.pageCount(), choices),
         resolution: printResolution(choices),
         notes: printsNotes(choices) ? [...this.shownNotes().values()].flat() : [],
+        layers: this.layers.looked(),
       };
       return !!file && this.filePrint.start(file, request);
     });
@@ -949,7 +978,10 @@ export class Engine {
       this.watch(this.loader.state, (state) => this.tell(state)),
       this.watch(this.search.asked, () => this.search.update()),
       this.watch(this.outline.asked, () => this.outline.update()),
-      this.watch(this.ready, () => this.details.update()),
+      this.watch(this.ready, () => {
+        this.details.update();
+        this.layers.update();
+      }),
       this.watch(this.place.page, () => this.outline.pageChanged()),
       this.watch(this.search.marks, (marks) => this.marks.update(marks)),
       // A new object when one of them changes.
@@ -958,6 +990,7 @@ export class Engine {
           document: this.document(),
           rotation: this.turn(),
           ratio: drawScale.ratio(),
+          layers: this.layers.look(),
         })),
         () => this.thumbnails.update(),
       ),
@@ -1006,6 +1039,7 @@ export class Engine {
     return mountPage(document, index, host, {
       queue: this.queue,
       scale: this.scale,
+      layers: this.layers.look,
       isNear,
       watch: this.watch,
       isOpen: () => untracked(this.document) === document,

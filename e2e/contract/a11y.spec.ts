@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { ROWS } from '../fixtures/tagged-source.mjs';
 import { giveManyPages, MANY } from './many-pages';
 import { NOTES } from './note-samples';
-import { BROKEN, DETAILED, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
+import { BROKEN, DETAILED, FILED, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
 import { test } from './viewer-test';
 
 const pageOf = (page: Page, number: number) =>
@@ -57,6 +57,16 @@ for (const scheme of ['light', 'dark']) {
       await viewer.read({ src: DETAILED, zoom: 1, toolbar: true, propertiesOpen: true });
       const window = page.getByRole('dialog', { name: 'Document properties' });
       await expect(window).toContainText('Not verified by this viewer');
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
+    test('in the attachments and in the layers of the file', async ({ page, viewer }) => {
+      const tabs = ['attachments', 'fileLayers'] as const;
+      await viewer.read({ src: FILED, toolbar: true, tabs, tab: tabs[0], sidePanelOpen: true });
+      await expect(page.getByRole('button', { name: 'table.csv' })).toBeVisible();
+      expect(await problemsOf(page)).toEqual([]);
+      await viewer.set({ tab: tabs[1] });
+      await expect(page.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
       expect(await problemsOf(page)).toEqual([]);
     });
 

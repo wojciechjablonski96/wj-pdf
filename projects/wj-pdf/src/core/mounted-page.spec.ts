@@ -1,6 +1,7 @@
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
+import { AS_IN_FILE, type LayersLook } from './file-layers';
 import { Loader } from './loader';
 import { mountPage, type MountOptions } from './mounted-page';
 import { RenderQueue } from './render-queue';
@@ -13,6 +14,7 @@ let host: HTMLElement;
 let isOpen: boolean;
 const scale = signal(1);
 const isNear = signal(true);
+const layers = signal<LayersLook | null>(AS_IN_FILE);
 const failed = vi.fn<(cause: unknown) => void>();
 const textFailed = vi.fn<(cause: unknown) => void>();
 const follow = vi.fn();
@@ -52,6 +54,7 @@ beforeEach(() => {
   isOpen = true;
   scale.set(1);
   isNear.set(true);
+  layers.set(AS_IN_FILE);
 });
 
 afterEach(() => {
@@ -72,6 +75,7 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
   const unmount = mountPage(pdf, index, host, {
     queue: new RenderQueue(() => 0),
     scale,
+    layers,
     isNear,
     watch,
     isOpen: () => isOpen,
@@ -799,5 +803,31 @@ describe('mountPage, after the end', () => {
     expect(sized).toHaveBeenCalledOnce();
     expect(watches.size).toBe(0);
     expect(canvas()).toBeNull();
+  });
+});
+
+describe('mountPage, the layers of the file', () => {
+  it('draws nothing until it knows what to show', async () => {
+    layers.set(null);
+    mount();
+    await arrived();
+    await pause(100);
+    expect(canvas()).toBeNull();
+
+    layers.set(AS_IN_FILE);
+    tellChange();
+    await drawn(793);
+  });
+
+  it('keeps the drawing there is while it waits', async () => {
+    mount();
+    await drawn(793);
+    const before = canvas();
+
+    layers.set(null);
+    tellChange();
+    await pause(100);
+
+    expect(canvas()).toBe(before);
   });
 });

@@ -9,6 +9,8 @@ const MESSAGES: Record<WjPdfErrorKind, string> = {
   network: 'The document did not arrive. Look at the connection, and try again.',
   invalid: 'This file is not a PDF, or it is damaged.',
   version: 'The files of pdf.js are not of the version that the app needs. Load the page again.',
+  // Only an attachment fails with it: a document asks for its password with `(passwordRequired)`.
+  password: 'This attachment needs a password.',
   unknown: 'The document could not be opened.',
 };
 

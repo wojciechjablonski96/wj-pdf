@@ -1,0 +1,39 @@
+@if (entries(); as all) {
+  @if (all.length > 0) {
+    <ng-container
+      [ngTemplateOutlet]="list"
+      [ngTemplateOutletContext]="{ entries: all, name: texts().fileLayers }"
+    />
+  }
+}
+<div class="wj-pdf-file-panel-line" role="status">{{ line() }}</div>
+
+<ng-template #list let-entries="entries" let-name="name">
+  <ul class="wj-pdf-file-panel-list" [attr.aria-label]="name">
+    @for (entry of entries; track entry.kind === 'layer' ? entry.id : $index) {
+      @if (entry.kind === 'layer') {
+        <li>
+          <label class="wj-pdf-file-panel-row">
+            <input
+              class="wj-pdf-file-panel-check"
+              type="checkbox"
+              [checked]="entry.visible"
+              (change)="show(entry, $event)"
+            />
+            <span class="wj-pdf-file-panel-text" dir="auto">{{ entry.name ?? '–' }}</span>
+          </label>
+        </li>
+      } @else {
+        <li [class.wj-pdf-file-panel-rest]="entry.name === null">
+          @if (entry.name !== null) {
+            <span class="wj-pdf-file-panel-title" dir="auto">{{ entry.name }}</span>
+          }
+          <ng-container
+            [ngTemplateOutlet]="list"
+            [ngTemplateOutletContext]="{ entries: entry.children, name: entry.name }"
+          />
+        </li>
+      }
+    }
+  </ul>
+</ng-template>

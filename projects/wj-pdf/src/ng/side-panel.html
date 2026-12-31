@@ -37,6 +37,12 @@
       @case ('outline') {
         <wj-pdf-outline [viewer]="viewer()" [(openEntries)]="openEntries" />
       }
+      @case ('attachments') {
+        <wj-pdf-attachments [viewer]="viewer()" />
+      }
+      @case ('fileLayers') {
+        <wj-pdf-file-layers [viewer]="viewer()" />
+      }
       @case ('notes') {
         @defer (when each === chosen()) {
           <wj-pdf-notes [layers]="noteLayers()" [viewer]="viewer()" />

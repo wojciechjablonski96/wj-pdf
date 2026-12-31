@@ -3,6 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import type { OpenFile } from './document-data';
 import { drawInTime } from './draw-in-time';
 import { WjPdfError } from './errors';
+import type { LayersLook } from './file-layers';
 import type { WjPdfNote } from './note-types';
 import { printedNotes, type PrintedNotes } from './notes-pdf';
 import { canvasSize, createCanvas, release } from './page-canvas';
@@ -25,6 +26,7 @@ export interface PrintPagesOptions {
   /** In dots for each inch. */
   readonly resolution: number;
   readonly notes: readonly WjPdfNote[];
+  readonly layers: LayersLook;
   readonly queue: RenderQueue;
   /** Nobody wants the sheets any more. */
   readonly stopped: AbortSignal;
@@ -189,6 +191,8 @@ class Printer {
       intent: 'print',
       annotationMode: WITH_STORAGE,
       printAnnotationStorage: notes,
+      // Without choices the paper is as the file says, which may not be as the screen.
+      optionalContentConfigPromise: this.options.layers.config?.('print'),
     });
   }
 }

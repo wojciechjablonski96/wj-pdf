@@ -2,7 +2,7 @@ export type HostZoom = number | 'page-width' | 'page-fit';
 export type HostRotation = 0 | 90 | 180 | 270;
 
 /** The tabs of the side panel. */
-export type HostTab = 'thumbnails' | 'outline' | 'notes';
+export type HostTab = 'thumbnails' | 'outline' | 'notes' | 'attachments' | 'fileLayers';
 
 /** The groups of commands of the toolbar. */
 export interface HostCommands {
@@ -55,6 +55,8 @@ export interface HostInputs {
   /** The tabs of this panel, and the one that is shown. */
   readonly tabs?: readonly HostTab[];
   readonly tab?: HostTab;
+  /** What the app says of the layers of the file as soon as a document is open, by their `id`. */
+  readonly layersAtOpening?: Readonly<Record<string, boolean>>;
   /** How many thumbnails the app has beside the viewer, from page 1, in elements of its own. */
   readonly thumbnails?: number;
 }
@@ -109,6 +111,13 @@ export interface HostState {
   readonly properties: Readonly<Record<string, unknown>> | null;
   readonly pageLabels: readonly string[] | null;
   readonly fileSignatures: readonly Readonly<Record<string, unknown>>[] | null;
+  readonly attachments:
+    | readonly { readonly id: string; readonly name: string; readonly description: string | null }[]
+    | null;
+  /** Without their titles. */
+  readonly fileLayers:
+    | readonly { readonly id: string; readonly name: string | null; readonly visible: boolean }[]
+    | null;
   /** How many hits there are, and which one is the current one. */
   readonly search: {
     readonly status: string;
@@ -154,6 +163,12 @@ export interface HostApi {
   /** Resolves to what the viewer answers, or to the `kind` of the error. */
   print(options?: HostPrintOptions): Promise<boolean | string>;
   cancelPrint(): void;
+  /** Its bytes are read as text. */
+  getAttachment(id: string): Promise<string | null>;
+  /** Resolves to what the viewer answers. */
+  downloadAttachment(id: string, fileName?: string): Promise<boolean>;
+  setFileLayer(id: string, isVisible: boolean): void;
+  resetFileLayers(): void;
   search(asked: HostSearch): void;
   /** Gives the field of the search bar to the reader. */
   openSearch(): void;

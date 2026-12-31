@@ -25,6 +25,8 @@ export const SEARCH = '/fixtures/search.pdf';
 export const OUTLINE = '/fixtures/outline.pdf';
 /** It says all of itself: see details-source.mjs. */
 export const DETAILED = '/fixtures/details.pdf';
+/** With layers, and with files in it: see file-source.mjs. */
+export const FILED = '/fixtures/file.pdf';
 /** Three pages. The second one is not in the file. */
 export const BROKEN = '/fixtures/broken.pdf';
 /** It says what its parts are: see tagged-source.mjs. */
@@ -201,6 +203,28 @@ export class ViewerPage {
 
   print(options?: HostPrintOptions): Promise<boolean | string> {
     return this.page.evaluate((given) => window.host.print(given), options);
+  }
+
+  getAttachment(id: string): Promise<string | null> {
+    return this.page.evaluate((asked) => window.host.getAttachment(asked), id);
+  }
+
+  downloadAttachment(id: string, fileName?: string): Promise<boolean> {
+    return this.page.evaluate(([asked, name]) => window.host.downloadAttachment(asked, name), [
+      id,
+      fileName,
+    ] as const);
+  }
+
+  setFileLayer(id: string, isVisible: boolean): Promise<void> {
+    return this.page.evaluate(([asked, value]) => window.host.setFileLayer(asked, value), [
+      id,
+      isVisible,
+    ] as const);
+  }
+
+  resetFileLayers(): Promise<void> {
+    return this.page.evaluate(() => window.host.resetFileLayers());
   }
 
   cancelPrint(): Promise<void> {

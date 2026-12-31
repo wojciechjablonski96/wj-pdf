@@ -1,5 +1,6 @@
 import { deferred } from '../../testing/deferred';
 import { WjPdfError } from './errors';
+import { AS_IN_FILE, type LayersLook } from './file-layers';
 import {
   pagesToPrint,
   Print,
@@ -76,7 +77,8 @@ const printWith = (load: () => Promise<unknown>) =>
     load: load as () => Promise<typeof import('./print-pages')>,
   });
 
-const start = (pages = [1, 2]) => print.start(file, { pages, resolution: 150, notes: [] });
+const start = (pages = [1, 2], layers = Promise.resolve(AS_IN_FILE)) =>
+  print.start(file, { pages, resolution: 150, notes: [], layers });
 
 beforeEach(() => {
   closing = new AbortController();
@@ -120,6 +122,20 @@ describe('Print', () => {
     expect(printed).toEqual([{ pages: [1, 2] }]);
     expect(openWindow).toHaveBeenCalledExactlyOnceWith(closing.signal);
     expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('waits for the layers of the file', async () => {
+    const layers = deferred<LayersLook>();
+    const drawn: LayersLook[] = [];
+    draw = async (options) => void drawn.push(options.layers);
+    const result = start([1], layers.promise);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(drawn).toEqual([]);
+
+    layers.resolve({ key: '5R' });
+
+    expect(await result).toBe(true);
+    expect(drawn).toEqual([{ key: '5R' }]);
   });
 
   it('prints nothing without pages', async () => {

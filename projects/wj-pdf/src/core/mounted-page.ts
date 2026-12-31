@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from 'pdfjs-dist';
 
 import type { Target } from './destinations';
+import type { LayersLook } from './file-layers';
 import type { Size } from './layout';
 import { showLinks } from './links';
 import { PageCanvas } from './page-canvas';
@@ -22,6 +23,8 @@ export interface MountOptions {
   readonly queue: RenderQueue;
   /** The scale to draw for, or 0 while it is unknown. */
   readonly scale: Signal<number>;
+  /** What to show of the layers of the file. `null` while it is not known, and then the page waits. */
+  readonly layers: Signal<LayersLook | null>;
   /** Whether the page is near the window. If not, a selection keeps it, and only its text is needed. */
   readonly isNear: Signal<boolean>;
   readonly watch: Watch;
@@ -85,7 +88,7 @@ export function mountPage(
   host: HTMLElement,
   options: MountOptions,
 ): () => void {
-  const { queue, scale, isNear, watch, isOpen, timeLimit = TIME_LIMIT } = options;
+  const { queue, scale, layers, isNear, watch, isOpen, timeLimit = TIME_LIMIT } = options;
   let isMounted = true;
   let isTold = false;
   let isNotShown: boolean | null = null;
@@ -186,7 +189,7 @@ export function mountPage(
       inView,
       timeLimit,
     });
-    const wanted = () => ({ isNear: isNear(), scale: scale() });
+    const wanted = () => ({ isNear: isNear(), scale: scale(), layers: layers() });
     const stopWatch = watch(wanted, (now) => {
       if (!now.isNear) {
         canvas.destroy();
@@ -203,8 +206,11 @@ export function mountPage(
       }
       // Again after a failure: of a drawing, or of a page that came after its time limit.
       change({ isExpected: true });
-      if (now.scale > 0) {
-        canvas.draw(now.scale);
+      if (!now.layers) {
+        // It could show what the app has just hidden.
+        canvas.cancel();
+      } else if (now.scale > 0) {
+        canvas.draw(now.scale, now.layers);
       }
       // Only now: a framework runs this later, and the drawing is in the queue.
       arrived();

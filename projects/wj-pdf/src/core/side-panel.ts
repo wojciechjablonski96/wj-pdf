@@ -1,9 +1,15 @@
 import type { WjPdfNotes } from './notes';
 
 /** The tabs that the side panel can have. */
-export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes';
+export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes' | 'attachments' | 'fileLayers';
 
-const TABS: readonly WjPdfSidePanelTab[] = ['thumbnails', 'outline', 'notes'];
+const TABS: readonly WjPdfSidePanelTab[] = [
+  'thumbnails',
+  'outline',
+  'notes',
+  'attachments',
+  'fileLayers',
+];
 
 /** The tabs that the app asks for, once each. It may name one that comes with another version. */
 export function shownTabs(asked: readonly WjPdfSidePanelTab[]): readonly WjPdfSidePanelTab[] {

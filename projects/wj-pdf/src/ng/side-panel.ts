@@ -24,6 +24,8 @@ import {
   tabAfter,
   type WjPdfSidePanelTab,
 } from '../core/side-panel';
+import { WjPdfAttachments } from './attachments';
+import { WjPdfFileLayers } from './file-layers';
 import { Icon } from './icon';
 import { WjPdfNotesPanel } from './notes-panel';
 import { WjPdfOutline } from './outline';
@@ -35,12 +37,19 @@ import type { WjPdfViewer } from './viewer';
 let panels = 0;
 
 /**
- * The thumbnails, the outline and the notes of a viewer, in tabs. It is optional, as they are: an app can
- * have a panel of its own with them. It takes the height that the app gives.
+ * The thumbnails, the outline, the notes, the attachments and the layers of the file of a viewer, in tabs.
+ * It is optional, as they are: an app can have a panel of its own with them. It takes the height that the app gives.
  */
 @Component({
   selector: 'wj-pdf-side-panel',
-  imports: [Icon, WjPdfNotesPanel, WjPdfOutline, WjPdfThumbnails],
+  imports: [
+    Icon,
+    WjPdfAttachments,
+    WjPdfFileLayers,
+    WjPdfNotesPanel,
+    WjPdfOutline,
+    WjPdfThumbnails,
+  ],
   templateUrl: './side-panel.html',
   styleUrl: '../core/side-panel.css',
   // The styles are shared with the panels of the other frameworks, and use class names only.
@@ -101,12 +110,16 @@ export class WjPdfSidePanel {
 
   /** Nothing in it can have the focus. @internal */
   protected isEmpty(tab: WjPdfSidePanelTab): boolean {
-    const { notes, outline, pageCount } = this.viewer();
+    const { attachments, fileLayers, notes, outline, pageCount } = this.viewer();
     switch (tab) {
       case 'outline':
         return outline.entries().length === 0;
       case 'notes':
         return !this.noteLayers() && !hasNotesToSee(notes);
+      case 'attachments':
+        return !attachments()?.length;
+      case 'fileLayers':
+        return !fileLayers()?.length;
       default:
         return pageCount() === 0;
     }

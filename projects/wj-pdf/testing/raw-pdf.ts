@@ -67,6 +67,38 @@ export function detailedPages(isSigned = false): Uint8Array {
   return write(`0 ${range.join(' ')}`);
 }
 
+/** A file inside a PDF: its key, then what the file writes of it. */
+export interface RawAttachment {
+  readonly key: string;
+  readonly name?: string;
+  readonly description?: string;
+  /** Without it the file has only its name. */
+  readonly text?: string;
+}
+
+/** An empty page, and these files in it. With `isLocked` only they need a password, which nobody knows. */
+export function attachedFiles(files: readonly RawAttachment[], isLocked = false): Uint8Array {
+  const first = 5;
+  const names = files.map(({ key }, i) => `(${key})${first + i * 2} 0 R`).join('');
+  const unknown = '7'.repeat(64);
+  return rawPdf(
+    [
+      `<</Type/Catalog/Pages 2 0 R/Names<</EmbeddedFiles<</Names[${names}]>>>>>>`,
+      '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 450]>>',
+      '<</Filter/Standard/V 4/R 4/Length 128/P -4/StmF/Identity/StrF/Identity/EFF/StdCF' +
+        `/CF<</StdCF<</CFM/AESV2/AuthEvent/EFOpen/Length 16>>>>/O<${unknown}>/U<${unknown}>>>`,
+      ...files.flatMap(({ name, description, text }, i) => [
+        `<</Type/Filespec${name === undefined ? '' : `/F(${name})`}` +
+          `${description === undefined ? '' : `/Desc(${description})`}` +
+          `${text === undefined ? '' : `/EF<</F ${first + i * 2 + 1} 0 R>>`}>>`,
+        `<</Type/EmbeddedFile/Length ${text?.length ?? 0}>>\nstream\n${text ?? ''}\nendstream`,
+      ]),
+    ],
+    isLocked ? '/Encrypt 4 0 R/ID[<00><00>]' : '',
+  );
+}
+
 /** Pages of 600 by 800 points, each with these lines: what to write, and the `Tm` of its place. */
 export function textPages(pages: readonly (readonly (readonly [string, string])[])[], more = '') {
   const kids = pages.map((_, index) => `${4 + index * 2} 0 R`).join(' ');
@@ -139,5 +171,49 @@ export function outlinePages(count: number, entries: readonly RawEntry[]): Uint8
     ...pages.map(() => '<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]>>'),
     `<</Type/Outlines/First ${first[0]} 0 R/Last ${first.at(-1)} 0 R/Count ${first.length}>>`,
     ...objects,
+  ]);
+}
+
+/** A layer of a page, with a square of 100 points of a colour like `1 0 0`. */
+export interface RawLayer {
+  readonly name?: string;
+  /** Black, when it is not said. */
+  readonly color?: string;
+  readonly isHidden?: boolean;
+  /** Whether it is on the paper, when the file says it. */
+  readonly isPrinted?: boolean;
+}
+
+/**
+ * A page with a square for each layer, one beside the other. In what the file says of them, `order` and
+ * `groups` (each shows one at a time), the layers are the objects from number 5: `5 0 R`, `6 0 R`.
+ */
+export function layeredPage(
+  layers: readonly RawLayer[],
+  { order = '', groups = '' }: { readonly order?: string; readonly groups?: string } = {},
+): Uint8Array {
+  const all = layers.map((_, index) => `${5 + index} 0 R`);
+  const hidden = all.filter((_, index) => layers[index].isHidden);
+  const names = all.map((layer, index) => `/L${index} ${layer}`);
+  const draw = layers
+    .map(
+      ({ color = '0 0 0' }, index) =>
+        `/OC /L${index} BDC ${color} rg ${index * 100} 0 100 100 re f EMC`,
+    )
+    .join('\n');
+  const usage = (isPrinted: boolean) =>
+    `/Usage<</Print<</PrintState/${isPrinted ? 'ON' : 'OFF'}>>>>`;
+  return rawPdf([
+    `<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[${all.join(' ')}]/D<</OFF[${hidden.join(' ')}]` +
+      `${order && `/Order[${order}]`}${groups && `/RBGroups[${groups}]`}>>>>>>`,
+    '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${layers.length * 100} 100]/Contents 4 0 R` +
+      `/Resources<</Properties<<${names.join('')}>>>>>>`,
+    `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`,
+    ...layers.map(
+      ({ name, isPrinted }) =>
+        `<</Type/OCG${name === undefined ? '' : `/Name(${name})`}` +
+        `${isPrinted === undefined ? '' : usage(isPrinted)}>>`,
+    ),
   ]);
 }

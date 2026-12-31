@@ -359,6 +359,31 @@ describe('PageCanvas', () => {
   });
 });
 
+describe('PageCanvas, the layers of the file', () => {
+  it('draws again at the same size when other layers of the file are shown', async () => {
+    const pdf = await open(SMALL);
+    const page = await pdf.getPage(1);
+    const render = vi.spyOn(page, 'render');
+    const config = vi.fn((intent: 'display' | 'print') => pdf.getOptionalContentConfig({ intent }));
+    const canvas = canvasOf(page);
+    canvas.draw(1);
+    await until(() => expect(shown()).not.toBeNull());
+
+    canvas.draw(1, { key: '5R', config });
+    canvas.draw(1, { key: '5R', config });
+    await until(() => expect(config).toHaveBeenCalledExactlyOnceWith('display'));
+    await render.mock.results.at(-1)!.value.promise;
+    await frames(2);
+    canvas.draw(1, { key: '5R', config });
+    await frames(5);
+    expect(render).toHaveBeenCalledTimes(2);
+
+    canvas.draw(1);
+    await until(() => expect(render).toHaveBeenCalledTimes(3));
+    expect(render.mock.lastCall![0].optionalContentConfigPromise).toBeUndefined();
+  });
+});
+
 describe('PageCanvas, in view', () => {
   it('tells when it has a drawing in view, from its first frame, and when it has none', async () => {
     const page = await (await open(HEAVY)).getPage(1);

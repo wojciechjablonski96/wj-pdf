@@ -19,6 +19,30 @@ export function provideWjPdf(config: WjPdfConfig): EnvironmentProviders;
 export const WJ_PDF_IT: WjPdfTexts;
 
 // @public
+export interface WjPdfAttachment {
+    // (undocumented)
+    readonly description: string | null;
+    readonly id: string;
+    readonly name: string;
+}
+
+// @public
+export class WjPdfAttachments {
+    constructor();
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfAttachments, "wj-pdf-attachments", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+    }, {}, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfAttachments, never>;
+}
+
+// @public
 export interface WjPdfCommands {
     readonly download?: boolean;
     readonly fullscreen?: boolean;
@@ -80,7 +104,47 @@ export class WjPdfError extends Error {
 }
 
 // @public
-export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
+export type WjPdfErrorKind = 'network' | 'invalid' | 'password' | 'version' | 'unknown';
+
+// @public
+export interface WjPdfFileLayer {
+    readonly children: readonly WjPdfFileLayerEntry[];
+    readonly id: string;
+    readonly isOneOfMany: boolean;
+    // (undocumented)
+    readonly kind: 'layer';
+    readonly name: string | null;
+    // (undocumented)
+    readonly visible: boolean;
+}
+
+// @public (undocumented)
+export type WjPdfFileLayerEntry = WjPdfFileLayer | WjPdfFileLayerGroup;
+
+// @public
+export interface WjPdfFileLayerGroup {
+    // (undocumented)
+    readonly children: readonly WjPdfFileLayerEntry[];
+    // (undocumented)
+    readonly kind: 'group';
+    readonly name: string | null;
+}
+
+// @public
+export class WjPdfFileLayers {
+    constructor();
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfFileLayers, "wj-pdf-file-layers", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+    }, {}, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfFileLayers, never>;
+}
 
 // @public
 export interface WjPdfFileProperties {
@@ -532,7 +596,7 @@ export class WjPdfSidePanel {
 }
 
 // @public
-export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes';
+export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes' | 'attachments' | 'fileLayers';
 
 // @public
 export interface WjPdfSignature {
@@ -567,6 +631,10 @@ export interface WjPdfTexts {
     readonly addLayer: string;
     readonly addPicture: string;
     readonly addSignature: string;
+    readonly attachmentFailed: string;
+    // (undocumented)
+    readonly attachmentLocked: string;
+    readonly attachments: string;
     // (undocumented)
     readonly black: string;
     // (undocumented)
@@ -614,6 +682,7 @@ export interface WjPdfTexts {
     readonly fileForm: string;
     // (undocumented)
     readonly fileKeywords: string;
+    readonly fileLayers: string;
     // (undocumented)
     readonly fileModified: string;
     // (undocumented)
@@ -679,6 +748,10 @@ export interface WjPdfTexts {
     readonly nextResult: string;
     // (undocumented)
     readonly no: string;
+    // (undocumented)
+    readonly noAttachments: string;
+    // (undocumented)
+    readonly noFileLayers: string;
     readonly noNotes: string;
     // (undocumented)
     readonly noOutline: string;
@@ -913,17 +986,21 @@ export class WjPdfToolbar {
 // @public
 export class WjPdfViewer {
     constructor();
+    readonly attachments: Signal<readonly WjPdfAttachment[] | null>;
     cancelPrint(): void;
     download(fileName?: string, options?: {
         readonly notes?: boolean;
     }): Promise<boolean>;
+    downloadAttachment(id: string, fileName?: string): Promise<boolean>;
     readonly downloading: Signal<boolean>;
     drawThumbnail(page: number, host: HTMLElement): () => void;
     readonly effectiveZoom: Signal<number>;
     readonly error: Signal<WjPdfError | null>;
     readonly failed: OutputEmitterRef<WjPdfError>;
+    readonly fileLayers: Signal<readonly WjPdfFileLayerEntry[] | null>;
     readonly fileSignatures: Signal<readonly WjPdfFileSignature[] | null>;
     readonly focused: Signal<boolean>;
+    getAttachment(id: string): Promise<Uint8Array | null>;
     getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number): void;
     readonly label: InputSignal<string | null>;
@@ -944,9 +1021,11 @@ export class WjPdfViewer {
     readonly printOptions: InputSignal<WjPdfPrintOptions | null>;
     readonly progress: Signal<number | null>;
     readonly properties: Signal<WjPdfFileProperties | null>;
+    resetFileLayers(): void;
     readonly rotation: ModelSignal<WjPdfRotation>;
     readonly search: WjPdfSearch;
     selectAll(): void;
+    setFileLayer(id: string, visible: boolean): void;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;

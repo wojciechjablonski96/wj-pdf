@@ -36,7 +36,7 @@
       [(rotation)]="rotation"
       [(zoom)]="zoom"
       (failed)="told('failed', plain($event))"
-      (loaded)="told('loaded', $event)"
+      (loaded)="loaded($event)"
       (pageFailed)="told('pageFailed', $event.page)"
       (passwordRequired)="asked($event)"
       (printed)="told('printed', $event.pages)"

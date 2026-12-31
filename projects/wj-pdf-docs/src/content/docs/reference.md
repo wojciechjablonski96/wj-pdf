@@ -48,9 +48,11 @@ Signals to read:
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 | `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
 | `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
-| `properties()`    | `WjPdfFileProperties \| null` | What the file says of itself. `null` until it is read, just after the first page, as the next two. See [Properties and signatures](../document/properties/) |
+| `properties()`    | `WjPdfFileProperties \| null` | What the file says of itself. `null` until it is read, just after the first page, as the next three. See [Properties and signatures](../document/properties/) |
 | `pageLabels()`    | `readonly string[] \| null` | The names of the pages, such as `iv`, with an empty text where there is none. Empty when they say no more than the numbers |
 | `fileSignatures()` | `readonly WjPdfFileSignature[] \| null` | The digital signatures, as the file tells them. **Nothing of them is checked** |
+| `attachments()`   | `readonly WjPdfAttachment[] \| null` | The files that are inside the document. See [Attachments](../document/attachments/) |
+| `fileLayers()`    | `readonly WjPdfFileLayerEntry[] \| null` | The parts of the pages that can be hidden, with their titles. See [Layers of the document](../document/layers/) |
 
 What is not a signal:
 
@@ -73,6 +75,10 @@ Methods:
 | `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
 | `pageSize(page)`        | `WjPdfPageSize \| null`      | The size of a page, from 1. That of page 1 until it has arrived; `null` when there is no such page    |
 | `drawThumbnail(page, host)` | `() => void`             | Keeps a small drawing of a page in an element of yours. Call what it gives to take it away. See [Thumbnails](../reading/thumbnails/) |
+| `getAttachment(id)`     | `Promise<Uint8Array \| null>` | The bytes of an attachment. `null` when the document does not have it, or is closed meanwhile        |
+| `downloadAttachment(id, fileName?)` | `Promise<boolean>` | Gives an attachment to the reader, with its own name when there is no other one, and says whether it did |
+| `setFileLayer(id, visible)` | Nothing                   | Shows a layer of the document or hides it, in the pages, in the thumbnails and in the print          |
+| `resetFileLayers()`     | Nothing                       | Shows the layers as the file says                                                                    |
 
 `download()` and `getData()` wait for the whole file, and fail with a `WjPdfError` when nothing more arrives. `print()` fails with one when a page cannot be printed.
 
@@ -105,7 +111,7 @@ Methods:
 
 ### `WjPdfSidePanel`
 
-`<wj-pdf-side-panel>` has the thumbnails, the outline and the notes in tabs. See [The side panel](../toolbar/ready/#the-side-panel).
+`<wj-pdf-side-panel>` has the thumbnails, the outline, the notes, the attachments and the layers of the document in tabs. See [The side panel](../toolbar/ready/#the-side-panel).
 
 | Input             | Type                                     | Default                     | What it is                                                         |
 | :---------------- | :--------------------------------------- | :-------------------------- | :----------------------------------------------------------------- |
@@ -122,6 +128,8 @@ Methods:
 | `'thumbnails'` | the pages, small, in a list |
 | `'outline'`    | the outline of the document |
 | `'notes'`      | the layers and the notes    |
+| `'attachments'` | the files that are inside the document |
+| `'fileLayers'` | the layers of the document  |
 
 ### `WjPdfNotesPanel`
 
@@ -143,6 +151,22 @@ Methods:
 ### `WjPdfProperties`
 
 `<wj-pdf-properties>` lists what the file says of itself, with its signatures. See [Properties and signatures](../document/properties/).
+
+| Input      | Type          | Default  | What it is                 |
+| :--------- | :------------ | :------- | :------------------------- |
+| `[viewer]` | `WjPdfViewer` | Required | The viewer of the document |
+
+### `WjPdfAttachments`
+
+`<wj-pdf-attachments>` lists the files that are inside the document, and downloads them. See [Attachments](../document/attachments/).
+
+| Input      | Type          | Default  | What it is                 |
+| :--------- | :------------ | :------- | :------------------------- |
+| `[viewer]` | `WjPdfViewer` | Required | The viewer of the document |
+
+### `WjPdfFileLayers`
+
+`<wj-pdf-file-layers>` shows and hides the layers of the document. See [Layers of the document](../document/layers/).
 
 | Input      | Type          | Default  | What it is                 |
 | :--------- | :------------ | :------- | :------------------------- |
@@ -283,6 +307,9 @@ All are `boolean`, and can be missing.
 | `outline`                | `Outline`, the outline and its tab            |
 | `noOutline`              | `This document has no outline`                |
 | `outlineFailed`          | `The outline cannot be read`                  |
+| `attachments`, `noAttachments` | `Attachments`, the name of their list and of its tab, and `This document has no attachments` |
+| `attachmentFailed`, `attachmentLocked` | `It could not be downloaded` and `It needs a password, which this viewer cannot ask for`, under the name of one |
+| `fileLayers`, `noFileLayers` | `Layers of the document`, the name of their list and of its tab, and `This document has no layers` |
 | `document`               | `PDF document`, for screen readers, when the app gives no `label` |
 | `documentPage`           | `Page 3 of 120`, for screen readers: a function of the two numbers |
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
@@ -335,6 +362,43 @@ The Italian texts: a whole `WjPdfTexts`.
 | Property    | Type     | What it is          |
 | :---------- | :------- | :------------------ |
 | `pageCount` | `number` | The number of pages |
+
+### `WjPdfAttachment`
+
+A file that is inside the document. **Nothing checks what is in it**: see [Attachments](../document/attachments/).
+
+| Property      | Type             | What it is                                                                   |
+| :------------ | :--------------- | :--------------------------------------------------------------------------- |
+| `id`          | `string`         | What `getAttachment()` and `downloadAttachment()` want. Good only for this document |
+| `name`        | `string`         | The name of the file, without folders and without letters that cannot be seen |
+| `description` | `string \| null` | As the author wrote it                                                       |
+
+### `WjPdfFileLayerEntry`
+
+A `WjPdfFileLayer` or a `WjPdfFileLayerGroup`: `kind` says which one. See [Layers of the document](../document/layers/).
+
+### `WjPdfFileLayer`
+
+A part of the pages that can be hidden.
+
+| Property      | Type                             | What it is                                                     |
+| :------------ | :------------------------------- | :------------------------------------------------------------- |
+| `kind`        | `'layer'`                        |                                                                |
+| `id`          | `string`                         | What `setFileLayer()` wants. Good only for this document       |
+| `name`        | `string \| null`                 | `null` when the file gives none                                |
+| `visible`     | `boolean`                        | Whether it is shown                                            |
+| `isOneOfMany` | `boolean`                        | Whether showing it hides the others of its group               |
+| `children`    | `readonly WjPdfFileLayerEntry[]` | Always empty today: pdf.js does not tell which layers are under another one |
+
+### `WjPdfFileLayerGroup`
+
+A title over some layers.
+
+| Property   | Type                             | What it is                                                   |
+| :--------- | :------------------------------- | :----------------------------------------------------------- |
+| `kind`     | `'group'`                        |                                                              |
+| `name`     | `string \| null`                 | `null` for the layers that the file does not put in an order |
+| `children` | `readonly WjPdfFileLayerEntry[]` | What is under it                                             |
 
 ### `WjPdfFileProperties`
 
@@ -808,6 +872,7 @@ An `Error`. Its message and its `cause` have the addresses without query, fragme
 | `'network'` | The file did not arrive, or not all of it, or a part of the library did not |
 | `'invalid'` | The file is not a PDF, or it is damaged                                |
 | `'version'` | The files of pdf.js that the app serves are of another version         |
+| `'password'` | An attachment needs a password. Only `getAttachment()` and `downloadAttachment()` fail with it |
 | `'unknown'` | Something else: `cause` has the error of pdf.js or of the browser      |
 
 ### `WjPdfPageFailed`

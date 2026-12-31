@@ -5,10 +5,12 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
 import { NEEDLES } from './search-source.mjs';
 import { DETAILS } from './details-source.mjs';
+import { FILE } from './file-source.mjs';
 import { ENTRIES } from './outline-source.mjs';
 import {
   brokenPages,
   detailedPages,
+  filePages,
   heavyPages,
   linkPages,
   mixedPages,
@@ -46,6 +48,18 @@ test('the document of links has the good and the bad ones on its first page, and
   assert.equal(linksOf(pages[1]), 30);
   assert.equal(pages[4].getRotation().angle, 90);
   assert.equal(pages[5].getCropBox().height, 642);
+});
+
+test('the document of the layers has three of them, and two files in it', async () => {
+  const { catalog } = await PDFDocument.load(await filePages());
+  const names = catalog.lookup(PDFName.of('Names')).lookup(PDFName.of('EmbeddedFiles'));
+
+  assert.equal(
+    catalog.lookup(PDFName.of('OCProperties')).lookup(PDFName.of('OCGs')).size(),
+    FILE.layers.length,
+  );
+  // A name and a file for each.
+  assert.equal(names.lookup(PDFName.of('Names')).size(), FILE.attachments.length * 2);
 });
 
 test('the heavy document has 40 pages', async () => {

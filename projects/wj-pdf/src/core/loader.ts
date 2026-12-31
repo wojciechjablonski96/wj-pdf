@@ -8,6 +8,8 @@ import { pageSize } from './page-viewport';
 import { batch, signal, type Signal } from './signals';
 import { absoluteUrl } from './source';
 
+type PdfJs = typeof import('pdfjs-dist');
+
 /** A file to ask for with headers or cookies. */
 export interface WjPdfRequest {
   readonly url: string | URL;
@@ -118,6 +120,7 @@ function open(
   const arrivals = new Set<() => void>();
   /** The file was asked for, and none of it has arrived. */
   let isWaiting = false;
+  let isReady = false;
   let release: () => Promise<void> = async () => undefined;
 
   const close = () => {
@@ -128,7 +131,8 @@ function open(
     }
   };
 
-  const watch = (task: PDFDocumentLoadingTask, needed: number) => {
+  const watch = (task: PDFDocumentLoadingTask, { PasswordException, PasswordResponses }: PdfJs) => {
+    const needed = PasswordResponses.NEED_PASSWORD;
     task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
       isWaiting &&= loaded === 0;
       if (!closed.aborted) {
@@ -140,6 +144,10 @@ function open(
       if (closed.aborted) {
         // Without an answer pdf.js would wait for it, and never stop its workers.
         throw new Error('The document was closed.');
+      }
+      if (isReady) {
+        // An attachment can have a password of its own. Only who asked for it is told.
+        throw new PasswordException('The attachment needs a password.', reason);
       }
       let isAnswered = false;
       const submit = (value: string) => {
@@ -184,7 +192,7 @@ function open(
       iccUrl: urls.colorProfiles,
     });
     release = () => task.destroy().finally(() => worker.destroy());
-    watch(task, pdfjs.PasswordResponses.NEED_PASSWORD);
+    watch(task, pdfjs);
 
     isWaiting = !(source instanceof Uint8Array);
     const pdf = await task.promise;
@@ -199,6 +207,7 @@ function open(
         arrivals.add(act);
         return () => arrivals.delete(act);
       };
+      isReady = true;
       listener.state({
         status: 'ready',
         document: pdf,

@@ -94,8 +94,9 @@ wj-pdf-viewer {
 }
 ```
 
-- **`[tabs]`** says which tabs there are, and in which order: `['outline']`, for example. With one there is no choice, so no buttons. Tabs of your own are not possible: for those, make a panel with `<wj-pdf-thumbnails>`, `<wj-pdf-outline>` and `<wj-pdf-notes>` in it.
+- **`[tabs]`** says which tabs there are, and in which order: `['outline']`, for example. With one there is no choice, so no buttons. Tabs of your own are not possible: for those, make a panel with `<wj-pdf-thumbnails>`, `<wj-pdf-outline>`, `<wj-pdf-notes>`, `<wj-pdf-attachments>` and `<wj-pdf-file-layers>` in it.
 - **`'notes'`** is the third tab, with the [layers and the notes](../../reading/notes/#the-panel-of-the-notes). It is there only when you ask for it: `[tabs]="['thumbnails', 'outline', 'notes']"`, with the array in a field of your component. `[noteLayers]="false"` leaves out the layers.
+- **`'attachments'`** and **`'fileLayers'`** are the [files inside the document](../../document/attachments/) and [its layers](../../document/layers/). They too are there only when you ask for them.
 - **`[(tab)]`** is the tab that is shown, `'thumbnails'` at the start. Keep it in your app, as above, and the panel opens again on the same one.
 - **`[(openEntries)]`** is that of the [outline](../../reading/outline/#open-and-closed-branches).
 - The tabs are one stop of the keyboard: the arrows left and right, `Home` and `End` go from one to the other.

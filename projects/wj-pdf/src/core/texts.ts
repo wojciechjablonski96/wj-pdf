@@ -142,6 +142,15 @@ export interface WjPdfTexts {
   readonly outline: string;
   readonly noOutline: string;
   readonly outlineFailed: string;
+  /** The name of the list of the attachments, and of its tab. */
+  readonly attachments: string;
+  readonly noAttachments: string;
+  /** What is said of one that cannot be given to the reader, and of one that needs a password. */
+  readonly attachmentFailed: string;
+  readonly attachmentLocked: string;
+  /** The name of the list of the layers of the file, and of its tab. Those of the notes are `noteLayers`. */
+  readonly fileLayers: string;
+  readonly noFileLayers: string;
   /** The name of the document, when the app gives no `label`. */
   readonly document: string;
   /** The name of a page of the document, for screen readers. */
@@ -414,6 +423,12 @@ const english = (): WjPdfTexts => ({
   outline: 'Outline',
   noOutline: 'This document has no outline',
   outlineFailed: 'The outline cannot be read',
+  attachments: 'Attachments',
+  noAttachments: 'This document has no attachments',
+  attachmentFailed: 'It could not be downloaded',
+  attachmentLocked: 'It needs a password, which this viewer cannot ask for',
+  fileLayers: 'Layers of the document',
+  noFileLayers: 'This document has no layers',
   noteLayers: 'Layers',
   addLayer: 'Add a layer',
   showLayer: 'Show the layer',

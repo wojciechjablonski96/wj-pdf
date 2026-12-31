@@ -1,6 +1,6 @@
 import { GlobalWorkerOptions, version } from 'pdfjs-dist';
 
-import { blackImage, falseCount } from '../../testing/raw-pdf';
+import { attachedFiles, blackImage, falseCount } from '../../testing/raw-pdf';
 import type { LoaderConfig } from './config';
 import { Loader, type LoadState, type WjPdfPasswordRequest, type WjPdfSource } from './loader';
 
@@ -275,6 +275,16 @@ describe('Loader, password', () => {
     const second = await ask(loader, first);
     first.submit('sesame');
     expect(loader.state()).toEqual({ status: 'password', request: second });
+  });
+
+  it('is refused to an attachment, and the document stays open', async () => {
+    const loader = loaderWith();
+    load(loader, attachedFiles([{ key: 'a', name: 'a.txt', text: 'secret' }], true));
+    const { document } = await reach(loader, 'ready');
+    const cause = await document.getAttachmentContent('a').catch((error: unknown) => error);
+    expect(cause).toMatchObject({ name: 'PasswordException' });
+    expect(loader.state().status).toBe('ready');
+    expect((await document.getPage(1)).pageNumber).toBe(1);
   });
 
   it('is not taken after closing', async () => {

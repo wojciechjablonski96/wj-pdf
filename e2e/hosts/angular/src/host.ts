@@ -14,6 +14,8 @@ import {
   WjPdfViewer,
   type WjPdfCommands,
   type WjPdfError,
+  type WjPdfFileLayer,
+  type WjPdfFileLayerEntry,
   type WjPdfNewNote,
   type WjPdfPasswordRequest,
   type WjPdfPrintOptions,
@@ -55,8 +57,14 @@ const DEFAULTS: Required<HostInputs> = {
   sidePanelOpen: false,
   tabs: ['thumbnails', 'outline'],
   tab: 'thumbnails',
+  layersAtOpening: {},
   thumbnails: 0,
 };
+
+/** The layers of an entry, without the titles over them. */
+function layersOf(entry: WjPdfFileLayerEntry): WjPdfFileLayer[] {
+  return entry.kind === 'layer' ? [entry] : entry.children.flatMap((child) => layersOf(child));
+}
 
 /** The app that the contract tests open. It uses the package as npm would install it. */
 @Component({
@@ -94,6 +102,7 @@ export class Host implements HostApi {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private outputs: HostState['outputs'] = [];
   private request: WjPdfPasswordRequest | null = null;
+  private layersAtOpening: Readonly<Record<string, boolean>> = {};
   /** The last one whose bytes were asked for. */
   private reading: File | Response | null = null;
 
@@ -152,6 +161,8 @@ export class Host implements HostApi {
       properties: viewer?.properties() ? { ...viewer.properties() } : null,
       pageLabels: viewer?.pageLabels() ?? null,
       fileSignatures: viewer?.fileSignatures()?.map((signature) => ({ ...signature })) ?? null,
+      attachments: viewer?.attachments() ?? null,
+      fileLayers: viewer?.fileLayers()?.flatMap((entry) => layersOf(entry)) ?? null,
       search: {
         status: viewer?.search.status() ?? 'idle',
         hits: hits.length,
@@ -196,6 +207,23 @@ export class Host implements HostApi {
     this.viewer()?.cancelPrint();
   }
 
+  async getAttachment(id: string): Promise<string | null> {
+    const bytes = await this.viewer()?.getAttachment(id);
+    return bytes ? new TextDecoder().decode(bytes) : null;
+  }
+
+  async downloadAttachment(id: string, fileName?: string): Promise<boolean> {
+    return (await this.viewer()?.downloadAttachment(id, fileName)) ?? false;
+  }
+
+  setFileLayer(id: string, isVisible: boolean): void {
+    this.viewer()?.setFileLayer(id, isVisible);
+  }
+
+  resetFileLayers(): void {
+    this.viewer()?.resetFileLayers();
+  }
+
   search({ move, ...settings }: HostSearch): void {
     const search = this.viewer()?.search;
     if (!search) return;
@@ -238,6 +266,13 @@ export class Host implements HostApi {
 
   close(): void {
     this.isOpen.set(false);
+  }
+
+  protected loaded(event: unknown): void {
+    this.told('loaded', event);
+    for (const [id, isVisible] of Object.entries(this.layersAtOpening)) {
+      this.setFileLayer(id, isVisible);
+    }
   }
 
   protected told(name: string, value: unknown): void {
@@ -286,7 +321,8 @@ export class Host implements HostApi {
     if (fullscreen !== undefined) this.fullscreenElement.set(fullscreen ? this.element : null);
   }
 
-  private setPanel({ sidePanelOpen, tabs, tab }: HostInputs): void {
+  private setPanel({ sidePanelOpen, tabs, tab, layersAtOpening }: HostInputs): void {
+    if (layersAtOpening !== undefined) this.layersAtOpening = layersAtOpening;
     if (sidePanelOpen !== undefined) this.sidePanelOpen.set(sidePanelOpen);
     if (tabs !== undefined) this.tabs.set(tabs);
     if (tab !== undefined) this.tab.set(tab);

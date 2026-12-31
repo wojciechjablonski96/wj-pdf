@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { emptyPages, outlinePages } from '../../testing/raw-pdf';
+import { attachedFiles, emptyPages, layeredPage, outlinePages } from '../../testing/raw-pdf';
 import type { WjPdfSource } from '../core/loader';
 import type { WjPdfOutlineEntry } from '../core/outline';
 import type { WjPdfSidePanelTab } from '../core/side-panel';
@@ -62,7 +62,7 @@ async function opened(prepare?: (app: App) => void) {
     tabs: () => all('[role="tab"]'),
     /** The lists that are seen. */
     seen: () =>
-      all('wj-pdf-thumbnails, wj-pdf-outline, wj-pdf-notes')
+      all('wj-pdf-thumbnails, wj-pdf-outline, wj-pdf-notes, .wj-pdf-file-panel')
         .filter((each) => each.checkVisibility())
         .map((each) => each.localName),
     press: async (key: string, more: KeyboardEventInit = {}) => {
@@ -144,6 +144,28 @@ describe('WjPdfSidePanel', () => {
     expect(stops()).toEqual(['0', '0']);
     app.src.set(emptyPages([[600, 800]]));
     await waitFor(() => expect(stops()).toEqual([null, '0']));
+  });
+
+  it('has the attachments and the layers of the file when the app asks for them', async () => {
+    const { app, all, tabs, seen, waitFor, settle } = await opened((each) => {
+      each.src.set(layeredPage([{ name: 'Red' }]));
+      each.tabs.set(['attachments', 'fileLayers']);
+      each.tab.set('fileLayers');
+    });
+    expect(tabs().map((tab) => tab.ariaLabel)).toEqual(['Attachments', 'Layers of the document']);
+    await waitFor(() => expect(all('[type="checkbox"]').length).toBe(1));
+    const [first, second] = all('[role="tabpanel"]');
+    expect(second.tabIndex).toBe(-1);
+    tabs()[0].click();
+    await waitFor(() => expect(first.textContent).toContain('no attachments'));
+    expect([app.tab(), seen()]).toEqual(['attachments', ['wj-pdf-attachments']]);
+    // Nothing in it can have the focus.
+    expect(first.tabIndex).toBe(0);
+
+    app.src.set(attachedFiles([{ key: 'a', name: 'a.txt', text: 'a' }]));
+    await waitFor(() => expect(all('.wj-pdf-attachments button').length).toBe(1));
+    await settle();
+    expect([first.tabIndex, second.tabIndex]).toEqual([-1, 0]);
   });
 
   it('has the notes when the app asks for them', async () => {

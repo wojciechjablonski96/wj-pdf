@@ -1,3 +1,4 @@
+import { MAX_ATTACHMENTS, toAttachments, type WjPdfAttachment } from './attachments';
 import { withoutSecrets } from './errors';
 import { toProperties, type FileMetadata, type WjPdfFileProperties } from './file-properties';
 import { toFileSignatures, type WjPdfFileSignature } from './file-signatures';
@@ -25,6 +26,7 @@ export class FileDetails {
   readonly properties: WritableSignal<WjPdfFileProperties | null>;
   readonly pageLabels: WritableSignal<readonly string[] | null>;
   readonly signatures: WritableSignal<readonly WjPdfFileSignature[] | null>;
+  readonly attachments: WritableSignal<readonly WjPdfAttachment[] | null>;
 
   private asked: OpenFile | null = null;
   private timer?: ReturnType<typeof setTimeout>;
@@ -33,6 +35,7 @@ export class FileDetails {
     this.properties = this.forEachFile<WjPdfFileProperties>();
     this.pageLabels = this.forEachFile<readonly string[]>();
     this.signatures = this.forEachFile<readonly WjPdfFileSignature[]>();
+    this.attachments = this.forEachFile<readonly WjPdfAttachment[]>();
   }
 
   /** To call when the document changes. */
@@ -51,6 +54,7 @@ export class FileDetails {
       this.asked = file;
       void this.readLabels(file);
       void this.readProperties(file);
+      void this.readAttachments(file);
     }
   }
 
@@ -59,6 +63,18 @@ export class FileDetails {
     const labels = await this.ask(file, 'names of the pages', () => document.getPageLabels());
     if (this.isOpen(file)) {
       this.pageLabels.set(toPageLabels(labels, document.numPages));
+    }
+  }
+
+  private async readAttachments(file: OpenFile): Promise<void> {
+    const found = await this.ask(file, 'attachments', () => file.document.getAttachments());
+    if (this.isOpen(file)) {
+      if (found && found.size > MAX_ATTACHMENTS) {
+        this.options.warn?.(
+          `The document has more than ${MAX_ATTACHMENTS} attachments: the others are not in the list.`,
+        );
+      }
+      this.attachments.set(toAttachments(found));
     }
   }
 

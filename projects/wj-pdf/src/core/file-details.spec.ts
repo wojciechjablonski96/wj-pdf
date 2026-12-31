@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { deferred } from '../../testing/deferred';
+import { MAX_ATTACHMENTS } from './attachments';
 import { FileDetails } from './file-details';
 import { signal } from './signals';
 
@@ -18,6 +19,7 @@ function fileOf(answers: object = {}) {
     getPageLabels: vi.fn(async () => ['i', 'ii']),
     getSignatures: vi.fn(async () => [{ id: '5R' }]),
     getDownloadInfo: vi.fn(async () => ({ length: 25 })),
+    getAttachments: vi.fn(async () => new Map([['one', { rawFilename: 'one.txt' }]])),
     ...answers,
   };
   return {
@@ -52,6 +54,7 @@ describe('FileDetails', () => {
     expect(details.properties()).toBeNull();
     expect(details.pageLabels()).toBeNull();
     expect(details.signatures()).toBeNull();
+    expect(details.attachments()).toBeNull();
   });
 
   it('reads what the file says', async () => {
@@ -62,6 +65,7 @@ describe('FileDetails', () => {
     expect(details.properties()).toMatchObject({ title: 'One', hasSignatures: true });
     expect(details.pageLabels()).toEqual(['i', 'ii']);
     expect(details.signatures()).toMatchObject([{ id: '5R' }]);
+    expect(details.attachments()).toEqual([{ id: 'one', name: 'one.txt', description: null }]);
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -132,6 +136,7 @@ describe('FileDetails', () => {
     ['getPageLabels', 'names of the pages', 'pageLabels', []],
     ['getSignatures', 'signatures', 'signatures', []],
     ['getDownloadInfo', 'size', 'properties', { title: 'One', size: 10 }],
+    ['getAttachments', 'attachments', 'attachments', []],
   ] as const)('goes on when %s fails, and tells it', async (question, what, name, expected) => {
     const { details, warn } = setUp(fileOf({ [question]: broken }));
 
@@ -140,12 +145,13 @@ describe('FileDetails', () => {
     expect(details[name]()).toMatchObject(expected);
     expect(details.pageLabels()).not.toBeNull();
     expect(details.signatures()).not.toBeNull();
+    expect(details.attachments()).not.toBeNull();
     expect(warn.mock.calls).toEqual([
       [`The ${what} of the document cannot be read: Error: broken`],
     ]);
   });
 
-  it.each(['getMetadata', 'getPageLabels', 'getSignatures', 'getDownloadInfo'])(
+  it.each(['getMetadata', 'getPageLabels', 'getSignatures', 'getDownloadInfo', 'getAttachments'])(
     'keeps nothing of a document that is closed during %s',
     async (question) => {
       const answer = deferred<never>();
@@ -159,9 +165,20 @@ describe('FileDetails', () => {
       expect(details.properties()).toBeNull();
       expect(details.pageLabels()).toBeNull();
       expect(details.signatures()).toBeNull();
+      expect(details.attachments()).toBeNull();
       expect(warn).not.toHaveBeenCalled();
     },
   );
+
+  it('leaves out the attachments that are too many, and tells it', async () => {
+    const all = Array.from({ length: MAX_ATTACHMENTS + 1 }, (_, i) => [`${i}`, {}] as const);
+    const { details, warn } = setUp(fileOf({ getAttachments: async () => new Map(all) }));
+
+    await read(details);
+
+    expect(details.attachments()).toHaveLength(MAX_ATTACHMENTS);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('20000 attachments'));
+  });
 
   it('reads the next document', async () => {
     const { details, file } = setUp();

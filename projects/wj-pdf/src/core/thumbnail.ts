@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
+import type { LayersLook } from './file-layers';
 import { turned, type Size } from './layout';
 import { PageCanvas } from './page-canvas';
 import { pageSize } from './page-viewport';
@@ -25,6 +26,8 @@ export interface ThumbnailOptions {
   /** The open one. */
   readonly document: () => PDFDocumentProxy | null;
   readonly rotation: () => WjPdfRotation;
+  /** What to show of the layers of the file. `null` while it is not known. */
+  readonly layers: () => LayersLook | null;
   readonly queue: RenderQueue;
   /** Whether the viewer has the page too, and then pdf.js must keep what it knows of it. */
   readonly isRead: (index: number) => boolean;
@@ -40,8 +43,9 @@ interface Shown {
   readonly page: PDFPageProxy;
   readonly sheet: HTMLElement;
   readonly canvas: PageCanvas;
-  /** That of the last drawing asked for. */
+  /** That of the last drawing asked for, as the next one. */
   scale: number;
+  layers: string;
 }
 
 /**
@@ -69,7 +73,7 @@ export class Thumbnail {
     this.observer.observe(host);
   }
 
-  /** The document, the rotation, the screen or the size of the host may be another. */
+  /** The document, the rotation, the layers, the screen or the size of the host may be another. */
   update(): void {
     const document = this.options.document();
     if (document !== this.open) {
@@ -115,11 +119,15 @@ export class Thumbnail {
       this.host.classList.toggle(FAILED, !this.shown);
       return;
     }
+    if (!this.options.layers()) {
+      // What waits to be drawn may have a layer that nobody should see.
+      this.rest();
+    }
     const draw = () => (this.shown ? this.draw(this.shown) : this.ask(open));
     this.timer = setTimeout(draw, this.shown ? NEXT_PAUSE : FIRST_PAUSE);
   }
 
-  /** Nobody sees it. The drawing there is stays, for when it is seen again. */
+  /** Nobody sees it, or should. The drawing there is stays, for when it is seen again. */
   private rest(): void {
     if (this.shown) {
       this.shown.canvas.cancel();
@@ -178,7 +186,7 @@ export class Thumbnail {
         }
       },
     });
-    this.shown = { page, sheet, canvas, scale: 0 };
+    this.shown = { page, sheet, canvas, scale: 0, layers: '' };
     this.place();
     this.draw(this.shown);
   }
@@ -209,12 +217,14 @@ export class Thumbnail {
     return Math.min(this.size.width / width, this.size.height / height);
   }
 
-  /** Only when what there is would be too small. */
+  /** Only when what there is would be too small, or shows other layers. */
   private draw(shown: Shown): void {
     const scale = this.zoomOf(shown.page) * DETAIL * devicePixelRatio;
-    if (scale > shown.scale * 1.01) {
+    const layers = this.options.layers();
+    if (layers && (scale > shown.scale * 1.01 || layers.key !== shown.layers)) {
       shown.scale = scale;
-      shown.canvas.draw(scale);
+      shown.layers = layers.key;
+      shown.canvas.draw(scale, layers);
     }
   }
 }

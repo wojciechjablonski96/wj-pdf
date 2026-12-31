@@ -31,6 +31,8 @@ export default defineConfig({
             'document/download',
             'document/print',
             'document/properties',
+            'document/attachments',
+            'document/layers',
           ],
         },
         {

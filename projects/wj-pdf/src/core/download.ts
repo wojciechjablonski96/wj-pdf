@@ -1,8 +1,6 @@
 import { dataOf, type OpenFile } from './document-data';
+import { saveFile } from './save-file';
 import { computed, signal, untracked, type Signal } from './signals';
-
-/** Some browsers read the file after the click, when the reader has chosen where to put it. */
-const TIME_TO_READ = 60_000;
 
 /** Makes the bytes to give, when they are not those of the file. */
 type Write = () => Promise<Uint8Array | null>;
@@ -41,18 +39,8 @@ export class Download {
   private async give(write: Write, name: string): Promise<boolean> {
     const data = await write();
     if (data) {
-      saveFile(data, name);
+      saveFile(data, name, 'application/pdf');
     }
     return data !== null;
   }
-}
-
-function saveFile(data: Uint8Array, name: string): void {
-  // pdf.js never gives bytes that are shared between threads.
-  const blob = new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), TIME_TO_READ);
 }

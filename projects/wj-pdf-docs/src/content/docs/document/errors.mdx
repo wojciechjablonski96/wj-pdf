@@ -20,6 +20,8 @@ The viewer shows no message. It tells the app what happened, and the app tells t
 | `'version'` | The files of pdf.js that the app serves are of another version: often an old copy in a cache  |
 | `'unknown'` | Something else. `cause` has the error of pdf.js or of the browser                             |
 
+There is one more, `'password'`, only for an [attachment](../attachments/#from-your-app) that needs one. A document asks for it with [`(passwordRequired)`](../password/).
+
 ## A page is not drawn
 
 `(pageFailed)` gives the `page` and the `cause`. The other pages go on, and this one can still be drawn later.

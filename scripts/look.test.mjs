@@ -15,6 +15,7 @@ const SHEETS = [
   'outline.css',
   'thumbnails.css',
   'notes-panel.css',
+  'file-panel.css',
   'side-panel.css',
 ];
 

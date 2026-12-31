@@ -1,4 +1,5 @@
 import { toError, WjPdfError } from './errors';
+import type { LayersLook } from './file-layers';
 import type { WjPdfNote } from './note-types';
 import type { PrintPagesOptions } from './print-pages';
 import type { Sheets } from './print-sheets';
@@ -53,6 +54,8 @@ interface Request {
   readonly pages: readonly number[];
   readonly resolution: number;
   readonly notes: readonly WjPdfNote[];
+  /** What to show of the layers of the file: it can still be on its way. */
+  readonly layers: Promise<LayersLook>;
 }
 
 /** The first that somebody chose: each option is decided alone. A `null`, as JSON may have, is no choice. */
@@ -161,7 +164,10 @@ export class Print {
         this.progress.set({ done: count, total });
       }
     };
-    const sheets = await prepareSheets({ ...request, file, queue, stopped, done, failed, warn });
+    const layers = await unlessAborted(stopped, request.layers);
+    const { pages, resolution, notes } = request;
+    const what = { file, pages, resolution, notes, layers };
+    const sheets = await prepareSheets({ ...what, queue, stopped, done, failed, warn });
     // Some browsers draw nothing while the window is open: a progress bar would stay behind it.
     if (!stopped.aborted) {
       this.progress.set(null);
