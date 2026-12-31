@@ -25,6 +25,19 @@ const webp = (kind: string, ...data: readonly number[]) => [
 /** The head of a JPEG frame of 700 by 300. */
 const FRAME = [0xff, 0xc2, 0, 17, 8, 1, 44, 2, 188, 3];
 
+const chunk = (name: string, length: number) => [
+  ...[0, 0, 0, length],
+  ...text(name),
+  ...new Array<number>(length + 4).fill(0),
+];
+/** The first part of a PNG of 300 by 7, whole. */
+const HEAD = [...PNG, 0, 0, 1, 44, 0, 0, 0, 7, ...new Array<number>(9).fill(0)];
+
+it('reads a PNG whose image begins before it says to move', () => {
+  const data = address('png', [...HEAD, ...chunk('IDAT', 1), ...chunk('acTL', 8)]);
+  expect(pictureSize(data)).toEqual({ width: 300, height: 7 });
+});
+
 it.each(['png', 'jpeg'])('reads the size of a %s of the browser', (type) => {
   expect(pictureSize(drawn(type, 300, 7))).toEqual({ width: 300, height: 7 });
 });
@@ -68,6 +81,16 @@ it.each([
   ['a JPEG with a part of no length', 'jpeg', [0xff, 0xd8, 0xff, 0xe0, 0, 0, ...FRAME]],
   ['a JPEG whose image comes before its frame', 'jpeg', [0xff, 0xd8, 0xff, 0xda, 0, 2, ...FRAME]],
   ['a JPEG with something else between its parts', 'jpeg', [0xff, 0xd8, 0, ...FRAME]],
+  ['a JPEG with a mark that browsers do not see', 'jpeg', [0xff, 0xd8, 0xff, 0, 0, 2, ...FRAME]],
+  ['a JPEG with a mark without a length', 'jpeg', [0xff, 0xd8, 0xff, 1, 0, 2, ...FRAME]],
+  ['a JPEG with a part that does not exist', 'jpeg', [0xff, 0xd8, 0xff, 0xf0, 0, 2, ...FRAME]],
+  ['a PNG that moves', 'png', [...HEAD, ...chunk('tEXt', 5), ...chunk('acTL', 8)]],
+  [
+    'a PNG made only of small parts',
+    'png',
+    [...HEAD, ...new Array(1000).fill(chunk('tEXt', 0)).flat()],
+  ],
+  ['a WebP that moves', 'webp', webp('VP8X', 0x12, 0, 0, 0, 0x2b, 1, 0, 6, 0, 0)],
   ['a side of nothing', 'png', [...PNG, 0, 0, 0, 0, 0, 0, 0, 1]],
   ['a WebP of a kind that does not exist', 'webp', webp('VP9 ', 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)],
   ['a lossy WebP without its mark', 'webp', webp('VP8 ', 0, 0, 0, 0, 0, 0, 1, 0, 1, 0)],

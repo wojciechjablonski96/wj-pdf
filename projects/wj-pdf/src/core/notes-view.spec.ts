@@ -4,7 +4,7 @@ import { NEW, savedNote } from '../../testing/note-samples';
 import { openPage } from '../../testing/open-page';
 import { emptyPages } from '../../testing/raw-pdf';
 import type { WjPdfNote } from './note-types';
-import { MAX_PAGE_PIXELS, NotesView } from './notes-view';
+import { MAX_PAGE_LINES, MAX_PAGE_PIXELS, NotesView } from './notes-view';
 import { pageSize, pageViewport } from './page-viewport';
 
 const closes: (() => void)[] = [];
@@ -89,7 +89,7 @@ describe('the places', () => {
 });
 
 describe('each kind', () => {
-  it('a highlight fills its lines, and only highlights multiply', async () => {
+  it('a highlight fills its lines, in a layer of its own', async () => {
     const { view } = await viewOn();
     const quads = [NEW.highlight, { quads: [[10, 690, 60, 690, 10, 670, 60, 670]] }].flatMap(
       (from) => (from as { quads: number[][] }).quads,
@@ -128,8 +128,8 @@ describe('each kind', () => {
     view.update([note('text', { x: 100, y: 500, size: 20, text: '<b>One</b>\r\n  two\n\nend' })]);
     const element = shown()[0] as SVGTextElement;
     const lines = [...element.querySelectorAll('tspan')];
-    expect(lines.map((line) => line.textContent)).toEqual(['<b>One</b>', '  two', '', 'end']);
-    expect(lines.map((line) => Number(line.getAttribute('y')))).toEqual([20, 47, 74, 101]);
+    expect(lines.map((line) => line.textContent)).toEqual(['<b>One</b>', '  two', 'end']);
+    expect(lines.map((line) => Number(line.getAttribute('y')))).toEqual([20, 47, 101]);
     expect(element.style.fontSize).toBe('20px');
     expect(element.querySelector('b')).toBeNull();
   });
@@ -225,6 +225,31 @@ describe('a picture that cannot be shown', () => {
     view.update([pictures[0]]);
     view.update([pictures[0], pictures[2]]);
     expect(sheet.querySelectorAll('image')).toHaveLength(2);
+  });
+});
+
+describe('texts with too many lines', () => {
+  const lines = () => sheet.querySelectorAll('tspan').length;
+  const text = (id: string) => note('text', { id, text: 'x\n'.repeat(5000) });
+
+  it('an empty line makes no element', async () => {
+    const { view } = await viewOn();
+    view.update([note('text', { text: `a${'\n'.repeat(9998)}b` })]);
+    expect(lines()).toBe(2);
+  });
+
+  it('those of a page have a limit, and the room of one is for the next', async () => {
+    const { view } = await viewOn();
+    const texts = ['a', 'b', 'c', 'd', 'e'].map(text);
+    view.update(texts);
+    expect(lines()).toBe(MAX_PAGE_LINES);
+    expect(shown()[4].querySelector('tspan')).toBeNull();
+    expect(names()).toHaveLength(5);
+    view.update(texts.slice(1));
+    expect(lines()).toBe(MAX_PAGE_LINES);
+    expect(shown()[3].querySelectorAll('tspan')).toHaveLength(5000);
+    view.update([texts[0]]);
+    expect(lines()).toBe(5000);
   });
 });
 

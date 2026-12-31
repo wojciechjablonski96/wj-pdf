@@ -81,8 +81,8 @@ export interface WjPdfPicture extends WjPdfNoteCommon {
 export type WjPdfNote = WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPicture;
 
 /**
- * A place in the document. With a `kind` and its words, or its data, it is a text or a picture to add:
- * `{ kind: 'text', text: 'Here', ...place }`.
+ * A place in the document. With a `kind` and its words it is a text to add:
+ * `{ kind: 'text', text: 'Here', ...place }`. A picture needs also its size.
  */
 export interface WjPdfNotePlace {
   /** From 1. */

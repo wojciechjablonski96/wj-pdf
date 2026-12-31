@@ -281,7 +281,14 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
   const words = page.getByLabel('Words');
   await words.fill('Check this number');
   await example.button('Add to this page').click();
-  await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
+  const added = page.getByRole('img', { name: 'Check this number' });
+  await expect(added).toBeInViewport();
+  const [note, sheet] = [
+    await added.boundingBox(),
+    await page.locator('.wj-pdf-notes').first().boundingBox(),
+  ];
+  // A note over the edge of the page has a place in the window too, and nobody sees it.
+  expect(note!.y).toBeGreaterThan(sheet!.y);
   await expect(page.getByRole('status')).toHaveText('Saved');
 
   await words.fill('Here');

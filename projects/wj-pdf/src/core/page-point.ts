@@ -11,8 +11,19 @@ interface Point {
 }
 
 /** Never for a point that is not a number. */
-export function isInside({ left, right, top, bottom }: DOMRect, { x, y }: Point): boolean {
+export function isInside(
+  { left, right, top, bottom }: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
+  { x, y }: Point,
+): boolean {
   return x >= left && x < right && y >= top && y < bottom;
+}
+
+/** Where the content of an element is seen: without its edges and its scrollbars. */
+export function windowOf(element: Element) {
+  const box = element.getBoundingClientRect();
+  const left = box.left + element.clientLeft;
+  const top = box.top + element.clientTop;
+  return { left, top, right: left + element.clientWidth, bottom: top + element.clientHeight };
 }
 
 /** Enough for any screen, and short in the data of the app. */

@@ -4,7 +4,7 @@ import type { Size } from './layout';
 type Bytes = (at: number, count: number) => Uint8Array | null;
 
 const ADDRESS = /^data:image\/(png|jpeg|webp);base64,/;
-/** In a JPEG, before its size. A photo has some tens of them. */
+/** Of a file, before what is looked for. A photo has some tens of them. */
 const MAX_PARTS = 1000;
 
 /** Decodes only the characters that have the bytes: a photo has millions of others. */
@@ -32,14 +32,44 @@ function numberOf(bytes: Uint8Array): number {
 
 function pngSize(bytes: Bytes): Size | null {
   const sides = bytes(16, 8);
-  return sides && has(bytes, 0, '\x89PNG\r\n\x1a\n') && has(bytes, 12, 'IHDR')
+  return sides &&
+    has(bytes, 0, '\x89PNG\r\n\x1a\n') &&
+    has(bytes, 12, 'IHDR') &&
+    !isAnimatedPng(bytes)
     ? { width: numberOf(sides.subarray(0, 4)), height: numberOf(sides.subarray(4)) }
     : null;
+}
+
+/** It says so before its image, or it is not one. */
+function isAnimatedPng(bytes: Bytes): boolean {
+  let at = 8;
+  for (let count = 0; count < MAX_PARTS; count++) {
+    const length = bytes(at, 4);
+    if (!length || has(bytes, at + 4, 'IDAT')) {
+      return false;
+    }
+    if (has(bytes, at + 4, 'acTL')) {
+      return true;
+    }
+    // Its length, its name and its sum have 4 bytes each.
+    at += 12 + numberOf(length);
+  }
+  return true;
 }
 
 /** Whether a part of a JPEG is the head of the image: the others in this row are tables. */
 function isFrame(marker: number): boolean {
   return marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+}
+
+/**
+ * Whether a part of a JPEG is a table, a comment or data of an app, with its length. After any other the
+ * browsers look for the next one in their own way, so what is read here could be another picture.
+ */
+function isPassedOver(marker: number): boolean {
+  return (
+    [0xc4, 0xcc, 0xdb, 0xdc, 0xdd, 0xfe].includes(marker) || (marker >= 0xe0 && marker <= 0xef)
+  );
 }
 
 function jpegSize(bytes: Bytes): Size | null {
@@ -65,8 +95,7 @@ function jpegSize(bytes: Bytes): Size | null {
       );
     }
     const length = numberOf(head.subarray(2));
-    // From 0xd0 to 0xda: a part without a length, the end, or the image without its head.
-    if (length < 2 || (marker >= 0xd0 && marker <= 0xda)) {
+    if (length < 2 || !isPassedOver(marker)) {
       return null;
     }
     at += 2 + length;
@@ -74,19 +103,23 @@ function jpegSize(bytes: Bytes): Size | null {
   return null;
 }
 
+/** In the flags of a WebP. */
+const ANIMATED = 0x02;
+
 /** Here the lowest byte is the first. */
 function webpSize(bytes: Bytes): Size | null {
   if (!has(bytes, 0, 'RIFF') || !has(bytes, 8, 'WEBP')) {
     return null;
   }
   if (has(bytes, 12, 'VP8X')) {
+    const [flags] = bytes(20, 1) ?? [ANIMATED];
     const sides = bytes(24, 6)?.reverse() ?? null;
-    return (
-      sides && {
-        width: numberOf(sides.subarray(3)) + 1,
-        height: numberOf(sides.subarray(0, 3)) + 1,
-      }
-    );
+    return flags & ANIMATED
+      ? null
+      : sides && {
+          width: numberOf(sides.subarray(3)) + 1,
+          height: numberOf(sides.subarray(0, 3)) + 1,
+        };
   }
   // The two others have 14 bits for each side.
   if (has(bytes, 12, 'VP8L') && has(bytes, 20, '\x2f')) {
@@ -117,7 +150,7 @@ const READERS = { png: pngSize, jpeg: jpegSize, webp: webpSize };
 /**
  * How many pixels a picture declares, read from its first bytes: a small file can declare a picture that
  * fills the memory, and the browser would make room for it. `null` when it is not a picture of the kind
- * that its address says.
+ * that its address says, or when it moves: each of its frames would take as much.
  */
 export function pictureSize(address: string): Size | null {
   const head = ADDRESS.exec(address);

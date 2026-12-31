@@ -54,6 +54,8 @@ export class App {
 
 - To save by itself, as the example does, an `effect` reads `notes()` and `layers()`, and waits a moment after the last change. It must look at `unsaved()` first: without it, it would save an empty set over the notes that have not arrived yet.
 - Let the reader write only when the saved notes are there: `apply()` takes the place of what was written before it.
+- Send one save at a time: an older one that arrives last would write over a newer one.
+- Before the reader leaves the page of the app, look at `unsaved()`: what was written in the last moment is not saved yet.
 - Two viewers on the same document, each saving by itself, write one over the other: the last one wins.
 - Another document **forgets the notes** of the one before. Save them first: `unsaved()` says whether there is something to lose.
 - Call `markSaved()` with the data that you saved, once it is safe. What the reader changes while your server answers stays unsaved.
@@ -94,7 +96,7 @@ notes.edit(() => {
 notes.undo();
 ```
 
-- Places are in points, 72 to an inch, from the bottom of the page upwards, as in the file. Zoom and rotation do not change them.
+- Places are in points, 72 to an inch, from the bottom of the page upwards, as in the file. Zoom and rotation do not change them. `viewer.pageSize()` is in CSS pixels, 96 to an inch, and of the page as the reader sees it.
 - A method that cannot do what you ask changes nothing, and answers `false` or `null`.
 - What a new note does not say comes from `notes.style`, a signal that you can write.
 - To show who wrote a note, give its `author`. The library does not know the reader.
@@ -122,7 +124,8 @@ protected put(event: MouseEvent): void {
 - Zoom and rotation move them with the page. The thumbnails do not show them.
 - For screen readers each note is an image, with what it is, its words or the `alt` of a picture, and its comment. Give each picture an `alt`.
 - The code that draws them is downloaded with the first note. When it does not arrive, the console says it, and the viewer tries again with the next change.
-- The pictures of a page have at most 64 million pixels together. One that is too much is not drawn, and stays in the data.
+- The pictures of a page have at most 64 million pixels together. One that is too much is not drawn, and stays in the data. The same for a picture that moves. The texts of a page have at most 20,000 lines together.
+- The names for screen readers are written when a note is drawn: after a change of language, the notes that are already there keep theirs until their page is drawn again.
 
 ## What to know
 

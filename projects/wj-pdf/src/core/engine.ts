@@ -37,7 +37,7 @@ import type { WjPdfNote, WjPdfNotePlace } from './note-types';
 import { Notes } from './notes';
 import { PageExchange } from './page-exchange';
 import { isSameNotes, NO_NOTES, notesByPage, showNotes, type NotesPart } from './page-notes';
-import { isInside, placeIn } from './page-point';
+import { isInside, placeIn, windowOf } from './page-point';
 import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
 import { Outline } from './outline';
@@ -635,7 +635,7 @@ export class Engine {
   /** The place under a point of the window, where the reader sees a page that has arrived. */
   private placeAt(x: number, y: number): WjPdfNotePlace | null {
     const point = { x, y };
-    if (!this.scroller || !isInside(this.scroller.getBoundingClientRect(), point)) {
+    if (!this.scroller || !isInside(windowOf(this.scroller), point)) {
       return null;
     }
     for (const [host, index] of this.hosts) {

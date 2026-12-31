@@ -84,8 +84,10 @@ describe('the notes over the pages', () => {
     await host.until(() => expect(names(host, 2)).toEqual(['text, second']));
     await host.until(() => expect(names(host, 1)).toEqual(['text, first']));
     const observer = new MutationObserver(() => undefined);
-    const layer = host.host(1)!.querySelector('.wj-pdf-notes')!;
-    observer.observe(layer, { childList: true, subtree: true, attributes: true });
+    // All the page: its drawing and its text are there already.
+    await host.until(() => expect(host.host(1)?.querySelector('canvas')).toBeTruthy());
+    await frames(5);
+    observer.observe(host.host(1)!, { childList: true, subtree: true, attributes: true });
     notes.add(text('third', { page: 2 }));
     await host.until(() => expect(names(host, 2)).toHaveLength(2));
     expect(observer.takeRecords()).toEqual([]);
@@ -123,6 +125,10 @@ describe('the notes over the pages', () => {
     );
     expect(getComputedStyle(layer).pointerEvents).toBe('none');
     expect(getComputedStyle(layer).mixBlendMode).toBe('multiply');
+    host.engine.notes.add({ kind: 'text', page: 1, x: 100, y: 100, text: 'ink' });
+    await host.until(() => expect(names(host)).toHaveLength(2));
+    const others = host.host(1)!.querySelector('.wj-pdf-notes:not(.wj-pdf-highlights)')!;
+    expect(getComputedStyle(others).mixBlendMode).toBe('normal');
     expect(Number(getComputedStyle(words).zIndex)).toBeGreaterThan(
       Number(getComputedStyle(layer).zIndex),
     );
@@ -254,6 +260,14 @@ describe('placeAt', () => {
     // On the page, under the edge of the window.
     expect(notes.placeAt(pointOf(host, 1, 0.5, 0)[0], bottom + 20)).toBeNull();
     expect(notes.placeAt(Number.NaN, 100)).toBeNull();
+    // On the edge of the viewer, where a scrollbar is too, with a page under it.
+    const [x, y] = pointOf(host, 1, 0.5, 0.1);
+    host.scroller.style.borderTop = `${y - top + 10}px solid`;
+    host.scroller.scrollTop = y - top + 10;
+    const under = host.host(1)!.getBoundingClientRect();
+    expect([under.top < y, under.bottom > y]).toEqual([true, true]);
+    expect(notes.placeAt(x, y)).toBeNull();
+    host.scroller.style.borderTop = '';
     host.give({ src: null });
     host.sync();
     expect(notes.placeAt(left + 500, top + 100)).toBeNull();

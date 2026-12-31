@@ -21,14 +21,25 @@ const MAX_NAME = 200;
  */
 export const MAX_PAGE_PIXELS = 64_000_000;
 
+/**
+ * How many lines the texts of a page may have together: a text can be 10,000 empty ones, and each line is
+ * an element. Hundreds of times those of a full page.
+ */
+export const MAX_PAGE_LINES = 20_000;
+
+/** What the notes of a page take, or what is left for them. */
+interface Room {
+  pixels: number;
+  lines: number;
+}
+
 /** A note that is in the DOM. */
 interface Shown {
   readonly note: WjPdfNote;
   readonly element: SVGElement;
-  /** Those that its picture takes. */
-  pixels: number;
-  /** Its picture had no room. */
-  readonly isRefused: boolean;
+  readonly takes: Room;
+  /** There was no room for its picture, or for all its lines. */
+  readonly isCut: boolean;
 }
 
 /** Enough for any screen, and short. */
@@ -53,6 +64,7 @@ function pathOf(points: readonly number[]): string {
 /** The notes over one page, which is drawn at a zoom of 1: the styles do the rest. */
 export class NotesView {
   private readonly shown = new Map<string, Shown>();
+  private readonly free: Room = { pixels: MAX_PAGE_PIXELS, lines: MAX_PAGE_LINES };
   /** Under the others, and they let the page be seen. */
   private readonly highlights: SVGSVGElement;
   private readonly others: SVGSVGElement;
@@ -98,6 +110,7 @@ export class NotesView {
     this.fill(this.highlights, highlights);
   }
 
+  /** For good. */
   remove(): void {
     this.highlights.remove();
     this.others.remove();
@@ -107,21 +120,37 @@ export class NotesView {
   /** Takes away what has changed too, and what may find some room now. */
   private removeOthers(wanted: ReadonlyMap<string, WjPdfNote>): void {
     let isRoomMade = false;
-    for (const [id, { note, element, pixels }] of this.shown) {
+    for (const [id, { note, element, takes }] of this.shown) {
       if (wanted.get(id) !== note) {
         element.remove();
         this.shown.delete(id);
-        isRoomMade ||= pixels > 0;
+        isRoomMade ||= takes.pixels + takes.lines > 0;
+        this.giveBack(takes);
       }
     }
     if (isRoomMade) {
-      for (const [id, { element, isRefused }] of this.shown) {
-        if (isRefused) {
+      for (const [id, { element, takes, isCut }] of this.shown) {
+        if (isCut) {
           element.remove();
           this.shown.delete(id);
+          this.giveBack(takes);
         }
       }
     }
+  }
+
+  private take(pixels: number, lines: number): Room {
+    this.free.pixels -= pixels;
+    this.free.lines -= lines;
+    return { pixels, lines };
+  }
+
+  /** Once: then it takes nothing. */
+  private giveBack(takes: Room): void {
+    this.free.pixels += takes.pixels;
+    this.free.lines += takes.lines;
+    takes.pixels = 0;
+    takes.lines = 0;
   }
 
   /** Moves only the elements that are not in their place. */
@@ -145,7 +174,7 @@ export class NotesView {
   }
 
   private show(note: WjPdfNote): Shown {
-    const shown = note.kind === 'picture' ? this.newPicture(note) : this.newShape(note);
+    const shown = this.newShown(note);
     shown.element.setAttribute('role', 'img');
     shown.element.setAttribute('aria-label', this.nameOf(note));
     this.shown.set(note.id, shown);
@@ -164,18 +193,16 @@ export class NotesView {
       .join(', ');
   }
 
-  private newShape(note: WjPdfHighlight | WjPdfDrawing | WjPdfTextNote): Shown {
-    return { note, element: this.newElement(note), pixels: 0, isRefused: false };
-  }
-
-  private newElement(note: WjPdfHighlight | WjPdfDrawing | WjPdfTextNote): SVGElement {
+  private newShown(note: WjPdfNote): Shown {
     switch (note.kind) {
       case 'highlight':
-        return this.newHighlight(note);
+        return { note, element: this.newHighlight(note), takes: this.take(0, 0), isCut: false };
       case 'drawing':
-        return this.newDrawing(note);
+        return { note, element: this.newDrawing(note), takes: this.take(0, 0), isCut: false };
       case 'text':
         return this.newText(note);
+      case 'picture':
+        return this.newPicture(note);
     }
   }
 
@@ -205,18 +232,23 @@ export class NotesView {
     return path;
   }
 
-  private newText({ text, x, y, size, color, rotation }: WjPdfTextNote): SVGElement {
+  private newText(note: WjPdfTextNote): Shown {
+    const { text, x, y, size, color, rotation } = note;
     const element = this.make('text');
     element.setAttribute('transform', towards(rotation, x, y));
     element.style.fill = color;
     element.style.fontSize = `${size}px`;
-    linesOf(text).forEach((line, index) => {
+    // An empty line only moves the next ones.
+    const lines = [...linesOf(text).entries()].filter(([, line]) => line);
+    const drawn = lines.slice(0, this.free.lines);
+    for (const [index, line] of drawn) {
       const part = this.add(element, 'tspan');
       part.setAttribute('x', '0');
       part.setAttribute('y', short(size * (1 + LINE_HEIGHT * index)));
       part.textContent = line;
-    });
-    return element;
+    }
+    const takes = this.take(0, drawn.length);
+    return { note, element, takes, isCut: drawn.length < lines.length };
   }
 
   private newPicture(note: WjPdfPicture): Shown {
@@ -241,9 +273,9 @@ export class NotesView {
     };
     const size = pictureSize(data);
     const pixels = size ? size.width * size.height : 0;
-    const isRefused = pixels > this.freePixels();
-    const shown = { note, element, pixels: isRefused ? 0 : pixels, isRefused };
-    if (!size || isRefused) {
+    const isCut = pixels > this.free.pixels;
+    const shown = { note, element, takes: this.take(isCut ? 0 : pixels, 0), isCut };
+    if (!size || isCut) {
       add('rect');
       return shown;
     }
@@ -252,7 +284,7 @@ export class NotesView {
     image.addEventListener(
       'error',
       () => {
-        shown.pixels = 0;
+        this.giveBack(shown.takes);
         image.remove();
         add('rect');
       },
@@ -260,14 +292,6 @@ export class NotesView {
     );
     image.setAttribute('href', data);
     return shown;
-  }
-
-  private freePixels(): number {
-    let free = MAX_PAGE_PIXELS;
-    for (const { pixels } of this.shown.values()) {
-      free -= pixels;
-    }
-    return free;
   }
 
   private make<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
