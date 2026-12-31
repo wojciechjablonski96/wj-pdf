@@ -114,10 +114,14 @@ test('the mark follows the scroll, also in a closed branch', async ({ page, view
   await read(page, viewer);
   await page.locator('.wj-pdf-scroller').hover();
   await expect
-    .poll(async () => {
-      await page.mouse.wheel(0, 900);
-      return (await viewer.get()).page;
-    })
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, 900);
+        return (await viewer.get()).page;
+      },
+      // Each time is a turn of the wheel: one a second is too few on a slow machine.
+      { intervals: [100], timeout: 15_000 },
+    )
     .toBeGreaterThan(5);
   await expect(marked(page)).toHaveText('Section 1.2, turned');
 

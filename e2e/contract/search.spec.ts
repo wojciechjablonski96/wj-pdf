@@ -130,6 +130,7 @@ test('the marks are there with forced colours', async ({ browserName, page, view
 
 // How long it takes is for the bench: the machine of CI is shared.
 test('goes to ten hits in 500 pages', async ({ viewer }) => {
+  test.slow();
   await viewer.read({ src: MIXED });
   expect(await viewer.find({ query: 'the needle' })).toBe(10);
   for (let hit = 0; hit < 10; hit++) {

@@ -163,7 +163,8 @@ test.describe('a drag', () => {
         await page.mouse.move(x, y);
         expect(LINES.join('\n')).toContain(same(await selected(page)));
       }
-      await page.mouse.move(last.x + last.width - 1, last.y + last.height / 2, { steps: 20 });
+      const end = endOfLine(last);
+      await page.mouse.move(end.x, end.y, { steps: 20 });
       await page.mouse.up();
       expect(same(await selected(page))).toBe(LINES.join('\n'));
     });
