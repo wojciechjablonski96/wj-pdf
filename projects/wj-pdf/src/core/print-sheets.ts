@@ -39,11 +39,13 @@ export class Sheets {
   private readonly container = document.createElement('div');
   /** The name of the paper of each size. */
   private readonly papers = new Map<string, string>();
+  /** Of the pictures that are here. */
   private readonly addresses: string[] = [];
   private readonly rules = new CSSStyleSheet();
   private readonly listening = new AbortController();
   private hasBegun = false;
   private hasEnded = false;
+  private isDisposed = false;
 
   constructor() {
     this.container.className = CONTAINER;
@@ -52,7 +54,6 @@ export class Sheets {
   /** Settles when the picture is here. It fails when a policy forbids it. */
   add({ width, height, picture }: Sheet): Promise<void> {
     const address = URL.createObjectURL(picture);
-    this.addresses.push(address);
     const image = document.createElement('img');
     image.alt = '';
     const sheet = document.createElement('div');
@@ -60,11 +61,25 @@ export class Sheets {
     sheet.append(image);
     this.container.append(sheet);
     return new Promise((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () =>
+      image.onload = () => {
+        this.loaded(address);
+        resolve();
+      };
+      image.onerror = () => {
+        this.loaded(address);
         reject(new Error('A page could not be shown: `img-src` must allow `blob:`.'));
+      };
       image.src = address;
     });
+  }
+
+  /** The address stays as long as the sheets: a browser may read it again for the paper. */
+  private loaded(address: string): void {
+    if (this.isDisposed) {
+      URL.revokeObjectURL(address);
+    } else {
+      this.addresses.push(address);
+    }
   }
 
   /**
@@ -86,7 +101,9 @@ export class Sheets {
     }
   }
 
+  /** The address of a picture on its way is given back when it is here: without it, a browser complains. */
   dispose(): void {
+    this.isDisposed = true;
     this.listening.abort();
     this.container.replaceChildren();
     this.container.remove();

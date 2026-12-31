@@ -115,6 +115,19 @@ describe('Sheets, after the window', () => {
     expect(revoked).toHaveLength(1);
   });
 
+  it.each([
+    { end: 'has loaded', given: () => picture(), status: 'fulfilled' },
+    { end: 'has refused', given: async () => new Blob(['no picture']), status: 'rejected' },
+  ])('keep the address of a picture until the browser $end it', async ({ given, status }) => {
+    const sheets = await sheetsOf([600, 450]);
+    const coming = sheets.add({ width: 600, height: 450, picture: await given() });
+    sheets.dispose();
+    expect(revoked).toHaveLength(1);
+    const [settled] = await Promise.allSettled([coming]);
+    expect(settled.status).toBe(status);
+    expect(revoked).toHaveLength(2);
+  });
+
   it('stay while the window reads them', async () => {
     const sheets = await sheetsOf([600, 450]);
     sheets.print(closing.signal);
