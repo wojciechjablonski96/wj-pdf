@@ -167,7 +167,7 @@ test('thumbnails: go to a page, in the size that the reader wants', async ({ exa
   const width = async () => (await paper.boundingBox())?.width ?? 0;
   await expect.poll(width).toBeGreaterThan(0);
   const before = await width();
-  await page.getByLabel('Size').fill('180');
+  await page.getByLabel('Size').fill('11');
   await expect.poll(width).toBeGreaterThan(before + 50);
 });
 

@@ -2,6 +2,7 @@
 /** @type {import('stylelint').Config} */
 module.exports = {
   extends: ['stylelint-config-standard'],
+  plugins: ['./scripts/container-units.mjs'],
   // Built files, and the packages of the site.
   ignoreFiles: ['**/{node_modules,dist,.astro}/**', 'projects/wj-pdf-docs/public/**'],
   // An exception says why, and one that is no longer needed goes away.
@@ -15,18 +16,23 @@ module.exports = {
       '^[a-z][a-z0-9]*(-[a-z0-9]+)*$',
       { message: 'Expected class selector "%s" to be kebab-case' },
     ],
-    // rem for spacing and sizes, also in container queries, and em in media queries: all of it grows with
-    // the letters of the reader. px only where a hairline must stay a hairline.
+    // rem for spacing and sizes, and em in media queries: all of it grows with the letters of the reader.
+    // px only where a hairline must stay a hairline.
     'unit-disallowed-list': [
       ['px'],
       {
         ignoreProperties: {
-          px: ['/^border/', '/^outline/', 'box-shadow', '/^--([a-z]+-)?(edge|ring)$/'],
+          px: ['/^border(?!-spacing)/', '/^outline/', 'box-shadow', '/^--([a-z]+-)?(edge|ring)$/'],
         },
       },
     ],
+    'wj-pdf/container-no-px': true,
   },
   overrides: [
+    {
+      files: ['**/*.scss'],
+      extends: ['stylelint-config-standard-scss'],
+    },
     {
       files: ['**/*.astro'],
       customSyntax: 'postcss-html',

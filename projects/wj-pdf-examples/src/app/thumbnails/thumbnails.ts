@@ -9,6 +9,6 @@ import { WjPdfThumbnails, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angu
   styleUrl: './thumbnails.css',
 })
 export class Thumbnails {
-  /** In pixels. */
-  protected readonly width = signal(110);
+  /** In rem: it grows with the letters of the reader. */
+  protected readonly width = signal(7);
 }
