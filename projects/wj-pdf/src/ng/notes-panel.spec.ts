@@ -12,7 +12,9 @@ import { WjPdfViewer } from './viewer';
   imports: [WjPdfNotesPanel, WjPdfViewer],
   template: `
     <div style="display: flex; block-size: 500px">
-      <wj-pdf-notes [layers]="layers()" [viewer]="viewer" />
+      @if (isOpen()) {
+        <wj-pdf-notes [layers]="layers()" [viewer]="viewer" />
+      }
       <wj-pdf-viewer #viewer style="flex: 1" [src]="src()" />
     </div>
   `,
@@ -21,6 +23,7 @@ import { WjPdfViewer } from './viewer';
 class App {
   readonly src = signal<WjPdfSource | null>('/wj-test/small.pdf');
   readonly layers = signal(true);
+  readonly isOpen = signal(true);
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
@@ -224,6 +227,52 @@ describe('WjPdfNotesPanel, the layers', () => {
     expect([field(), notes.layers()[0].name]).toEqual([null, 'A']);
   });
 
+  it('keeps the focus when what a menu is for goes away', async () => {
+    const { notes, panel, entries, open, press, settle } = await opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    notes.addLayer({ id: 'b', name: 'B' });
+    await settle();
+    await open('Options of the layer, B');
+    await press('z', { code: 'KeyZ', ctrlKey: true });
+    expect([entries(), nameOfFocused()]).toEqual([[], 'Options of the layer, A']);
+    await open('Options of the layer, A');
+    await press('z', { code: 'KeyZ', ctrlKey: true });
+    expect([entries(), focused()]).toEqual([[], panel]);
+  });
+
+  it('keeps Escape for a menu that is open', async () => {
+    const { notes, panel, open, press, settle } = await opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    await settle();
+    const heard = vi.fn();
+    panel.parentElement!.addEventListener('keydown', heard);
+    await open('Options of the layer, A');
+    await press('Escape');
+    expect(heard).not.toHaveBeenCalled();
+    panel.querySelector<HTMLElement>('.wj-pdf-notes-menu:popover-open')!.hidePopover();
+    await press('Escape');
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the name to the reader who writes it, whatever the app does', async () => {
+    const { notes, click, field, open, press, settle } = await opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    notes.addLayer({ id: 'b', name: 'B' });
+    await settle();
+    await open('Options of the layer, A');
+    await click('Rename');
+    notes.changeLayer('a', { name: 'Theirs' });
+    await settle();
+    expect(field()!.value).toBe('Theirs');
+    field()!.value = 'Mine';
+    notes.changeLayer('a', { name: 'Again' });
+    notes.moveLayer('a', 1);
+    await settle();
+    expect([field()!.value, focused()]).toEqual(['Mine', field()]);
+    await press('Enter');
+    expect(notes.layers()[1].name).toBe('Mine');
+  });
+
   it('are not there when the app says so, nor in the menu of a note', async () => {
     const { notes, all, button, entries, open, settle, add } = await opened((app) => {
       app.layers.set(false);
@@ -271,8 +320,10 @@ describe('WjPdfNotesPanel, the notes', () => {
     await click('Text note, Text 1');
     expect(notes.selected()).toBe('1');
     expect(all('[aria-selected="true"]').length).toBe(1);
-    await vi.waitFor(() => expect(focused()?.closest('wj-pdf-viewer')).not.toBeNull(), 20_000);
-    expect(app.viewer().page()).toBe(3);
+    await vi.waitFor(() => {
+      expect(focused()?.closest('wj-pdf-viewer')).not.toBeNull();
+      expect(app.viewer().page()).toBe(3);
+    }, 20_000);
   });
 
   it('takes a comment', async () => {
@@ -289,6 +340,56 @@ describe('WjPdfNotesPanel, the notes', () => {
     expect(notes.notes()[0].comment).toBe('Because\nof this');
     expect(field()).toBeNull();
     expect(nameOfFocused()).toBe('Options of the note, Text note, Text 1, Because of this');
+  });
+
+  it('leaves a comment to the reader who writes it, whatever the app does', async () => {
+    const { notes, click, field, open, settle, add } = await opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    add('1', { layer: 'a' });
+    add('2', { layer: 'a', page: 2 });
+    await settle();
+    await open('Options of the note, Text note, Text 1');
+    await click('Comment');
+    field()!.value = 'Mine';
+    notes.change('1', { comment: 'Theirs', page: 2 });
+    await settle();
+    expect([field()!.value, focused()]).toEqual(['Mine', field()]);
+    notes.changeLayer('a', { visible: false });
+    await settle();
+    expect(field()).toBeNull();
+    expect(notes.notes().find(({ id }) => id === '1')!.comment).toBe('Mine');
+  });
+
+  it('keeps a comment when the reader leaves it for the lock of its layer', async () => {
+    const { notes, click, button, field, open, settle, add } = await opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    add('1', { layer: 'a' });
+    await settle();
+    await open('Options of the note, Text note, Text 1');
+    await click('Comment');
+    field()!.value = 'Mine';
+    const lock = button('Lock the layer, A');
+    lock.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    lock.focus();
+    await new Promise(requestAnimationFrame);
+    lock.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    lock.click();
+    await settle();
+    expect(notes.layers().find(({ id }) => id === 'a')!.access).toBe('locked');
+    expect(notes.notes()[0].comment).toBe('Mine');
+    expect(field()).toBeNull();
+  });
+
+  it('keeps a comment when the app takes the panel away', async () => {
+    const { app, notes, click, field, open, settle, add } = await opened();
+    add('1');
+    await settle();
+    await open('Options of the note, Text note, Text 1');
+    await click('Comment');
+    field()!.value = 'Mine';
+    app.isOpen.set(false);
+    await settle();
+    expect(notes.notes()[0].comment).toBe('Mine');
   });
 
   it('moves one to another layer', async () => {
@@ -341,5 +442,18 @@ describe('WjPdfNotesPanel, the notes', () => {
     const { bottom } = all('[aria-selected="true"]')[0].getBoundingClientRect();
     expect(bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 1);
     expect(panel.scrollTop).toBeGreaterThan(0);
+  });
+
+  it('shows it as soon as the panel is seen again', async () => {
+    const { notes, panel, settle, add } = await opened();
+    for (let index = 0; index < 40; index++) add(`${index}`);
+    await settle();
+    const frame = panel.closest<HTMLElement>('wj-pdf-notes')!;
+    frame.style.display = 'none';
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    notes.select('39');
+    await settle();
+    frame.style.display = '';
+    await vi.waitFor(() => expect(panel.scrollTop).toBeGreaterThan(0));
   });
 });

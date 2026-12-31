@@ -76,6 +76,28 @@ describe('goTo with the focus', () => {
     await host.until(() => expect(focused()).toContain(FRAME));
   });
 
+  it('knows what has it in a shadow root of the app', async () => {
+    const host = await opened();
+    const holder = document.createElement('div');
+    const root = holder.attachShadow({ mode: 'open' });
+    const [from, to] = [document.createElement('button'), document.createElement('button')];
+    await addStyles(root);
+    root.append(host.scroller, from, to);
+    document.body.append(holder);
+    const { notes } = host.engine;
+    const [first, second] = [notes.add(note(30))!, notes.add(note(40))!];
+    from.focus();
+    notes.goTo(first, { focus: true });
+    await host.until(() => expect(root.activeElement?.className).toContain(FRAME));
+    from.focus();
+    notes.goTo(second, { focus: true });
+    to.focus();
+    await host.until(() => expect(host.host(40)?.querySelector(`.${FRAME}`)).toBeTruthy());
+    await frames(2);
+    expect(root.activeElement).toBe(to);
+    holder.remove();
+  });
+
   it('leaves it where it is, if the app does not ask', async () => {
     const host = await opened();
     const { notes } = host.engine;
@@ -88,10 +110,24 @@ describe('goTo with the focus', () => {
     }
   });
 
+  it('gives it when the app asks from an event in the pages', async () => {
+    const host = await opened();
+    const { notes } = host.engine;
+    const id = notes.add(note(30))!;
+    const inside = host.scroller.firstElementChild!;
+    inside.addEventListener('keydown', () => notes.goTo(id, { focus: true }), { once: true });
+    inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    await host.until(() => expect(document.activeElement?.classList).toContain(FRAME));
+  });
+
   it.each([
     ['another element has it', () => other.focus()],
     ['another note is selected', (host: EngineHost) => host.engine.notes.select(null)],
     ['the reader goes to another page, beside it', (host: EngineHost) => host.engine.goTo(29)],
+    [
+      'the reader turns the wheel',
+      (host: EngineHost) => host.scroller.dispatchEvent(new WheelEvent('wheel')),
+    ],
   ])('does not take it when %s in the meantime', async (_what, meanwhile) => {
     document.body.append(other);
     const host = await opened();

@@ -39,13 +39,18 @@ export class FocusKeeper {
     this.expected = null;
   }
 
+  /** Gives it to the scroller itself. */
+  take(): void {
+    this.giveTo(this.scroller);
+  }
+
   /** Something may have come in the DOM, or left it. */
   check(): void {
     this.deliver();
     if (this.focused && !this.focused.isConnected) {
       this.focused = null;
       if (isNowhere()) {
-        this.giveTo(this.scroller);
+        this.take();
       }
     }
   }

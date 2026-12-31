@@ -30,16 +30,13 @@
             </button>
           </div>
           <div class="wj-pdf-notes-main" role="gridcell">
-            @if (renamed() === row.layer.id) {
+            @if (rules.isWriting('name', row.layer.id)) {
               <input
                 #field
                 autocomplete="off"
                 class="wj-pdf-notes-field"
                 [attr.aria-label]="texts().layerName"
                 [attr.maxlength]="maxName"
-                [value]="row.layer.name"
-                (blur)="leaveName()"
-                (keydown)="pressName($event)"
               />
             } @else if (row.layer.access === 'fixed') {
               <span class="wj-pdf-notes-layer">
@@ -150,14 +147,16 @@
           </div>
         </div>
         @for (row of page.rows; track row.note.id) {
+          @let label = labelOf(row.note);
+          @let isWriting = rules.isWriting('comment', row.note.id);
           <div class="wj-pdf-notes-row" role="row" [attr.aria-selected]="row.isSelected || null">
             <div class="wj-pdf-notes-main" role="gridcell">
               <button
                 class="wj-pdf-notes-note"
                 tabindex="-1"
                 type="button"
-                [attr.aria-label]="nameOf(row.note)"
-                [title]="nameOf(row.note)"
+                [attr.aria-label]="label.name"
+                [title]="label.name"
                 (click)="viewer().notes.goTo(row.note.id, { focus: true })"
               >
                 <span
@@ -165,22 +164,19 @@
                   [style.background]="row.note.kind === 'picture' ? null : row.note.color"
                 ></span>
                 <span class="wj-pdf-notes-words">
-                  {{ wordsOf(row.note) }}
-                  @if (row.note.comment && commented() !== row.note.id) {
-                    <span class="wj-pdf-notes-comment">{{ commentOf(row.note) }}</span>
+                  {{ label.words }}
+                  @if (label.comment && !isWriting) {
+                    <span class="wj-pdf-notes-comment">{{ label.comment }}</span>
                   }
                 </span>
               </button>
-              @if (commented() === row.note.id) {
+              @if (isWriting) {
                 <textarea
                   #field
                   class="wj-pdf-notes-field"
                   rows="3"
                   [attr.aria-label]="texts().noteComment"
                   [attr.maxlength]="maxText"
-                  [value]="row.note.comment ?? ''"
-                  (blur)="leaveComment()"
-                  (keydown)="pressComment($event)"
                 ></textarea>
               }
             </div>
@@ -190,7 +186,7 @@
                   class="wj-pdf-notes-button"
                   tabindex="-1"
                   type="button"
-                  [attr.aria-label]="`${texts().noteMenu}, ${nameOf(row.note)}`"
+                  [attr.aria-label]="`${texts().noteMenu}, ${label.name}`"
                   [attr.popovertarget]="`${id}-note-menu`"
                   [title]="texts().noteMenu"
                   (click)="askNote(row.note.id)"

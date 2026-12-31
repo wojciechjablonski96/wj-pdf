@@ -480,6 +480,7 @@ never be deleted when its replacement is not written.
 - The two lists are grids, with one stop of the keyboard each. A row that goes away with the focus gives it to the nearest one.
 - A click on a note gives it the focus, because the reader goes there to work on it. The outline and the thumbnails leave it where it is. For this `goTo()` has `{ focus: true }`, which waits for a page that is far.
 - The words of a note and its comment take one line each. The whole is in the title, and for screen readers in the name.
+- What the reader writes in a field is theirs. The app may change the name or the comment, move the row or hide the layer: what was written goes on, or is saved. Only a layer that the app locks or removes loses it.
 - 500 notes at first, and a button for 500 more.
 - The panel looks as the picture that the owner chose. The lock of a `'fixed'` layer is a picture, not a button.
 

@@ -64,6 +64,17 @@ describe('GridFocus, the keys', () => {
     expect(focused()).toBe(to);
   });
 
+  it('go the way they point, from right to left too', () => {
+    panel.dir = 'rtl';
+    button('a2').focus();
+    press('ArrowLeft');
+    expect(focused()).toBe('a3');
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(focused()).toBe('a1');
+    panel.removeAttribute('dir');
+  });
+
   it('go to the ends of the grid with Ctrl', () => {
     button('b1').focus();
     press('End', { ctrlKey: true });
@@ -146,6 +157,19 @@ describe('GridFocus, what leaves the DOM', () => {
     rowOf('a').remove();
     focus.check();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('takes it again where it was, when it is asked to', () => {
+    expect(focus.take()).toBe(false);
+    button('d2').focus();
+    outside.focus();
+    expect(focus.take()).toBe(true);
+    expect(focused()).toBe('d2');
+    outside.focus();
+    panel.querySelector('#two')!.remove();
+    focus.check();
+    expect(focus.take()).toBe(false);
+    expect(document.activeElement).toBe(outside);
   });
 
   it('has nothing to give when all the rows are gone', () => {

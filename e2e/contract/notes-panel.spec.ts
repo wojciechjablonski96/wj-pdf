@@ -26,6 +26,23 @@ async function expectNear(menu: Locator, opener: Locator): Promise<void> {
   expect(Math.abs(box.y - near.y - near.height)).toBeLessThan(20);
 }
 
+test('the panel is only loaded by who opens it', async ({ page, viewer }) => {
+  const scripts: Promise<string>[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') scripts.push(response.text());
+  });
+  const isLoaded = async () =>
+    // The texts are in the main code: this is in the template of the list.
+    (await Promise.all(scripts)).some((code) => code.includes('wj-pdf-notes-targets'));
+  await viewer.read({ src: TEXT, sidePanelOpen: true, tabs: ['thumbnails', 'notes'] });
+  await viewer.drawnWithText(1);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(await isLoaded()).toBe(false);
+  await page.getByRole('tab', { name: 'Notes' }).click();
+  await expect(button(page, 'Add a layer')).toBeEnabled();
+  expect(await isLoaded()).toBe(true);
+});
+
 test('the layers of the reader, with the keys alone', async ({ page, viewer }) => {
   await read(page, viewer);
   await button(page, 'Add a layer').focus();

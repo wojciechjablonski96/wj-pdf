@@ -218,12 +218,12 @@ export class EngineHost {
 }
 
 /** The styles of the viewer. Returns what takes them away. */
-export async function addStyles(): Promise<() => void> {
+export async function addStyles(root: Node = document.head): Promise<() => void> {
   const style = document.createElement('style');
   const styles = await (await fetch('/wj-test/viewer.css')).text();
   // As Angular does.
   style.textContent = styles.replaceAll('--global--', '--');
-  document.head.append(style);
+  root.appendChild(style);
   return () => style.remove();
 }
 

@@ -15,12 +15,13 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 
+import { DraftField, type Field } from '../core/draft-field';
 import { FocusKeeper } from '../core/focus-keeper';
 import { GridFocus } from '../core/grid-focus';
 import { MAX_NAME, MAX_TEXT } from '../core/note-check';
 import { commentOf, nameOfNote, wordsOf } from '../core/note-name';
 import type { WjPdfNote } from '../core/note-types';
-import { NotesPanel } from '../core/notes-panel';
+import { NotesPanel, type Writing } from '../core/notes-panel';
 import { scrollInto } from '../core/scroll-into';
 import { Icon } from './icon';
 import { injectLocale } from './locale';
@@ -29,6 +30,12 @@ import type { WjPdfViewer } from './viewer';
 
 /** For the names of the elements, in a page with more than one panel. */
 let panels = 0;
+
+interface NoteLabel {
+  readonly name: string;
+  readonly words: string;
+  readonly comment: string;
+}
 
 /** What is in the panel of the notes: the layers, and the notes in them. */
 @Component({
@@ -39,7 +46,7 @@ let panels = 0;
   // The styles are shared with the panels of the other frameworks, and use class names only.
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'wj-pdf-notes-list', '(keydown)': 'rules.press($event)' },
+  host: { class: 'wj-pdf-notes-list', '(keydown)': 'press($event)' },
 })
 export class NotesList {
   readonly viewer = input.required<WjPdfViewer>();
@@ -49,7 +56,7 @@ export class NotesList {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly numbers = new Intl.NumberFormat(injectLocale());
   /** Of the name of a layer, or of a comment: there is only one at a time. */
-  private readonly field = viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('field');
+  private readonly field = viewChild<ElementRef<Field>>('field');
   private readonly layerMenu = viewChild<ElementRef<HTMLElement>>('layerMenu');
   private readonly noteMenu = viewChild<ElementRef<HTMLElement>>('noteMenu');
 
@@ -58,10 +65,6 @@ export class NotesList {
   protected readonly id = `wj-pdf-notes-${++panels}`;
   protected readonly texts = injectTexts();
   protected readonly rules = new NotesPanel(this.viewer);
-  /** The layer whose name the reader is writing. */
-  protected readonly renamed = signal<string | null>(null);
-  /** The note whose comment the reader is writing. */
-  protected readonly commented = signal<string | null>(null);
   private readonly layerAsked = signal<string | null>(null);
   private readonly noteAsked = signal<string | null>(null);
   /** What the menus are for. */
@@ -71,47 +74,66 @@ export class NotesList {
     this.layers() ? this.rules.targetsOf(this.noteOfMenu()) : [],
   );
 
+  private isSeen = false;
+  /** What the rows say of each note, until it changes. */
+  private readonly labels = computed(() => {
+    this.texts();
+    return new WeakMap<WjPdfNote, NoteLabel>();
+  });
+
   constructor() {
     const { injector } = this;
     const destroyRef = inject(DestroyRef);
     // Not on the server.
     afterNextRender(() => {
-      const grids = new GridFocus(this.element);
-      const keeper = new FocusKeeper(this.element);
-      const rows = afterRenderEffect(
-        () => {
-          this.layers();
-          this.rules.layers();
-          this.rules.pages();
-          this.renamed();
-          this.commented();
-          untracked(() => {
-            this.closeLost();
-            // The other one only gives the focus to the panel, when no row can have it.
-            grids.check();
-            keeper.check();
-          });
-        },
-        { injector },
+      const { element, rules } = this;
+      const grids = new GridFocus(element);
+      const keeper = new FocusKeeper(element);
+      const draft = new DraftField<Writing>(element, (writing, text) =>
+        rules.endWriting(writing, text),
       );
-      const field = afterRenderEffect(
-        () => {
-          const element = this.field()?.nativeElement;
-          element?.focus();
-          if (element instanceof HTMLInputElement) element.select();
-        },
-        { injector },
-      );
-      const selected = afterRenderEffect(
-        () => {
-          if (this.viewer().notes.selected() !== null) untracked(() => this.showSelected());
-        },
-        { injector },
-      );
+      const size = new ResizeObserver((entries) => this.measure(entries));
+      size.observe(element);
+      // In this order: what is open for a row that is gone, then the rows, then the field in one of them.
+      const effects = [
+        afterRenderEffect(
+          () => {
+            this.layers();
+            rules.layers();
+            rules.pages();
+            const isGone = rules.writing() !== null && rules.written() === null;
+            untracked(() => {
+              if (isGone) this.endLost(draft);
+              const isLost = this.closeLost();
+              // The other one only gives the focus to the panel, when no row can have it.
+              grids.check();
+              if (isLost && !grids.take()) keeper.take();
+              keeper.check();
+            });
+          },
+          { injector },
+        ),
+        afterRenderEffect(
+          () => {
+            const field = this.field()?.nativeElement;
+            const [writing, written] = [rules.writing(), rules.written()];
+            if (field && writing && written !== null) {
+              untracked(() => draft.show(field, writing, written));
+            }
+          },
+          { injector },
+        ),
+        afterRenderEffect(
+          () => {
+            if (this.viewer().notes.selected() !== null) untracked(() => this.showSelected());
+          },
+          { injector },
+        ),
+      ];
       destroyRef.onDestroy(() => {
-        rows.destroy();
-        field.destroy();
-        selected.destroy();
+        effects.forEach((each) => each.destroy());
+        size.disconnect();
+        draft.destroy();
         grids.destroy();
         keeper.destroy();
       });
@@ -120,21 +142,33 @@ export class NotesList {
 
   protected readonly format = (value: number) => this.numbers.format(value);
 
-  protected wordsOf(note: WjPdfNote): string {
-    return wordsOf(note) || this.kindOf(note.kind);
+  protected labelOf(note: WjPdfNote): NoteLabel {
+    const labels = this.labels();
+    let label = labels.get(note);
+    if (!label) {
+      label = {
+        name: nameOfNote(note, (kind) => this.kindOf(kind)),
+        words: wordsOf(note) || this.kindOf(note.kind),
+        comment: commentOf(note),
+      };
+      labels.set(note, label);
+    }
+    return label;
   }
 
-  protected commentOf(note: WjPdfNote): string {
-    return commentOf(note);
-  }
-
-  protected nameOf(note: WjPdfNote): string {
-    return nameOfNote(note, (kind) => this.kindOf(kind));
+  protected press(event: KeyboardEvent): void {
+    const isMenuOpen = !!this.element.querySelector('.wj-pdf-notes-menu:popover-open');
+    if (event.key === 'Escape' && isMenuOpen) {
+      // The browser closes the menu by itself, and only the menu.
+      event.stopPropagation();
+    } else {
+      this.rules.press(event);
+    }
   }
 
   protected addLayer(): void {
     const id = this.rules.isReady() ? this.rules.add(this.texts().noteLayer) : null;
-    if (id !== null) this.renamed.set(id);
+    if (id !== null) this.startName(id);
   }
 
   protected askLayer(id: string): void {
@@ -166,8 +200,8 @@ export class NotesList {
     if (id !== undefined) run(id);
   }
 
-  protected readonly startName = (id: string) => this.renamed.set(id);
-  protected readonly startComment = (id: string) => this.commented.set(id);
+  protected readonly startName = (id: string) => this.rules.write('name', id);
+  protected readonly startComment = (id: string) => this.rules.write('comment', id);
   protected readonly raise = (id: string) => this.rules.moveLayer(id, 'up');
   protected readonly lower = (id: string) => this.rules.moveLayer(id, 'down');
   protected readonly deleteLayer = (id: string) => this.rules.removeLayer(id);
@@ -175,35 +209,6 @@ export class NotesList {
 
   protected moveTo(layer: string): void {
     this.withNote((id) => this.rules.moveNote(id, layer));
-  }
-
-  /** The keys of the field of a name. */
-  protected pressName(event: KeyboardEvent): void {
-    // `Enter` also ends a word in some languages.
-    if (event.isComposing) return;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      this.endName(true);
-    } else if (event.key === 'Escape') {
-      this.keepKey(event);
-      this.endName(false);
-    }
-  }
-
-  /** The keys of the field of a comment, which has lines. */
-  protected pressComment(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && !event.isComposing) {
-      this.keepKey(event);
-      this.endComment();
-    }
-  }
-
-  protected leaveName(): void {
-    if (this.isLeft()) this.endName(true);
-  }
-
-  protected leaveComment(): void {
-    if (this.isLeft()) this.endComment();
   }
 
   protected showMore(): void {
@@ -216,39 +221,27 @@ export class NotesList {
     );
   }
 
-  /** A field leaves the DOM with the focus, and some browsers say so: only the first time counts. */
-  private endName(isKept: boolean): void {
-    const id = this.renamed();
-    const name = this.field()?.nativeElement.value;
-    this.renamed.set(null);
-    if (id !== null && name !== undefined && isKept) this.rules.rename(id, name);
+  /** The layer or the note that the reader writes in is gone, closed or hidden. */
+  private endLost(draft: DraftField<Writing>): void {
+    draft.end(true);
+    const writing = this.rules.writing();
+    // The field may never have been there.
+    if (writing) this.rules.endWriting(writing, null);
   }
 
-  private endComment(): void {
-    const id = this.commented();
-    const words = this.field()?.nativeElement.value;
-    this.commented.set(null);
-    if (id !== null && words !== undefined) this.rules.comment(id, words);
-  }
-
-  /** `Escape` is for the field: it must not close a dialog of the app too. */
-  private keepKey(event: Event): void {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  /** Not when the reader only goes to another window. */
-  private isLeft(): boolean {
-    const { activeElement } = this.element.getRootNode() as Document | ShadowRoot;
-    return activeElement !== this.field()?.nativeElement;
-  }
-
-  /** What the reader was on may be gone, or closed. */
-  private closeLost(): void {
-    if (this.rules.rowOf(this.renamed())?.layer.access !== 'open') this.renamed.set(null);
-    if (!this.rules.isOpen(this.commented())) this.commented.set(null);
-    if (this.layerOfMenu()?.layer.access !== 'open') this.layerMenu()?.nativeElement.hidePopover();
-    if (!this.rules.isOpen(this.noteAsked())) this.noteMenu()?.nativeElement.hidePopover();
+  /** Closes the menu of what is gone, or closed. Whether the focus was in it, and has nowhere to go back. */
+  private closeLost(): boolean {
+    const isLayerOpen = this.layerOfMenu()?.layer.access === 'open';
+    const lost = [
+      isLayerOpen ? null : this.layerMenu(),
+      this.rules.isOpen(this.noteAsked()) ? null : this.noteMenu(),
+    ].map((menu) => menu?.nativeElement);
+    const root = this.element.getRootNode() as Document | ShadowRoot;
+    const last = root.activeElement;
+    const hadFocus = lost.some((menu) => menu?.contains(last));
+    lost.forEach((menu) => menu?.hidePopover());
+    const { activeElement } = root;
+    return hadFocus && (activeElement === last || !this.element.contains(activeElement));
   }
 
   private kindOf(kind: WjPdfNote['kind']): string {
@@ -258,6 +251,13 @@ export class NotesList {
   private showSelected(): void {
     const row = this.element.querySelector('[aria-selected="true"]');
     if (row) scrollInto(this.element, row.getBoundingClientRect());
+  }
+
+  /** Nothing scrolls while another tab hides the panel. */
+  private measure([{ contentRect }]: readonly ResizeObserverEntry[]): void {
+    const isSeen = contentRect.height > 0;
+    if (isSeen && !this.isSeen) this.showSelected();
+    this.isSeen = isSeen;
   }
 
   private noteButtons(): readonly HTMLElement[] {

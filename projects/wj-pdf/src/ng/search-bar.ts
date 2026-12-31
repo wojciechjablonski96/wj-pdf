@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { Composing } from '../core/composing';
 import { MAX_QUERY } from '../core/search-pattern';
 import { SWITCHES, type SearchRules } from '../core/search-rules';
 import type { WjPdfTexts } from '../core/texts';
@@ -35,9 +36,7 @@ export class SearchBar {
   private readonly bar = viewChild.required<ElementRef<HTMLElement>>('bar');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
-  /** The keys are of the window where the reader composes a word, as in Japanese. */
-  private isComposing = false;
-  private composed: ReturnType<typeof setTimeout> | undefined;
+  protected readonly composing = new Composing();
   protected readonly maxLength = MAX_QUERY;
   protected readonly switches = SWITCHES;
   protected readonly result = computed(() => this.rules().result(this.texts(), this.format()));
@@ -75,7 +74,7 @@ export class SearchBar {
   }
 
   protected enter(event: Event, where: 'next' | 'previous'): void {
-    if (!this.isComposing) {
+    if (!this.composing.isOn()) {
       // Or it would send the form that the toolbar may be in.
       event.preventDefault();
       this.rules().go(where);
@@ -83,22 +82,12 @@ export class SearchBar {
   }
 
   protected escape(event: Event): void {
-    if (this.rules().isOpen() && !this.isComposing) {
+    if (this.rules().isOpen() && !this.composing.isOn()) {
       // Or it would also close the dialog that the toolbar may be in.
       event.preventDefault();
       event.stopPropagation();
       this.close();
     }
-  }
-
-  protected startComposing(): void {
-    clearTimeout(this.composed);
-    this.isComposing = true;
-  }
-
-  protected endComposing(): void {
-    // WebKit tells of the key that ends the word after this event.
-    this.composed = setTimeout(() => (this.isComposing = false));
   }
 
   /** What enters the full screen goes over what was open: the bar has to open again. */

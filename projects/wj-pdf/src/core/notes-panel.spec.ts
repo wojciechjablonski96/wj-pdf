@@ -135,6 +135,63 @@ describe('NotesPanel, the layers', () => {
   });
 });
 
+describe('NotesPanel, what the reader writes', () => {
+  it('is the name of a layer, or the comment of a note', () => {
+    const { notes, panel, add } = opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    add('1', { layer: 'a', comment: 'why' });
+    add('2', { layer: 'a' });
+    expect(panel.written()).toBeNull();
+    panel.write('name', 'a');
+    expect([panel.isWriting('name', 'a'), panel.isWriting('comment', 'a')]).toEqual([true, false]);
+    expect(panel.written()).toBe('A');
+    panel.write('comment', '1');
+    expect(panel.written()).toBe('why');
+    panel.write('comment', '2');
+    expect(panel.written()).toBe('');
+  });
+
+  it('has nothing to be written in when it is closed, hidden or gone', () => {
+    const { notes, panel, add } = opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    add('1', { layer: 'a' });
+    notes.changeLayer('a', { visible: false });
+    panel.write('comment', '1');
+    expect(panel.written()).toBeNull();
+    panel.write('name', 'a');
+    expect(panel.written()).toBe('A');
+    notes.changeLayer('a', { access: 'locked' });
+    expect(panel.written()).toBeNull();
+    panel.write('name', 'nobody');
+    expect(panel.written()).toBeNull();
+  });
+
+  it('ends once, and only that', () => {
+    const { notes, panel, add } = opened();
+    notes.addLayer({ id: 'a', name: 'A' });
+    add('1', { layer: 'a' });
+    panel.write('name', 'a');
+    const name = panel.writing()!;
+    panel.write('comment', '1');
+    panel.endWriting(name, 'Mine');
+    expect([panel.rowOf('a')!.layer.name, panel.isWriting('comment', '1')]).toEqual(['Mine', true]);
+    panel.endWriting(panel.writing()!, null);
+    expect([panel.writing(), notes.notes()[0].comment]).toEqual([null, undefined]);
+  });
+
+  it('keeps its row, however many come before', () => {
+    const { notes, panel, add } = opened();
+    notes.edit(() => {
+      for (let index = 0; index < 501; index++) add(`${index}`, { page: 2 });
+    });
+    panel.write('comment', '499');
+    add('first', { page: 1 });
+    add('second', { page: 1 });
+    const rows = panel.pages().flatMap((page) => page.rows.map(({ note }) => note.id));
+    expect(rows).toContain('499');
+  });
+});
+
 describe('NotesPanel, the notes', () => {
   it('are those that are shown, for each page', () => {
     const { notes, add, pages } = opened();
@@ -191,6 +248,15 @@ describe('NotesPanel, the notes', () => {
     panel.comment('1', '');
     panel.comment('nobody', 'why');
     expect(notes.notes()[0]).toBe(before);
+  });
+
+  it('take a comment that was begun before the app hid the layer', () => {
+    const { notes, panel, write } = opened();
+    notes.addLayer({ id: 'a' });
+    write('1', 'a');
+    notes.changeLayer('a', { visible: false });
+    panel.comment('1', 'why');
+    expect(notes.notes()[0].comment).toBe('why');
   });
 
   it('go to another layer that is open and shown', () => {

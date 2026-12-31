@@ -7,6 +7,11 @@ interface Place {
 }
 
 const FIELDS = 'input, textarea';
+/** What the keys are from right to left. */
+const MIRRORED: Readonly<Partial<Record<string, string>>> = {
+  ArrowLeft: 'ArrowRight',
+  ArrowRight: 'ArrowLeft',
+};
 
 /**
  * The keys and the focus in the grids of a panel: `Tab` stops once in each, and the arrows go from a
@@ -20,6 +25,8 @@ export class GridFocus {
   private readonly places = new WeakMap<Element, Place>();
   /** What has the focus, and its grid. */
   private focused: { readonly element: HTMLElement; readonly grid: Element } | null = null;
+  /** The last grid that had it. */
+  private last: Element | null = null;
   private readonly stop = new AbortController();
 
   constructor(private readonly panel: HTMLElement) {
@@ -48,6 +55,13 @@ export class GridFocus {
     }
   }
 
+  /** Gives the focus to where it was the last time, if there is still something there. */
+  take(): boolean {
+    const stop = this.last?.isConnected ? this.stops.get(this.last) : undefined;
+    stop?.focus({ preventScroll: true });
+    return !!stop;
+  }
+
   destroy(): void {
     this.stop.abort();
     this.focused = null;
@@ -58,6 +72,7 @@ export class GridFocus {
     const grid = element?.closest('[role="grid"]');
     this.focused = element && grid ? { element, grid } : null;
     if (element && grid) {
+      this.last = grid;
       this.setStop(grid, element);
     }
   }
@@ -81,7 +96,9 @@ export class GridFocus {
     if (!grid || isOther || target.closest(FIELDS)) {
       return;
     }
-    const to = placeAfter(event, placeOf(grid, target), rowsOf(grid));
+    const isMirrored = getComputedStyle(grid).direction === 'rtl';
+    const key = (isMirrored && MIRRORED[event.key]) || event.key;
+    const to = placeAfter(key, event.ctrlKey, placeOf(grid, target), rowsOf(grid));
     if (to) {
       // Or the panel would scroll.
       event.preventDefault();
@@ -106,7 +123,8 @@ export class GridFocus {
 }
 
 function placeAfter(
-  { key, ctrlKey }: KeyboardEvent,
+  key: string,
+  ctrlKey: boolean,
   { row, item }: Place,
   rows: readonly Element[],
 ): Place | null {
