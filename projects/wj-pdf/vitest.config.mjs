@@ -144,10 +144,10 @@ export default defineConfig({
   // Above the longest wait of a test, so that a slow machine fails with the reason.
   test: {
     testTimeout: 60_000,
-    // When a 404 arrives before pdf.js listens to it, pdf.js leaves its rejection unhandled, and
-    // tells of the failure all the same. Without this, a run fails now and then.
+    // When a 401 or a 404 arrives before pdf.js listens to it, pdf.js leaves its rejection
+    // unhandled, and tells of the failure all the same. Without this, a run fails now and then.
     onUnhandledError: ({ name, message }) =>
-      !(name === 'ResponseException' && message.includes('/wj-test/none.pdf')),
+      !(name === 'ResponseException' && /\/wj-test\/(none|private)\.pdf/.test(message)),
   },
   plugins: [
     {
