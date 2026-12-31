@@ -170,6 +170,24 @@ test.describe('a drag', () => {
     });
   }
 
+  for (const steps of [1, 3]) {
+    test(`past the end of a line selects all of it, in ${steps} steps`, async ({
+      page,
+      viewer,
+    }) => {
+      await viewer.read({ src: TEXT, zoom: 1 });
+      await viewer.drawnWithText(1);
+      const line = await boxOf(page, LINES[0]);
+      const middle = line.y + line.height / 2;
+      await page.mouse.move(line.x + 1, middle);
+      await page.mouse.down();
+      await page.mouse.move(line.x + line.width / 2, middle);
+      await page.mouse.move(line.x + line.width + 12, middle, { steps });
+      await page.mouse.up();
+      expect(same(await selected(page))).toBe(LINES[0]);
+    });
+  }
+
   test('from outside the page selects up to the pointer', async ({ page, viewer }) => {
     await viewer.read({ src: TEXT, zoom: 1 });
     await viewer.drawnWithText(1);

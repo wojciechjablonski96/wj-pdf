@@ -137,6 +137,9 @@ selection flashes. pdf.js avoids it with an element, `endOfContent`, and in some
 We use one class on the scroller, `wj-pdf-selecting`, with `user-select: none` on the scroller and on the layers, and always `user-select: text` on the spans. So the
 browser finds only text, and over a blank the selection stays as it is.
 
+A fast pointer can go from the middle of a line to a blank in one step: the browser would leave out the letters in between (#88). `way-out.ts` goes back along
+the way of the pointer, finds where it left the text, and takes the selection there, as in a slow drag.
+
 - Only a drag with the primary button that began in this scroller counts. Two viewers do not disturb each other.
 - The class goes on at `pointerdown` when the pointer is on text. Otherwise, when the selection has text **and** the pointer has come on text: if it were on before, a drag
   that starts from a margin would select nothing.

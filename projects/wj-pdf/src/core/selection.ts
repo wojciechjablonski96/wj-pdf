@@ -5,11 +5,11 @@ import {
   NO_PAGES,
   pagesToKeep,
   selectedText,
-  TEXT_CLASS,
   type PageHosts,
   type SelectedText,
 } from './selected-pages';
 import { FRAME_CLASS, NOTE_BAR_CLASS, NOTE_FIELD_CLASS } from './tab-order';
+import { followWayOut, isOnText } from './way-out';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
@@ -27,10 +27,6 @@ export interface SelectionOptions {
   readonly missing: (count: number) => void;
   /** In the event of a copy of the whole document, which has the text of the mounted pages. */
   readonly allCopied: (first: SelectedText) => void;
-}
-
-function isOnText(target: EventTarget | null): boolean {
-  return target instanceof Element && !!target.closest(`.${TEXT_CLASS} > span`);
 }
 
 export function isOnLink(target: EventTarget | null): boolean {
@@ -150,6 +146,7 @@ export function followSelection(scroller: HTMLElement, options: SelectionOptions
   scroller.addEventListener('keydown', pressed, { signal });
   document.addEventListener('selectionchange', moved, { signal });
   followDrag(scroller, signal);
+  followWayOut(() => scroller.classList.contains(SELECTING_CLASS), signal);
   return () => stop.abort();
 }
 
