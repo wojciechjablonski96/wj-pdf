@@ -228,6 +228,16 @@
             }}
           </button>
         }
+        @if (shown().present) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.isReady()"
+            (click)="present()"
+          >
+            <wj-pdf-icon name="present" />{{ texts().present }}
+          </button>
+        }
         @if (shown().properties) {
           <button
             class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"

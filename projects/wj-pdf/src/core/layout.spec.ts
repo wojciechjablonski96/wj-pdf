@@ -15,6 +15,7 @@ import {
   pageWidthScale,
   bandLayout,
   turned,
+  wholeScale,
   type Size,
 } from './layout';
 
@@ -186,6 +187,13 @@ describe('layout', () => {
     expect(pageWidthScale(0, PORTRAIT)).toBe(0.1);
     expect(pageFitScale({ width: 1000, height: 10 }, PORTRAIT)).toBe(0.1);
     expect(pageFitScale({ width: 1000, height: 1000 }, { width: 5, height: 5 })).toBe(10);
+  });
+
+  it('leaves no space around the page in the presentation', () => {
+    expect(wholeScale({ width: 1200, height: 800 }, PORTRAIT)).toBe(1);
+    expect(wholeScale({ width: 300, height: 800 }, PORTRAIT)).toBe(0.5);
+    const layout = bandLayout([PORTRAIT, LANDSCAPE], 1, [0, 1], 0, 1, 0);
+    expect([pageTop(layout, 1), documentHeight(layout)]).toEqual([0, 600]);
     expect([0, 1.5, 50].map(clampScale)).toEqual([0.1, 1.5, 10]);
   });
 });

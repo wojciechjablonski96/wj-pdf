@@ -33,9 +33,11 @@ export interface Layout {
    * at the same place, and the document is as high as this one. `null` when they follow each other.
    */
   readonly only: number | null;
+  /** The space above each band, and after the last one. It does not change with the zoom. */
+  readonly gap: number;
 }
 
-/** The space above each band, and after the last one. It does not change with the zoom. */
+/** That space, but in the presentation: there is none there. */
 export const GAP = 16;
 /** The space at the two sides of a page as wide as the window, in all. */
 export const SIDE_MARGIN = 32;
@@ -54,9 +56,12 @@ export function pageWidthScale(windowWidth: number, page: Size): number {
 
 /** The scale at which a whole page is in the window, with a space on all sides. */
 export function pageFitScale(window: Size, page: Size): number {
-  const width = (window.width - SIDE_MARGIN) / page.width;
-  const height = (window.height - 2 * GAP) / page.height;
-  return clampScale(Math.min(width, height));
+  return wholeScale({ width: window.width - SIDE_MARGIN, height: window.height - 2 * GAP }, page);
+}
+
+/** The scale at which a page is as large as it can be in the window. */
+export function wholeScale(window: Size, page: Size): number {
+  return clampScale(Math.min(window.width / page.width, window.height / page.height));
 }
 
 /** The size of a page after a turn of some quarters, in degrees. */
@@ -76,19 +81,20 @@ export function bandLayout(
   starting: readonly number[],
   between: number | null = 0,
   only: number | null = null,
+  gap = GAP,
 ): Layout {
   const count = starting.length;
   const firsts = new Float64Array(count + 1);
   const starts = new Float64Array(count + 1);
   firsts.set(starting);
   firsts[count] = sizes.length;
-  const layout: Layout = { sizes, scale, starts, firsts, between, only };
+  const layout: Layout = { sizes, scale, starts, firsts, between, only, gap };
   if (only !== null) {
-    starts[count] = GAP + bandHeight(layout, only);
+    starts[count] = gap + bandHeight(layout, only);
     return layout;
   }
   for (let band = 0; band < count; band++) {
-    starts[band + 1] = starts[band] + bandHeight(layout, band) + GAP;
+    starts[band + 1] = starts[band] + bandHeight(layout, band) + gap;
   }
   return layout;
 }
@@ -121,7 +127,7 @@ export function bandHeight(layout: Layout, band: number): number {
 }
 
 export function pageTop(layout: Layout, index: number): number {
-  return layout.starts[bandOf(layout, index)] + GAP;
+  return layout.starts[bandOf(layout, index)] + layout.gap;
 }
 
 export function pageHeight({ sizes, scale }: Layout, index: number): number {
@@ -149,7 +155,7 @@ export function bandWidth({ sizes, scale, firsts, between }: Layout, band: numbe
 /** The height of the content, 0 without pages. */
 export function documentHeight(layout: Layout): number {
   const count = bandCount(layout);
-  return count === 0 ? 0 : layout.starts[count] + GAP;
+  return count === 0 ? 0 : layout.starts[count] + layout.gap;
 }
 
 /** The pages to keep in the DOM: those of the bands in the window, and of one on each side. */
@@ -170,7 +176,7 @@ export function pagesInWindow(
   }
   const first = Math.max(0, bandAt(layout, top) - beside);
   // A band of which only the space above is in the window is not seen.
-  const end = Math.min(count, bandAt(layout, top + windowHeight - GAP) + 1 + beside);
+  const end = Math.min(count, bandAt(layout, top + windowHeight - layout.gap) + 1 + beside);
   return { first: layout.firsts[first], end: layout.firsts[end] };
 }
 

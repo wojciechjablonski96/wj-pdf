@@ -24,6 +24,10 @@ export interface WjPdfTexts {
   readonly rotateCounterclockwise: string;
   readonly enterFullscreen: string;
   readonly exitFullscreen: string;
+  /** The entry of the menu that shows the pages on the whole screen, one at a time. */
+  readonly present: string;
+  /** In the presentation, the button that ends it. */
+  readonly endPresentation: string;
   readonly print: string;
   /** While the pages are prepared for the print window of the browser. */
   readonly printing: (page: string, count: string) => string;
@@ -296,6 +300,9 @@ export type ViewerTexts = NoteTexts &
     | 'copying'
     | 'copied'
     | 'copiedPart'
+    | 'previousPage'
+    | 'nextPage'
+    | 'endPresentation'
   >;
 
 const VIEWER: ViewerTexts = {
@@ -334,14 +341,15 @@ const VIEWER: ViewerTexts = {
   copying: 'Copying',
   copied: 'Copied',
   copiedPart: (missing) => `Copied. Pages without their text: ${missing}`,
+  previousPage: 'Previous page',
+  nextPage: 'Next page',
+  endPresentation: 'End the presentation',
 };
 
 /** A function: an app with the viewer alone does not carry it. */
 const english = (): WjPdfTexts => ({
   ...VIEWER,
   toolbar: 'PDF toolbar',
-  previousPage: 'Previous page',
-  nextPage: 'Next page',
   firstPage: 'First page',
   lastPage: 'Last page',
   page: 'Page',
@@ -357,6 +365,7 @@ const english = (): WjPdfTexts => ({
   rotateCounterclockwise: 'Rotate counterclockwise',
   enterFullscreen: 'Full screen',
   exitFullscreen: 'Exit full screen',
+  present: 'Present',
   print: 'Print',
   printing: (page, count) => `Preparing page ${page} of ${count}`,
   printReady: 'The pages are ready to print',

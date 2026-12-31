@@ -123,7 +123,16 @@ for (const renderWorker of [true, false]) {
       expect(await viewer.told('passwordRequired')).toEqual([]);
     });
 
-    test('tells that a file is not there', async ({ viewer }) => {
+    test('tells that a file is not there', async ({ viewer, page }) => {
+      // On a busy machine pdf.js also leaves it as a rejection that nobody handles (#76).
+      await page.evaluate(() =>
+        addEventListener('unhandledrejection', (event) => {
+          const { name, message } = Object(event.reason) as { name?: unknown; message?: unknown };
+          if (name === 'ResponseException' && /\/nothing\.pdf"/.test(String(message))) {
+            event.preventDefault();
+          }
+        }),
+      );
       await viewer.open({ src: '/fixtures/nothing.pdf' });
       const error = { kind: 'network', httpStatus: 404 };
       await expect.poll(() => viewer.told('failed')).toEqual([error]);

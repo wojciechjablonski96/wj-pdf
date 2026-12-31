@@ -4,7 +4,6 @@ import {
   bandOf,
   columnLayout,
   documentHeight,
-  GAP,
   pageCount,
   pageHeight,
   type Layout,
@@ -20,7 +19,7 @@ export interface Anchor {
    * edge is under a page that is lower than another of its band.
    */
   readonly part: number;
-  /** Pixels of the space above the page that are above the edge, from 0 to `GAP`. */
+  /** Pixels of the space above the page that are above the edge, from 0 to the `gap` of the layout. */
   readonly before: number;
 }
 
@@ -262,7 +261,7 @@ export class Place {
 
   /** The anchor in a page, with that many pixels of its band above the edge. */
   private anchorIn(layout: Layout, index: number, above: number): Anchor {
-    const before = Math.min(above, GAP);
+    const before = Math.min(above, layout.gap);
     if (pageCount(layout) === 0) {
       return { index, part: 1, before };
     }

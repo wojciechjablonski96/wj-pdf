@@ -13,6 +13,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import { deferred } from '../../testing/deferred';
 import { frames } from '../../testing/engine-host';
+import { FalseScreen } from '../../testing/false-screen';
 import type { WjPdfCommands } from '../core/commands';
 import type { WjPdfZoom } from '../core/engine';
 import { WjPdfError } from '../core/errors';
@@ -632,6 +633,49 @@ describe('WjPdfToolbar, the full screen', () => {
   });
 });
 
+describe('WjPdfToolbar, the presentation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('begins from the menu, and gives the focus back to its button', async () => {
+    const screen = new FalseScreen();
+    const { app, fixture, bar } = await opened();
+    await bar.press('More commands');
+    await bar.press('Present');
+    await vi.waitFor(() => expect(app.viewer().presenting()).toBe(true));
+    expect(isOpen(bar.menu)).toBe(false);
+    expect(screen.top?.localName).toBe('wj-pdf-viewer');
+    screen.escape();
+    await fixture.whenStable();
+    expect(app.viewer().presenting()).toBe(false);
+    expect(document.activeElement).toBe(bar.find('More commands'));
+  });
+
+  it('waits for a document', async () => {
+    const screen = new FalseScreen();
+    const { bar } = await opened((app) => app.src.set(null));
+    await bar.press('More commands');
+    expect(bar.isOff('Present')).toBe(true);
+    await bar.press('Present');
+    expect([screen.asked, isOpen(bar.menu)]).toEqual([0, true]);
+  });
+
+  it('is not there when the app or the browser has none', async () => {
+    const { app, fixture, bar } = await opened((app) => app.commands.set({ present: false }));
+    expect(bar.names()).not.toContain('Present');
+    app.commands.set({});
+    await fixture.whenStable();
+    expect(bar.names()).toContain('Present');
+  });
+
+  it('is not there in a browser without the whole screen', async () => {
+    new FalseScreen(false);
+    const { bar } = await opened();
+    expect(bar.names()).not.toContain('Present');
+  });
+});
+
 describe('WjPdfToolbar, what the app decides', () => {
   const PAGE = ['Previous page', 'Next page', 'Page'];
   const FIND = 'Find';
@@ -640,7 +684,7 @@ describe('WjPdfToolbar, what the app decides', () => {
   const LAYOUT = ['Scroll', 'Pages side by side'];
   const TURNS = ['Rotate clockwise', 'Rotate counterclockwise', ...LAYOUT, 'Hand tool'];
   const NO_VIEW = { rotation: false, layout: false, pointerTool: false };
-  const ABOUT = 'Document properties';
+  const ABOUT = ['Present', 'Document properties'];
 
   it('shows the commands that the app wants, also while it is open', async () => {
     const { app, fixture, bar } = await opened((app) => app.src.set(null));
@@ -657,7 +701,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...WITH_MENU,
       'Print',
       'Download',
-      ABOUT,
+      ...ABOUT,
       ...ENDS,
       ...TURNS,
     ]);
@@ -667,7 +711,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...WITH_MENU,
       'Print',
       'Download',
-      ABOUT,
+      ...ABOUT,
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
@@ -677,7 +721,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...WITH_MENU,
       'Print',
       'Download',
-      ABOUT,
+      ...ABOUT,
     ]);
     expect(lines()).toBe(0);
     const noPage = { page: false, back: false, print: false, download: false };
@@ -686,14 +730,14 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...ZOOM,
       'More commands',
       'Open a file',
-      ABOUT,
+      ...ABOUT,
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
     expect(await shown({ ...NO_VIEW, print: false, download: false })).toEqual([
       ...START,
       'More commands',
-      ABOUT,
+      ...ABOUT,
       ...ENDS,
     ]);
     expect(lines()).toBe(1);
@@ -704,7 +748,7 @@ describe('WjPdfToolbar, what the app decides', () => {
         ...NO_VIEW,
         download: false,
       }),
-    ).toEqual([FIND, ...ZOOM, 'Print', 'More commands', 'Print', ABOUT]);
+    ).toEqual([FIND, ...ZOOM, 'Print', 'More commands', 'Print', ...ABOUT]);
     await bar.press('More commands');
     expect(isOpen(bar.menu)).toBe(true);
     const none = {
@@ -714,6 +758,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...NO_VIEW,
       print: false,
       download: false,
+      present: false,
       properties: false,
     };
     expect(await shown(none)).toEqual(ZOOM);
@@ -731,7 +776,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       (app) => app.commands.set({ zoom: true }),
       provideWjPdf({ assets: ASSETS, commands }),
     );
-    expect(bar.names()).toEqual([FIND, ...ZOOM, 'More commands', ABOUT, ...TURNS]);
+    expect(bar.names()).toEqual([FIND, ...ZOOM, 'More commands', ...ABOUT, ...TURNS]);
   });
 
   it('follows the functions of the app', async () => {
@@ -762,6 +807,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       'Altri comandi',
       'Stampa',
       'Scarica',
+      'Presenta',
       'Proprietà del documento',
       'Torna indietro',
       'Prima pagina',

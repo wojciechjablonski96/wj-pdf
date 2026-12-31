@@ -54,6 +54,8 @@ Signals to read:
 | `canGoBack()`     | `boolean`            | There is a place that `back()` goes to                                            |
 | `hasNext()`       | `boolean`            | There is a page, or a row of pages, that `goToNext()` goes to                     |
 | `hasPrevious()`   | `boolean`            | There is a page, or a row of pages, that `goToPrevious()` goes to                 |
+| `presenting()`    | `boolean`            | The pages are on the whole screen, one at a time. See [Presentation](../reading/presentation/) |
+| `canPresent()`    | `boolean`            | The browser has the whole screen for the viewer: an iPhone does not               |
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 | `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
 | `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
@@ -78,6 +80,8 @@ Methods:
 | `goTo(page, position?, options?)` | Nothing             | Goes to a page, from 1, and to a part of its height, from 0 to 1. The options are `WjPdfGoToOptions` |
 | `goToNext()`            | `boolean`                     | Goes to the next page, or to the next row when the pages are side by side, and says whether there was one |
 | `goToPrevious()`        | `boolean`                     | Goes to the page before, or to the row before                                                        |
+| `present()`             | `Promise<boolean>`            | Shows the pages on the whole screen, one at a time, and says whether it did. See [Presentation](../reading/presentation/) |
+| `stopPresenting()`      | Nothing                       | Ends the presentation                                                                                |
 | `back()`                | `boolean`                     | Goes back to where the last jump of the reader began, and says whether there was one. See [The way back](../reading/place/#the-way-back) |
 | `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
 | `download(fileName?, options?)` | `Promise<boolean>`    | Gives the file to the reader, with the notes when `notes` is `true`, and says whether it did. See [Download](../document/download/) |
@@ -239,6 +243,7 @@ All are `boolean`, and can be missing.
 | `pointerTool` | "Hand tool", in the menu, where there is a mouse or a trackpad | Shown                  |
 | `notes`      | The tools for the notes, the undo and the redo       | Hidden                             |
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
+| `present`    | "Present", in the menu, where the browser can        | Shown                              |
 | `print`      | The print, with its key `Ctrl+P` or `⌘P`             | Shown                              |
 | `download`   | The download                                         | Shown                              |
 | `properties` | The window with the properties of the document, in the menu | Shown                       |
@@ -277,6 +282,8 @@ All are `boolean`, and can be missing.
 | `evenSpread`             | `Even on the left`                            |
 | `enterFullscreen`        | `Full screen`                                 |
 | `exitFullscreen`         | `Exit full screen`                            |
+| `present`                | `Present`                                     |
+| `endPresentation`        | `End the presentation`, the button of the viewer that ends it |
 | `print`                  | `Print`                                       |
 | `printing`               | `Preparing page 12 of 99`: a function of the two numbers, already written for the reader |
 | `printReady`             | `The pages are ready to print`, for screen readers |

@@ -34,6 +34,8 @@ class FakeViewer {
   );
   readonly hasPrevious = computed(() => this.status() === 'ready' && this.page() > this.beside());
   readonly back = vi.fn(() => true);
+  readonly canPresent = signal(true);
+  readonly present = vi.fn(async () => true);
   readonly visited: number[] = [];
   /** What it was asked to download, with which name. */
   readonly downloads: [name: string | undefined, notes: boolean | undefined][] = [];
@@ -64,6 +66,18 @@ class FakeViewer {
     return this.answer();
   }
 }
+
+describe('Toolbar, the presentation', () => {
+  it('begins only with a document', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.status.set('loading');
+    expect(toolbar.present()).toBe(false);
+    expect(viewer.present).not.toHaveBeenCalled();
+    viewer.status.set('ready');
+    expect(toolbar.present()).toBe(true);
+    expect(viewer.present).toHaveBeenCalledOnce();
+  });
+});
 
 function toolbarOf(page = 1) {
   const viewer = new FakeViewer();

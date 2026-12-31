@@ -22,6 +22,8 @@ const MAX_ROUNDS = 50;
  * and when the DOM is written: a framework does each at its own pace.
  */
 export class EngineHost {
+  /** The element of the component, around the scroller. */
+  readonly viewer = document.createElement('div');
   readonly scroller = document.createElement('div');
   readonly content = document.createElement('div');
   readonly engine: Engine;
@@ -129,8 +131,9 @@ export class EngineHost {
   }
 
   mount(): void {
-    document.body.append(this.scroller);
-    this.detach = this.engine.attach(this.scroller);
+    this.viewer.append(this.scroller);
+    document.body.append(this.viewer);
+    this.detach = this.engine.attach(this.scroller, this.viewer);
     this.sync();
   }
 
@@ -140,7 +143,7 @@ export class EngineHost {
     this.detach = () => undefined;
     this.removeHosts(new Set());
     this.rendered = null;
-    this.scroller.remove();
+    this.viewer.remove();
   }
 
   /** Runs the watches until nothing changes. */
@@ -164,6 +167,7 @@ export class EngineHost {
     }
     this.rendered = { height, pages };
     this.scroller.classList.toggle('wj-pdf-side-by-side', this.engine.isSideBySide());
+    this.viewer.classList.toggle('wj-pdf-presenting', this.engine.presenting());
     this.scroller.classList.toggle('wj-pdf-one-band', this.engine.isOneBand());
     this.content.className = `wj-pdf-content wj-pdf-turned-${this.engine.rotation()}`;
     this.content.style.height = `${height}px`;

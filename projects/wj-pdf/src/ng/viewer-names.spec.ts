@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { frames } from '../../testing/engine-host';
+import { FalseScreen } from '../../testing/false-screen';
 import { Loader } from '../core/loader';
 import type { WjPdfTexts } from '../core/texts';
 import { WJ_PDF_IT } from '../core/texts-it';
@@ -66,6 +67,51 @@ async function breakPage(broken: number): Promise<void> {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe('WjPdfViewer, the buttons of its presentation', () => {
+  it('are only there meanwhile, and turn and end it', async () => {
+    const screen = new FalseScreen();
+    const { app, scroller } = await opened(() => ({ endPresentation: 'Basta' }));
+    const viewer = scroller.parentElement!;
+    const buttons = () => [...viewer.querySelectorAll('button')];
+    expect([app.viewer().canPresent(), app.viewer().presenting()]).toEqual([true, false]);
+    expect(buttons()).toEqual([]);
+    await expect(app.viewer().present()).resolves.toBe(true);
+    await frames(3);
+    expect(screen.top).toBe(viewer);
+    expect(viewer.classList.contains('wj-pdf-presenting')).toBe(true);
+    expect(buttons().map((button) => button.textContent.trim())).toEqual([
+      'Previous page',
+      'Next page',
+      'Basta',
+    ]);
+    const [previous, next, end] = buttons();
+    const holder = previous.parentElement!;
+    expect(getComputedStyle(holder).opacity).toBe('0');
+    next.focus();
+    expect(getComputedStyle(holder).opacity).toBe('1');
+    expect(previous.ariaDisabled).toBe('true');
+    next.click();
+    await frames(3);
+    expect([app.viewer().page(), previous.ariaDisabled]).toEqual([2, 'false']);
+    previous.click();
+    await frames(3);
+    expect(previous.ariaDisabled).toBe('true');
+    end.click();
+    await frames(3);
+    expect([app.viewer().presenting(), screen.top, buttons()]).toEqual([false, null, []]);
+  });
+
+  it('does not begin twice, and the app can end it', async () => {
+    const screen = new FalseScreen();
+    const { app } = await opened();
+    await app.viewer().present();
+    await app.viewer().present();
+    expect(screen.asked).toBe(1);
+    app.viewer().stopPresenting();
+    expect(app.viewer().presenting()).toBe(false);
+  });
+});
 
 describe('WjPdfViewer, its names', () => {
   it('names the document, in the words of the app when it gives them', async () => {

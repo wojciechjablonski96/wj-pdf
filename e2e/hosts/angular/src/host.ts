@@ -184,6 +184,8 @@ export class Host implements HostApi {
       canGoBack: viewer?.canGoBack() ?? false,
       hasNext: viewer?.hasNext() ?? false,
       hasPrevious: viewer?.hasPrevious() ?? false,
+      presenting: viewer?.presenting() ?? false,
+      canPresent: viewer?.canPresent() ?? false,
       downloading: viewer?.downloading() ?? false,
       printing: viewer?.printing() ?? null,
       focused: viewer?.focused() ?? false,
@@ -226,6 +228,14 @@ export class Host implements HostApi {
 
   goToPrevious(): boolean {
     return this.viewer()?.goToPrevious() ?? false;
+  }
+
+  present(): Promise<boolean> {
+    return this.viewer()?.present() ?? Promise.resolve(false);
+  }
+
+  stopPresenting(): void {
+    this.viewer()?.stopPresenting();
   }
 
   selectAll(): void {

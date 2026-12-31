@@ -32,6 +32,8 @@ export interface WjPdfCommands {
   readonly notes?: boolean;
   /** Needs the `fullscreenElement` of the toolbar, and a browser that allows it. On by default. */
   readonly fullscreen?: boolean;
+  /** The presentation: one page at a time, on the whole screen. Where the browser allows it. On by default. */
+  readonly present?: boolean;
   /** Also `Ctrl+P` and `Cmd+P`, with the focus in the toolbar or in its viewer. On by default. */
   readonly print?: boolean;
   /** On by default. */
@@ -55,6 +57,7 @@ const DEFAULTS: ShownCommands = {
   pointerTool: true,
   notes: false,
   fullscreen: true,
+  present: true,
   print: true,
   download: true,
   properties: true,
@@ -78,6 +81,7 @@ export function shownCommands(
     pointerTool: isShown('pointerTool'),
     notes: isShown('notes'),
     fullscreen: isShown('fullscreen'),
+    present: isShown('present'),
     print: isShown('print'),
     download: isShown('download'),
     properties: isShown('properties'),

@@ -102,6 +102,30 @@ describe('FullScreen', () => {
     expect(fullScreen.isOn()).toBe(false);
   });
 
+  it('says whether it has entered, and enters only where it can', async () => {
+    browser(true);
+    const { chosen, fullScreen } = followed(null);
+    await expect(fullScreen.enter()).resolves.toBe(false);
+    chosen.set(element);
+    await expect(fullScreen.enter()).resolves.toBe(true);
+    await fullScreen.leave();
+    expect(fullScreen.isOn()).toBe(false);
+    element.requestFullscreen = vi.fn(() => Promise.reject(new TypeError('Permissions check')));
+    await expect(fullScreen.enter()).resolves.toBe(false);
+  });
+
+  it('leaves only for its own element, whatever the browser answers', async () => {
+    browser(true);
+    const { fullScreen } = followed();
+    show(holder);
+    await fullScreen.leave();
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    show(element);
+    vi.spyOn(document, 'exitFullscreen').mockRejectedValue(new TypeError('Document not active'));
+    await expect(fullScreen.leave()).resolves.toBeUndefined();
+    expect(fullScreen.isOn()).toBe(true);
+  });
+
   it('no longer follows the browser when it is stopped', () => {
     browser(true);
     const { fullScreen } = followed();

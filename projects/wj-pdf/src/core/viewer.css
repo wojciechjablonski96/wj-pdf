@@ -654,6 +654,74 @@
   pointer-events: none;
 }
 
+/*
+ * The presentation: only the pages, on black. The size of a page is the one of the screen, so nothing is
+ * left for a scroll bar, a border or a round corner, of ours or of the app. `:fullscreen` is for the rules
+ * of the app on the viewer, which are weaker.
+ */
+.wj-pdf-viewer.wj-pdf-presenting:fullscreen {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.wj-pdf-presenting > .wj-pdf-scroller {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  background: var(--global--wj-pdf-presentation-background, #000);
+}
+
+.wj-pdf-presenting .wj-pdf-page {
+  outline: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The whole screen is the window: a ring around it says nothing. */
+.wj-pdf-viewer.wj-pdf-presenting::after {
+  content: none;
+}
+
+/* For who has only the keys, or a screen reader: seen when one of them has the focus. */
+.wj-pdf-presentation-buttons {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.wj-pdf-presentation-buttons:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wj-pdf-presentation-buttons > button {
+  min-block-size: 2rem;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  background: #1b1b1f;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wj-pdf-presentation-buttons > [aria-disabled='true'] {
+  border-color: #a0a0a8;
+  color: #a0a0a8;
+  cursor: default;
+}
+
+.wj-pdf-presentation-buttons > button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 /* Only for screen readers. Not selected with the app around it. */
 .wj-pdf-spoken {
   position: absolute;

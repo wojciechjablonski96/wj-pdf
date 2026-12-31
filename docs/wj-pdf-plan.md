@@ -163,11 +163,12 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D22. Changing the pages makes a new document.** The open one never changes, and the app decides what to do with the new bytes. A password that would disappear, or a hidden layer that would
   appear, stops the change until the reader or the app says yes.
 - **D23. A layout is bands of pages along one axis.** A band is one page, or some side by side. The scrolls and the spreads are models of the viewer. A place is always a page and a part of its height, so it is good in every layout.
-
 - **D24. The colours of the pages are a filter of ours.** The drawing stays that of the file, and the browser colours it on the way to the screen: the render worker stays, a change
   is seen at once, and the print and the saved file keep the colours of the file. The reasons are in [the analysis](analysis/111-small-things.md).
+- **D25. The presentation is a state of the viewer, on the whole screen of the browser.** It shows one band at a time and never writes the models of the scroll and of the zoom. The viewer
+  leaves the whole screen only when it was the one to ask for it, and at the end the reader is back where they were.
 
-The reasons for D20 to D23 are in [the analysis of 0.4](analysis/51-print-forms-layouts.md), and for the bands of D23 in
+The reasons for D20 to D23 are in [the analysis of 0.4](analysis/51-print-forms-layouts.md), and for D23 and D25 in
 [that of the layouts](analysis/112-layouts.md).
 
 ### Public API of 0.1

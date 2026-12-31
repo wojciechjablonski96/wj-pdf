@@ -143,13 +143,14 @@ export class WjPdfToolbar {
     return {
       ...shown,
       fullscreen: shown.fullscreen && this.fullScreen.isPossible(),
+      present: shown.present && this.viewer().canPresent(),
       pointerTool: shown.pointerTool && this.finePointer.isThere(),
     };
   });
   /** @internal */
   protected readonly hasFileCommands = computed(() => {
-    const { openFile, print, download, fullscreen, properties } = this.shown();
-    return openFile || print || download || fullscreen || properties;
+    const { openFile, print, download, fullscreen, present, properties } = this.shown();
+    return openFile || print || download || fullscreen || present || properties;
   });
   /** @internal */
   protected readonly hasPlaceCommands = computed(() => this.shown().back || this.shown().page);
@@ -358,6 +359,15 @@ export class WjPdfToolbar {
     } else if (this.shown().notes) {
       this.notes.press(event);
     }
+  }
+
+  /**
+   * The button of the menu has the focus before: it is where the focus comes back at the end.
+   * @internal
+   */
+  protected present(): void {
+    this.closeAfter(this.rules.isReady());
+    this.rules.present();
   }
 
   /** @internal */
