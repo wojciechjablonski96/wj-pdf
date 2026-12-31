@@ -13,5 +13,5 @@ Load the theme file once, in the global styles, not in those of a component. The
 
 The file reads the colours that Angular Material 3 puts in `--mat-sys-*`. An app that writes those properties by itself can use it too.
 
-- The theme sets the [properties](../colours/) on the viewer, on the toolbar and on the side panel, or on the thumbnails and the outline when they are not in it. So with the theme, set yours there too: a value on a parent does not arrive, for those that the theme sets.
+- The theme sets the [properties](../colours/) on the viewer, on the toolbar and on the side panel, or on the thumbnails, the outline and the panel of the notes when they are not in it. So with the theme, set yours there too: a value on a parent does not arrive, for those that the theme sets.
 - The theme is in `@layer wj-pdf`, and what is outside a layer wins over it. If your styles are in a layer, put it after: `@layer wj-pdf, app;`.

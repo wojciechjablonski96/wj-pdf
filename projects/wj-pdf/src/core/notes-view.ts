@@ -1,6 +1,6 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
-import { shortText } from './addresses';
+import { nameOfNote } from './note-name';
 import { isNoteAt, LINE_HEIGHT, linesOf, rightOf } from './note-shapes';
 import type {
   WjPdfDrawing,
@@ -16,9 +16,6 @@ import type { WjPdfRotation } from './rotation';
 import { SelectedNote } from './selected-note';
 import type { Signal } from './signals';
 import type { NoteTexts } from './texts';
-
-/** In characters, for each part of the name of a note. */
-const MAX_NAME = 200;
 
 /**
  * How many pixels the pictures of a page may declare together. The browser needs 4 bytes for each one,
@@ -157,9 +154,9 @@ export class NotesView {
     this.selected.show();
   }
 
-  /** Gives the focus to the selected note. */
-  focus(): void {
-    this.selected.focus();
+  /** Gives the focus to the selected note. Whether it is on this page. */
+  focus(): boolean {
+    return this.selected.focus();
   }
 
   /** Opens the selected note again, if it is a text that the reader may change. Whether it did. */
@@ -265,19 +262,7 @@ export class NotesView {
   }
 
   private nameOf(note: WjPdfNote): string {
-    let words: string | undefined;
-    if (note.kind === 'highlight' || note.kind === 'text') {
-      words = note.text;
-    } else if (note.kind === 'picture') {
-      words = note.alt;
-    }
-    return [
-      this.options.kindName(note.kind),
-      shortText(words, MAX_NAME),
-      shortText(note.comment, MAX_NAME),
-    ]
-      .filter(Boolean)
-      .join(', ');
+    return nameOfNote(note, this.options.kindName);
   }
 
   private newShown(note: WjPdfNote): Shown {

@@ -9,7 +9,14 @@ const namesIn = (text, pattern) => [
 ];
 
 /** One for each component. Each works alone, so they share no variables. */
-const SHEETS = ['viewer.css', 'toolbar.css', 'outline.css', 'thumbnails.css', 'side-panel.css'];
+const SHEETS = [
+  'viewer.css',
+  'toolbar.css',
+  'outline.css',
+  'thumbnails.css',
+  'notes-panel.css',
+  'side-panel.css',
+];
 
 /** Those that the styles read with a value of their own, so not `--wj-pdf-zoom`. */
 const usedIn = (sheet) =>

@@ -472,6 +472,17 @@ never be deleted when its replacement is not written.
 - The keys of the undo, and `Escape` for the tool, work in the whole toolbar when the command `notes` is on. In its fields they are of the field.
 - The buttons come with `@defer`: an app without them does not download them.
 
+**As built in D2**, the panel:
+
+- `<wj-pdf-notes>` is only a light frame. What is in it is an internal component that comes with `@defer`: Angular puts in a file of its own only a component that is not public. So an app with the side panel and without this tab does not download it.
+- The layers are in the order of the glass: the highest first. The one where the new notes go is marked. A layer that the reader adds becomes that one, and its name is ready to be written.
+- The panel keeps the access of a layer: what cannot be done has no menu. The methods of `viewer.notes` do not refuse, because they are of the app.
+- The two lists are grids, with one stop of the keyboard each. A row that goes away with the focus gives it to the nearest one.
+- A click on a note gives it the focus, because the reader goes there to work on it. The outline and the thumbnails leave it where it is. For this `goTo()` has `{ focus: true }`, which waits for a page that is far.
+- The words of a note and its comment take one line each. The whole is in the title, and for screen readers in the name.
+- 500 notes at first, and a button for 500 more.
+- The panel looks as the picture that the owner chose. The lock of a `'fixed'` layer is a picture, not a button.
+
 ### W13. What is downloaded
 
 The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The first

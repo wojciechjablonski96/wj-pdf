@@ -82,8 +82,11 @@ export interface WjPdfNotes {
   readonly selected: Signal<string | null>;
   /** Also one of a layer that is not open. `null` for none. It does not bring the reader there. */
   select(id: string | null): boolean;
-  /** Selects a note and brings the reader to it. `false` when its layer is hidden. */
-  goTo(id: string): boolean;
+  /**
+   * Selects a note and brings the reader to it. With `focus` the note also gets the focus, as soon as it
+   * is on its page: the keys then move it and delete it. `false` when its layer is hidden.
+   */
+  goTo(id: string, options?: { readonly focus?: boolean }): boolean;
   /**
    * The place in the document under a point of the window, as in `clientX` and `clientY` of an event.
    * `null` when the reader sees no page there.
@@ -126,8 +129,8 @@ export interface NotesOptions {
   readonly document: Signal<PDFDocumentProxy | null>;
   /** The name of a layer that has none, in the language of the reader. */
   readonly layerName: () => string;
-  /** Brings the reader to a note, which is in a layer that is shown. */
-  readonly show: (note: WjPdfNote) => void;
+  /** Brings the reader to a note, which is in a layer that is shown, and the focus too if it is asked. */
+  readonly show: (note: WjPdfNote, isFocused: boolean) => void;
   readonly placeAt: (clientX: number, clientY: number) => WjPdfNotePlace | null;
   /** The file of the document of this moment, with these notes. */
   readonly write: (notes: readonly WjPdfNote[]) => Promise<Uint8Array | null>;
@@ -442,10 +445,10 @@ export class Notes implements WjPdfNotes {
     });
   }
 
-  goTo(id: string): boolean {
+  goTo(id: string, options?: { readonly focus?: boolean }): boolean {
     return this.act(false, ({ store }) => {
       const note = this.select(id) && store.note(id);
-      if (note) this.options.show(note);
+      if (note) this.options.show(note, options?.focus === true);
       return !!note;
     });
   }

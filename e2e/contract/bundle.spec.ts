@@ -21,6 +21,8 @@ test('an app without the toolbar and the panel does not carry them, nor their te
     // The viewer has a class for each drawing, `wj-pdf-thumbnail`.
     'wj-pdf-thumbnails',
     'wj-pdf-side-panel',
+    'wj-pdf-notes-panel',
+    'There are no notes',
     'This document has no outline',
     'More commands',
     'Altri comandi',

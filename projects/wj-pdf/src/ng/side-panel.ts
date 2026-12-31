@@ -17,8 +17,15 @@ import {
 
 import { FocusKeeper } from '../core/focus-keeper';
 import type { WjPdfOutlineEntry } from '../core/outline';
-import { chosenTab, shownTabs, tabAfter, type WjPdfSidePanelTab } from '../core/side-panel';
+import {
+  chosenTab,
+  hasNotesToSee,
+  shownTabs,
+  tabAfter,
+  type WjPdfSidePanelTab,
+} from '../core/side-panel';
 import { Icon } from './icon';
+import { WjPdfNotesPanel } from './notes-panel';
 import { WjPdfOutline } from './outline';
 import { injectTexts } from './texts';
 import { WjPdfThumbnails } from './thumbnails';
@@ -28,12 +35,12 @@ import type { WjPdfViewer } from './viewer';
 let panels = 0;
 
 /**
- * The thumbnails and the outline of a viewer, in tabs. It is optional, as the two lists are: an app can
+ * The thumbnails, the outline and the notes of a viewer, in tabs. It is optional, as they are: an app can
  * have a panel of its own with them. It takes the height that the app gives.
  */
 @Component({
   selector: 'wj-pdf-side-panel',
-  imports: [Icon, WjPdfOutline, WjPdfThumbnails],
+  imports: [Icon, WjPdfNotesPanel, WjPdfOutline, WjPdfThumbnails],
   templateUrl: './side-panel.html',
   styleUrl: '../core/side-panel.css',
   // The styles are shared with the panels of the other frameworks, and use class names only.
@@ -50,6 +57,8 @@ export class WjPdfSidePanel {
   readonly tab = model<WjPdfSidePanelTab>('thumbnails');
   /** The entries of the outline whose children are shown, as in `<wj-pdf-outline>`. */
   readonly openEntries = model<ReadonlySet<WjPdfOutlineEntry> | null>(null);
+  /** Whether the tab of the notes has their layers, as in `<wj-pdf-notes>`. */
+  readonly noteLayers = input(true);
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly buttons = viewChildren<ElementRef<HTMLElement>>('button');
@@ -92,8 +101,15 @@ export class WjPdfSidePanel {
 
   /** Nothing in it can have the focus. @internal */
   protected isEmpty(tab: WjPdfSidePanelTab): boolean {
-    const { outline, pageCount } = this.viewer();
-    return tab === 'outline' ? outline.entries().length === 0 : pageCount() === 0;
+    const { notes, outline, pageCount } = this.viewer();
+    switch (tab) {
+      case 'outline':
+        return outline.entries().length === 0;
+      case 'notes':
+        return !this.noteLayers() && !hasNotesToSee(notes);
+      default:
+        return pageCount() === 0;
+    }
   }
 
   /** @internal */

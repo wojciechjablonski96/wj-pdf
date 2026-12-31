@@ -34,6 +34,7 @@ import {
 import { mountPage } from './mounted-page';
 import { partOfNote } from './note-shapes';
 import type { WjPdfNote, WjPdfNotePlace } from './note-types';
+import { NoteFocus } from './note-focus';
 import { followNotes } from './note-input';
 import { followTools } from './note-tools';
 import { Notes } from './notes';
@@ -310,6 +311,11 @@ export class Engine {
   );
   /** Those that are drawn, for each page, from 1. */
   private readonly noteViews = new Map<number, NotesView>();
+  private readonly noteFocus = new NoteFocus(
+    this.noteViews,
+    () => this.notes.selected(),
+    () => this.scroller,
+  );
   /** Who wants to know that the notes of a page, from 1, are drawn. */
   private readonly notesDrawn = new Set<(page: number) => void>();
   /** Who wants to know that a page, from 1, is about to leave the DOM. */
@@ -353,7 +359,7 @@ export class Engine {
     this.notes = new Notes({
       document: this.document,
       layerName: () => this.inputs?.noteLayer() ?? '',
-      show: (note) => this.showNote(note),
+      show: (note, isFocused) => this.showNote(note, isFocused),
       placeAt: (x, y) => this.placeAt(x, y),
       write: (notes) => this.withNotes(notes),
     });
@@ -586,6 +592,7 @@ export class Engine {
     this.outline.forgetMove();
     this.side.forget();
     this.focus?.forget();
+    this.noteFocus.forget();
   }
 
   private followLink(document: PDFDocumentProxy, target: Target, arrived?: () => void): void {
@@ -626,8 +633,11 @@ export class Engine {
     );
   }
 
-  private showNote(note: WjPdfNote): void {
+  private showNote(note: WjPdfNote, isFocused: boolean): void {
     this.forgetMoves();
+    if (isFocused) {
+      this.noteFocus.give(note);
+    }
     const coming = this.document()?.getPage(note.page);
     if (coming) {
       this.follower.follow(coming, (page) =>
@@ -929,7 +939,10 @@ export class Engine {
           part: this.notesPart,
           watch: this.watch,
           views: this.noteViews,
-          drawn: () => this.notesDrawn.forEach((told) => told(index + 1)),
+          drawn: () => {
+            this.noteFocus.check();
+            this.notesDrawn.forEach((told) => told(index + 1));
+          },
           kindName: (kind) => this.noteKind(kind),
           // The pages are of a document that the inputs gave.
           texts: () => this.inputs!.noteTexts(),

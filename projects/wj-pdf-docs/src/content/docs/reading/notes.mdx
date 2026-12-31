@@ -187,7 +187,27 @@ protected put(event: MouseEvent): void {
 }
 ```
 
-`goTo()` also selects the note. `placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
+`goTo()` also selects the note. The focus stays where it is; `goTo(note.id, { focus: true })` gives it to the note, for a reader who goes on with the keys. `placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
+
+## The panel of the notes
+
+`<wj-pdf-notes>` shows the layers, and the notes of the layers that are shown, page by page. It is the one in the example above. It is also a tab of the [side panel](../../toolbar/ready/#the-side-panel), for the apps that give it `'notes'` among its `tabs`.
+
+```html
+<div class="row">
+  <wj-pdf-notes [viewer]="viewer" />
+  <wj-pdf-viewer #viewer src="/report.pdf" />
+</div>
+```
+
+- **The layers**, the highest first. The reader shows and hides each one, locks it, and chooses the one where the new notes go, by its name. The menu renames it, moves it up or down, and deletes it with its notes.
+- **The notes.** A click brings the reader to the note, with the focus on it. The menu writes a comment, deletes the note, and moves it to another layer.
+- A `'locked'` layer must be unlocked first. A `'fixed'` one can only be shown and hidden.
+- `[layers]="false"` leaves only the notes, for an app where the layers are not of the reader. The side panel has it as `[noteLayers]`.
+- Each list is one stop of the keyboard: the arrows, `Home` and `End` go through it, and `Enter` presses. The keys of the undo work here too. `Escape` in the field of a name gives up the new name; in that of a comment it keeps the comment.
+- It shows 500 notes, and a button for the others.
+
+It takes the height that the app gives, and is `15rem` wide until a rule of yours says otherwise. Its colours are those of the [side panel](../../look/colours/#the-side-panel).
 
 ## The selected note
 

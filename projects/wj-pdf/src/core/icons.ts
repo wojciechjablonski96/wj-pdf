@@ -27,6 +27,12 @@ export const ICONS = {
   undo: 'M7 4.5l-3.5 3.5l3.5 3.5M3.5 8h8a4 4 0 0 1 0 8h-3',
   redo: 'M13 4.5l3.5 3.5l-3.5 3.5M16.5 8h-8a4 4 0 0 0 0 8h3',
   menu: 'M5 5.5h10M5 10h10M5 14.5h10',
+  shown:
+    'M2.5 10c4-6.5 11-6.5 15 0c-4 6.5-11 6.5-15 0M12.25 10a2.25 2.25 0 1 1-4.5 0a2.25 2.25 0 1 1 4.5 0',
+  hidden: 'M2.5 10c4-6.5 11-6.5 15 0c-4 6.5-11 6.5-15 0M4.5 16l11-12',
+  locked: 'M5 9h10v7.5h-10zM7 9V6.5a3 3 0 0 1 6 0V9',
+  unlocked: 'M5 9h10v7.5h-10zM7 9V6a3 3 0 0 1 5.8-1',
+  more: 'M10 4.7v.6M10 9.7v.6M10 14.7v.6',
 } as const;
 
 export type IconName = keyof typeof ICONS;

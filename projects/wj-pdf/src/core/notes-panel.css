@@ -1,0 +1,32 @@
+/*
+ * The frame of the panel of the notes. As in viewer.css, the `--wj-pdf-*` properties are of the app: they
+ * are only read, each in one place, and `--global--` keeps them out of a namespace.
+ */
+
+/* The app decides the size and the place: `:where()` lets any rule of its own win. */
+:where(.wj-pdf-notes-panel) {
+  box-sizing: border-box;
+
+  /* In a row, it is the viewer that takes the space that is left. */
+  flex: none;
+  inline-size: 15rem;
+}
+
+/* Even the weakest rule wins over the one of the browser for `hidden`. */
+:where(.wj-pdf-notes-panel:not([hidden])) {
+  display: flex;
+}
+
+.wj-pdf-notes-panel {
+  /* What is in it uses these too. */
+  --hover: var(--global--wj-pdf-panel-hover-background, light-dark(#0000000f, #ffffff17));
+  --active: var(--global--wj-pdf-panel-active-background, light-dark(#dbe3f6, #3a4668));
+  --background: var(--global--wj-pdf-panel-background, light-dark(#f9f9fb, #2b2a33));
+  --edge: 1px solid var(--global--wj-pdf-panel-border-color, light-dark(#cfcfd8, #4a4a55));
+  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+
+  flex-direction: column;
+  border-inline-end: var(--edge);
+  background: var(--background);
+  color: var(--global--wj-pdf-panel-color, light-dark(#1b1b1f, #ececf1));
+}

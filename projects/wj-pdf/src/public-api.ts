@@ -35,6 +35,7 @@ export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';
 export type { WjPdfSidePanelTab } from './core/side-panel';
 export type { WjPdfTexts } from './core/texts';
 export { WJ_PDF_IT } from './core/texts-it';
+export { WjPdfNotesPanel } from './ng/notes-panel';
 export { WjPdfOutline } from './ng/outline';
 export { provideWjPdf } from './ng/provide';
 export { WjPdfSidePanel } from './ng/side-panel';

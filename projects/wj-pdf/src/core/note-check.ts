@@ -30,7 +30,7 @@ export const MAX_NOTES = 20_000;
 export const MAX_WEIGHT: Weight = { characters: 100_000_000, numbers: 5_000_000 };
 
 const MAX_ID = 100;
-const MAX_NAME = 200;
+export const MAX_NAME = 200;
 export const MAX_TEXT = 10_000;
 const MAX_PICTURE = 10_000_000;
 const MAX_QUADS = 2_000;

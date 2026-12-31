@@ -185,7 +185,9 @@ export interface WjPdfNotes {
         readonly undo?: boolean;
     }): void;
     export(options?: WjPdfNotesExportOptions): WjPdfNotesData | null;
-    goTo(id: string): boolean;
+    goTo(id: string, options?: {
+        readonly focus?: boolean;
+    }): boolean;
     readonly incomplete: Signal<boolean>;
     readonly layers: Signal<readonly WjPdfNoteLayer[]>;
     markSaved(data: WjPdfNotesData): boolean;
@@ -244,6 +246,27 @@ export interface WjPdfNotesData {
 // @public (undocumented)
 export interface WjPdfNotesExportOptions {
     readonly layers?: readonly string[];
+}
+
+// @public
+export class WjPdfNotesPanel {
+    readonly layers: InputSignal<boolean>;
+    readonly viewer: InputSignal<WjPdfViewer>;
+    // (undocumented)
+    static ɵcmp: i0.ɵɵComponentDeclaration<WjPdfNotesPanel, "wj-pdf-notes", never, {
+        "viewer": {
+            "alias": "viewer";
+            "required": true;
+            "isSignal": true;
+        };
+        "layers": {
+            "alias": "layers";
+            "required": false;
+            "isSignal": true;
+        };
+    }, {}, never, never, true, never>;
+    // (undocumented)
+    static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfNotesPanel, never>;
 }
 
 // @public
@@ -383,6 +406,7 @@ export type WjPdfSearchStatus = 'idle' | 'searching' | 'done';
 // @public
 export class WjPdfSidePanel {
     constructor();
+    readonly noteLayers: InputSignal<boolean>;
     readonly openEntries: ModelSignal<ReadonlySet<WjPdfOutlineEntry> | null>;
     readonly tab: ModelSignal<WjPdfSidePanelTab>;
     readonly tabs: InputSignal<readonly WjPdfSidePanelTab[]>;
@@ -409,6 +433,11 @@ export class WjPdfSidePanel {
             "required": false;
             "isSignal": true;
         };
+        "noteLayers": {
+            "alias": "noteLayers";
+            "required": false;
+            "isSignal": true;
+        };
     }, {
         "tab": "tabChange";
         "openEntries": "openEntriesChange";
@@ -418,7 +447,7 @@ export class WjPdfSidePanel {
 }
 
 // @public
-export type WjPdfSidePanelTab = 'thumbnails' | 'outline';
+export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes';
 
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
@@ -442,6 +471,8 @@ export interface WjPdfTextNote extends WjPdfNoteCommon {
 // @public
 export interface WjPdfTexts {
     // (undocumented)
+    readonly addLayer: string;
+    // (undocumented)
     readonly black: string;
     // (undocumented)
     readonly blue: string;
@@ -452,6 +483,8 @@ export interface WjPdfTexts {
     readonly copying: string;
     // (undocumented)
     readonly coral: string;
+    // (undocumented)
+    readonly deleteLayer: string;
     // (undocumented)
     readonly deleteNote: string;
     readonly document: string;
@@ -468,6 +501,7 @@ export interface WjPdfTexts {
     readonly exitFullscreen: string;
     // (undocumented)
     readonly firstPage: string;
+    readonly fixedLayer: string;
     // (undocumented)
     readonly green: string;
     // (undocumented)
@@ -479,17 +513,30 @@ export interface WjPdfTexts {
     readonly largerNote: string;
     // (undocumented)
     readonly lastPage: string;
+    readonly layerDeleted: string;
+    // (undocumented)
+    readonly layerMenu: string;
+    readonly layerName: string;
     readonly linkToPage: (page: string) => string;
     readonly loading: string;
+    // (undocumented)
+    readonly lockLayer: string;
+    // (undocumented)
+    readonly lowerLayer: string;
     // (undocumented)
     readonly matchAccents: string;
     // (undocumented)
     readonly matchCase: string;
     readonly menu: string;
+    readonly moreNotes: string;
+    // (undocumented)
+    readonly moved: string;
+    readonly moveNoteTo: string;
     // (undocumented)
     readonly nextPage: string;
     // (undocumented)
     readonly nextResult: string;
+    readonly noNotes: string;
     // (undocumented)
     readonly noOutline: string;
     // (undocumented)
@@ -500,11 +547,15 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly noteDeleted: string;
     readonly noteLayer: string;
+    readonly noteLayers: string;
+    // (undocumented)
+    readonly noteMenu: string;
     // (undocumented)
     readonly noteOpacity: string;
     readonly notes: string;
     // (undocumented)
     readonly noteSize: string;
+    readonly notesOfPage: (page: string) => string;
     // (undocumented)
     readonly noteThickness: string;
     readonly noteTools: string;
@@ -532,11 +583,15 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly previousResult: string;
     // (undocumented)
+    readonly raiseLayer: string;
+    // (undocumented)
     readonly red: string;
     // (undocumented)
     readonly redo: string;
     // (undocumented)
     readonly redone: string;
+    // (undocumented)
+    readonly renameLayer: string;
     // (undocumented)
     readonly rotateClockwise: string;
     // (undocumented)
@@ -547,6 +602,7 @@ export interface WjPdfTexts {
     readonly searching: string;
     readonly searchMissing: (count: string) => string;
     readonly searchPage: (page: string) => string;
+    readonly showLayer: string;
     readonly sidePanel: string;
     // (undocumented)
     readonly smallerNote: string;

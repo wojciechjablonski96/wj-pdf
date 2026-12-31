@@ -103,6 +103,33 @@ export interface WjPdfTexts {
   /** The button that opens the comment of a note, and the name of its field. */
   readonly noteComment: string;
   readonly deleteNote: string;
+  /** The name of the list of the layers of notes. */
+  readonly noteLayers: string;
+  readonly addLayer: string;
+  /** Two switches. The name of the layer comes after, as it does for its menu. */
+  readonly showLayer: string;
+  readonly lockLayer: string;
+  /** In the place of the second one, when the app keeps the layer as it is. */
+  readonly fixedLayer: string;
+  readonly layerMenu: string;
+  readonly renameLayer: string;
+  /** The name of the field with the new name. */
+  readonly layerName: string;
+  readonly raiseLayer: string;
+  readonly lowerLayer: string;
+  readonly deleteLayer: string;
+  /** For screen readers, after what the reader has done to a layer or to a note. */
+  readonly layerDeleted: string;
+  readonly moved: string;
+  /** In the place of the list of the notes, while there are none to see. */
+  readonly noNotes: string;
+  /** Over the notes of a page. */
+  readonly notesOfPage: (page: string) => string;
+  /** The button after the last of the notes, when they are too many to show at once. */
+  readonly moreNotes: string;
+  readonly noteMenu: string;
+  /** What comes before the names of the layers where a note can go. */
+  readonly moveNoteTo: string;
   /** The colours of a note. */
   readonly yellow: string;
   readonly green: string;
@@ -254,6 +281,24 @@ const english = (): WjPdfTexts => ({
   outline: 'Outline',
   noOutline: 'This document has no outline',
   outlineFailed: 'The outline cannot be read',
+  noteLayers: 'Layers',
+  addLayer: 'Add a layer',
+  showLayer: 'Show the layer',
+  lockLayer: 'Lock the layer',
+  fixedLayer: 'This layer cannot be changed',
+  layerMenu: 'Options of the layer',
+  renameLayer: 'Rename',
+  layerName: 'Name of the layer',
+  raiseLayer: 'Move up',
+  lowerLayer: 'Move down',
+  deleteLayer: 'Delete the layer',
+  layerDeleted: 'Layer deleted',
+  moved: 'Moved',
+  noNotes: 'There are no notes',
+  notesOfPage: (page) => `Page ${page}`,
+  moreNotes: 'Show more',
+  noteMenu: 'Options of the note',
+  moveNoteTo: 'Move to',
 });
 
 /**

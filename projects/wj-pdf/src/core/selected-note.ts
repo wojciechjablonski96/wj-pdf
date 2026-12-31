@@ -125,8 +125,10 @@ export class SelectedNote {
     return true;
   }
 
-  focus(): void {
+  /** Whether there is a note here to give it to. */
+  focus(): boolean {
     this.frame?.focus();
+    return !!this.frame;
   }
 
   /** Takes away the frame and the bar. */

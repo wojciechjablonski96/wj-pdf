@@ -1,5 +1,5 @@
 import { Component, computed, effect, signal, viewChild } from '@angular/core';
-import { WjPdfToolbar, WjPdfViewer, type WjPdfNote } from '@wojciechjablonski/pdf-viewer-angular';
+import { WjPdfNotesPanel, WjPdfToolbar, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angular';
 
 import { keepNotes, readNotes } from './saved-notes';
 
@@ -11,11 +11,12 @@ const MARGIN = 36;
 /** `pageSize()` is in CSS pixels, 96 to an inch, and the places of the notes in points, 72 to an inch. */
 const POINTS = 72 / 96;
 
-/** Notes made with the toolbar, and with `viewer.notes`. They are saved a moment after each change. */
+/** Notes made with the toolbar, and with `viewer.notes`, and the panel that lists them. They are saved a moment after each change. */
 @Component({
   selector: 'example-notes',
-  imports: [WjPdfToolbar, WjPdfViewer],
+  imports: [WjPdfNotesPanel, WjPdfToolbar, WjPdfViewer],
   templateUrl: './notes.html',
+  styleUrl: './notes.css',
 })
 export class Notes {
   private readonly viewer = viewChild.required(WjPdfViewer);
@@ -68,11 +69,6 @@ export class Notes {
     if (!this.placing()) return;
     const place = this.viewer().notes.placeAt(event.clientX, event.clientY);
     if (place) this.add(words, place);
-  }
-
-  protected title(note: WjPdfNote): string {
-    const words = note.kind === 'text' || note.kind === 'highlight' ? note.text : note.kind;
-    return `Page ${note.page}: ${words}`;
   }
 
   private add(words: HTMLInputElement, place: { page: number; x: number; y: number }): void {

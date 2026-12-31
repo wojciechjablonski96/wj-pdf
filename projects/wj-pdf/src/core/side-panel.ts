@@ -1,7 +1,9 @@
-/** The tabs that the side panel can have. */
-export type WjPdfSidePanelTab = 'thumbnails' | 'outline';
+import type { WjPdfNotes } from './notes';
 
-const TABS: readonly WjPdfSidePanelTab[] = ['thumbnails', 'outline'];
+/** The tabs that the side panel can have. */
+export type WjPdfSidePanelTab = 'thumbnails' | 'outline' | 'notes';
+
+const TABS: readonly WjPdfSidePanelTab[] = ['thumbnails', 'outline', 'notes'];
 
 /** The tabs that the app asks for, once each. It may name one that comes with another version. */
 export function shownTabs(asked: readonly WjPdfSidePanelTab[]): readonly WjPdfSidePanelTab[] {
@@ -35,4 +37,10 @@ export function tabAfter(
     default:
       return null;
   }
+}
+
+/** Whether the list of the notes has any. */
+export function hasNotesToSee({ layers, notes }: Pick<WjPdfNotes, 'layers' | 'notes'>): boolean {
+  const hidden = new Set(layers().map(({ id, visible }) => (visible ? null : id)));
+  return notes().some(({ layer }) => !hidden.has(layer));
 }

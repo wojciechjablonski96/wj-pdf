@@ -15,10 +15,8 @@
   </label>
   <span role="status">{{ told() }}</span>
 </form>
-<div aria-label="Notes" class="example-bar" role="group">
-  @for (note of viewer.notes.notes(); track note.id) {
-    <button type="button" (click)="viewer.notes.goTo(note.id)">{{ title(note) }}</button>
-  }
-</div>
 <wj-pdf-toolbar [commands]="{ notes: ready() }" [viewer]="viewer" />
-<wj-pdf-viewer #viewer src="sample.pdf" (click)="put(words, $event)" (loaded)="load()" />
+<div class="row">
+  <wj-pdf-notes [viewer]="viewer" />
+  <wj-pdf-viewer #viewer src="sample.pdf" (click)="put(words, $event)" (loaded)="load()" />
+</div>

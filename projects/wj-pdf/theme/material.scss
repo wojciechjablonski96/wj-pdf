@@ -7,6 +7,7 @@
   .wj-pdf-viewer,
   .wj-pdf-toolbar,
   .wj-pdf-side-panel,
+  .wj-pdf-notes-panel:not(.wj-pdf-side-panel *),
   .wj-pdf-outline:not(.wj-pdf-side-panel *),
   .wj-pdf-thumbnails:not(.wj-pdf-side-panel *) {
     --wj-pdf-background: var(--mat-sys-surface-container);

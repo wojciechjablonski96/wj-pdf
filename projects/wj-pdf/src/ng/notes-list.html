@@ -1,0 +1,241 @@
+@if (layers()) {
+  <div class="wj-pdf-notes-heading">
+    <span [id]="`${id}-layers`">{{ texts().noteLayers }}</span>
+    <button
+      class="wj-pdf-notes-button"
+      type="button"
+      [attr.aria-disabled]="!rules.isReady()"
+      [attr.aria-label]="texts().addLayer"
+      [title]="texts().addLayer"
+      (click)="addLayer()"
+    >
+      <wj-pdf-icon name="larger" />
+    </button>
+  </div>
+  @if (rules.layers().length > 0) {
+    <div role="grid" [attr.aria-labelledby]="`${id}-layers`">
+      @for (row of rules.layers(); track row.layer.id) {
+        <div class="wj-pdf-notes-row" role="row" [class.wj-pdf-notes-current]="row.isCurrent">
+          <div role="gridcell">
+            <button
+              class="wj-pdf-notes-button"
+              tabindex="-1"
+              type="button"
+              [attr.aria-label]="`${texts().showLayer}, ${row.layer.name}`"
+              [attr.aria-pressed]="row.layer.visible"
+              [title]="texts().showLayer"
+              (click)="rules.toggleShown(row.layer)"
+            >
+              <wj-pdf-icon [name]="row.layer.visible ? 'shown' : 'hidden'" />
+            </button>
+          </div>
+          <div class="wj-pdf-notes-main" role="gridcell">
+            @if (renamed() === row.layer.id) {
+              <input
+                #field
+                autocomplete="off"
+                class="wj-pdf-notes-field"
+                [attr.aria-label]="texts().layerName"
+                [attr.maxlength]="maxName"
+                [value]="row.layer.name"
+                (blur)="leaveName()"
+                (keydown)="pressName($event)"
+              />
+            } @else if (row.layer.access === 'fixed') {
+              <span class="wj-pdf-notes-layer">
+                <span class="wj-pdf-notes-words">{{ row.layer.name }}</span>&ngsp;
+                <span class="wj-pdf-notes-count">{{ format(row.count) }}</span>
+              </span>
+            } @else {
+              <button
+                class="wj-pdf-notes-layer"
+                tabindex="-1"
+                type="button"
+                [attr.aria-current]="row.isCurrent ? true : null"
+                [attr.aria-disabled]="row.layer.access !== 'open'"
+                [title]="row.layer.name"
+                (click)="rules.choose(row.layer)"
+              >
+                <span class="wj-pdf-notes-words">{{ row.layer.name }}</span>&ngsp;
+                <span class="wj-pdf-notes-count">{{ format(row.count) }}</span>
+              </button>
+            }
+          </div>
+          <div role="gridcell">
+            @if (row.layer.access === 'fixed') {
+              <span
+                class="wj-pdf-notes-fixed"
+                role="img"
+                [attr.aria-label]="texts().fixedLayer"
+                [title]="texts().fixedLayer"
+              >
+                <wj-pdf-icon name="locked" />
+              </span>
+            } @else {
+              <button
+                class="wj-pdf-notes-button"
+                tabindex="-1"
+                type="button"
+                [attr.aria-label]="`${texts().lockLayer}, ${row.layer.name}`"
+                [attr.aria-pressed]="row.layer.access === 'locked'"
+                [title]="texts().lockLayer"
+                (click)="rules.toggleLocked(row.layer)"
+              >
+                <wj-pdf-icon [name]="row.layer.access === 'locked' ? 'locked' : 'unlocked'" />
+              </button>
+            }
+          </div>
+          <div class="wj-pdf-notes-last" role="gridcell">
+            @if (row.layer.access === 'open') {
+              <button
+                class="wj-pdf-notes-button"
+                tabindex="-1"
+                type="button"
+                [attr.aria-label]="`${texts().layerMenu}, ${row.layer.name}`"
+                [attr.popovertarget]="`${id}-layer-menu`"
+                [title]="texts().layerMenu"
+                (click)="askLayer(row.layer.id)"
+              >
+                <wj-pdf-icon name="more" />
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+  <div
+    #layerMenu
+    class="wj-pdf-notes-menu"
+    popover
+    role="group"
+    [attr.aria-label]="texts().layerMenu"
+    [id]="`${id}-layer-menu`"
+    (toggle)="enterMenu($event)"
+  >
+    <button class="wj-pdf-notes-entry" type="button" (click)="withLayer(startName)">
+      {{ texts().renameLayer }}
+    </button>
+    <button
+      class="wj-pdf-notes-entry"
+      type="button"
+      [attr.aria-disabled]="layerOfMenu()?.isFirst"
+      (click)="withLayer(raise)"
+    >
+      {{ texts().raiseLayer }}
+    </button>
+    <button
+      class="wj-pdf-notes-entry"
+      type="button"
+      [attr.aria-disabled]="layerOfMenu()?.isLast"
+      (click)="withLayer(lower)"
+    >
+      {{ texts().lowerLayer }}
+    </button>
+    <button class="wj-pdf-notes-entry" type="button" (click)="withLayer(deleteLayer)">
+      {{ texts().deleteLayer }}
+    </button>
+  </div>
+}
+<div class="wj-pdf-notes-heading">
+  <span [id]="`${id}-notes`">{{ texts().notes }}</span>
+</div>
+@if (rules.pages().length > 0) {
+  <div role="grid" [attr.aria-labelledby]="`${id}-notes`">
+    @for (page of rules.pages(); track page.page) {
+      <div role="rowgroup">
+        <div role="row">
+          <div aria-colspan="2" class="wj-pdf-notes-page" role="rowheader">
+            {{ texts().notesOfPage(format(page.page)) }}
+          </div>
+        </div>
+        @for (row of page.rows; track row.note.id) {
+          <div class="wj-pdf-notes-row" role="row" [attr.aria-selected]="row.isSelected || null">
+            <div class="wj-pdf-notes-main" role="gridcell">
+              <button
+                class="wj-pdf-notes-note"
+                tabindex="-1"
+                type="button"
+                [attr.aria-label]="nameOf(row.note)"
+                [title]="nameOf(row.note)"
+                (click)="viewer().notes.goTo(row.note.id, { focus: true })"
+              >
+                <span
+                  class="wj-pdf-notes-color"
+                  [style.background]="row.note.kind === 'picture' ? null : row.note.color"
+                ></span>
+                <span class="wj-pdf-notes-words">
+                  {{ wordsOf(row.note) }}
+                  @if (row.note.comment && commented() !== row.note.id) {
+                    <span class="wj-pdf-notes-comment">{{ commentOf(row.note) }}</span>
+                  }
+                </span>
+              </button>
+              @if (commented() === row.note.id) {
+                <textarea
+                  #field
+                  class="wj-pdf-notes-field"
+                  rows="3"
+                  [attr.aria-label]="texts().noteComment"
+                  [attr.maxlength]="maxText"
+                  [value]="row.note.comment ?? ''"
+                  (blur)="leaveComment()"
+                  (keydown)="pressComment($event)"
+                ></textarea>
+              }
+            </div>
+            <div class="wj-pdf-notes-last" role="gridcell">
+              @if (row.isOpen) {
+                <button
+                  class="wj-pdf-notes-button"
+                  tabindex="-1"
+                  type="button"
+                  [attr.aria-label]="`${texts().noteMenu}, ${nameOf(row.note)}`"
+                  [attr.popovertarget]="`${id}-note-menu`"
+                  [title]="texts().noteMenu"
+                  (click)="askNote(row.note.id)"
+                >
+                  <wj-pdf-icon name="more" />
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+  @if (rules.hasMore()) {
+    <button class="wj-pdf-notes-more" type="button" (click)="showMore()">
+      {{ texts().moreNotes }}
+    </button>
+  }
+} @else {
+  <p class="wj-pdf-notes-none">{{ texts().noNotes }}</p>
+}
+<div
+  #noteMenu
+  class="wj-pdf-notes-menu"
+  popover
+  role="group"
+  [attr.aria-label]="texts().noteMenu"
+  [id]="`${id}-note-menu`"
+  (toggle)="enterMenu($event)"
+>
+  <button class="wj-pdf-notes-entry" type="button" (click)="withNote(startComment)">
+    {{ texts().noteComment }}
+  </button>
+  <button class="wj-pdf-notes-entry" type="button" (click)="withNote(deleteNote)">
+    {{ texts().deleteNote }}
+  </button>
+  @if (targets().length > 0) {
+    <div role="group" [attr.aria-labelledby]="`${id}-targets`">
+      <div class="wj-pdf-notes-targets" [id]="`${id}-targets`">{{ texts().moveNoteTo }}</div>
+      @for (layer of targets(); track layer.id) {
+        <button class="wj-pdf-notes-entry" type="button" (click)="moveTo(layer.id)">
+          <span class="wj-pdf-notes-words">{{ layer.name }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>
+<p class="wj-pdf-notes-spoken" role="status">{{ rules.spoken(texts()) }}</p>

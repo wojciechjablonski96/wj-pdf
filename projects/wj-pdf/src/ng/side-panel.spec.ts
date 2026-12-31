@@ -19,6 +19,7 @@ const book = () => {
   template: `
     <div style="display: flex; block-size: 500px">
       <wj-pdf-side-panel
+        [noteLayers]="noteLayers()"
         [tabs]="tabs()"
         [viewer]="viewer"
         [(openEntries)]="openEntries"
@@ -34,6 +35,7 @@ class App {
   readonly src = signal<WjPdfSource | null>(book());
   readonly tabs = signal<readonly WjPdfSidePanelTab[]>(['thumbnails', 'outline']);
   readonly tab = signal<WjPdfSidePanelTab>('thumbnails');
+  readonly noteLayers = signal(true);
   readonly openEntries = signal<ReadonlySet<WjPdfOutlineEntry> | null>(null);
 }
 
@@ -60,7 +62,7 @@ async function opened(prepare?: (app: App) => void) {
     tabs: () => all('[role="tab"]'),
     /** The lists that are seen. */
     seen: () =>
-      all('wj-pdf-thumbnails, wj-pdf-outline')
+      all('wj-pdf-thumbnails, wj-pdf-outline, wj-pdf-notes')
         .filter((each) => each.checkVisibility())
         .map((each) => each.localName),
     press: async (key: string, more: KeyboardEventInit = {}) => {
@@ -142,6 +144,24 @@ describe('WjPdfSidePanel', () => {
     expect(stops()).toEqual(['0', '0']);
     app.src.set(emptyPages([[600, 800]]));
     await waitFor(() => expect(stops()).toEqual([null, '0']));
+  });
+
+  it('has the notes when the app asks for them', async () => {
+    const { app, all, tabs, seen, waitFor, settle } = await opened((each) => {
+      each.tabs.set(['thumbnails', 'notes']);
+    });
+    expect(tabs().map((tab) => tab.ariaLabel)).toEqual(['Pages', 'Notes']);
+    expect(all('wj-pdf-notes')).toEqual([]);
+    tabs()[1].click();
+    await waitFor(() => expect(all('wj-pdf-notes-list').length).toBe(1));
+    expect([app.tab(), seen()]).toEqual(['notes', ['wj-pdf-notes']]);
+    const content = all('[role="tabpanel"]')[1];
+    // There is a button for the layers: it has the focus itself.
+    expect(content.tabIndex).toBe(-1);
+    app.noteLayers.set(false);
+    await settle();
+    expect(all('wj-pdf-notes-list button:not([popover] *)')).toEqual([]);
+    expect(content.tabIndex).toBe(0);
   });
 
   it('keeps the open branches, and the focus when the app changes the tab', async () => {

@@ -25,8 +25,8 @@ description: What the keyboard does in the viewer, what a screen reader is told,
 
 - Safari on a Mac reaches the links with `Option` and `Tab`, or with `Tab` alone when its setting to highlight each item is on.
 - After the last link of the pages near the window, `Tab` leaves the viewer, even when a page further on has more links.
-- The focus moves to another page only after a link in a page. `goTo()`, the toolbar, the search, the outline and the thumbnails leave it where it is.
-- The [toolbar](../../toolbar/ready/), the [outline](../outline/) and the [thumbnails](../thumbnails/) have keys of their own.
+- The focus moves to another page only after a link in a page. `goTo()`, the toolbar, the search, the outline and the thumbnails leave it where it is. The panel of the notes gives it to the note that the reader chose.
+- The [toolbar](../../toolbar/ready/), the [outline](../outline/), the [thumbnails](../thumbnails/) and the [panel of the notes](../notes/#the-panel-of-the-notes) have keys of their own.
 
 ## With a screen reader
 

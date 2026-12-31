@@ -92,7 +92,7 @@ Methods:
 
 ### `WjPdfSidePanel`
 
-`<wj-pdf-side-panel>` has the thumbnails and the outline in tabs. See [The side panel](../toolbar/ready/#the-side-panel).
+`<wj-pdf-side-panel>` has the thumbnails, the outline and the notes in tabs. See [The side panel](../toolbar/ready/#the-side-panel).
 
 | Input             | Type                                     | Default                     | What it is                                                         |
 | :---------------- | :--------------------------------------- | :-------------------------- | :----------------------------------------------------------------- |
@@ -100,6 +100,7 @@ Methods:
 | `[tabs]`          | `readonly WjPdfSidePanelTab[]`           | `['thumbnails', 'outline']` | The tabs there are, in this order. With one, there are no buttons  |
 | `[(tab)]`         | `WjPdfSidePanelTab`                      | `'thumbnails'`              | The tab that is shown. The first one, when it is not among `tabs`  |
 | `[(openEntries)]` | `ReadonlySet<WjPdfOutlineEntry> \| null` | `null`                      | As in `WjPdfOutline`                                               |
+| `[noteLayers]`    | `boolean`                                | `true`                      | As `layers` in `WjPdfNotesPanel`                                   |
 
 ### `WjPdfSidePanelTab`
 
@@ -107,6 +108,16 @@ Methods:
 | :------------- | :-------------------------- |
 | `'thumbnails'` | the pages, small, in a list |
 | `'outline'`    | the outline of the document |
+| `'notes'`      | the layers and the notes    |
+
+### `WjPdfNotesPanel`
+
+`<wj-pdf-notes>` has the layers of the notes, and the notes in them. See [The panel of the notes](../reading/notes/#the-panel-of-the-notes).
+
+| Input      | Type          | Default  | What it is                                                                       |
+| :--------- | :------------ | :------- | :------------------------------------------------------------------------------- |
+| `[viewer]` | `WjPdfViewer` | Required | The viewer of the document                                                       |
+| `[layers]` | `boolean`     | `true`   | Whether the reader sees the layers, and may move a note from one to another      |
 
 ### `WjPdfThumbnails`
 
@@ -199,7 +210,17 @@ All are `boolean`, and can be missing.
 | `sidePanel`              | `Side panel`, the button of the panel, and the name of its tabs |
 | `thumbnails`             | `Pages`, the thumbnails and their tab         |
 | `thumbnail`              | `Page 4`, for screen readers: a function of the number, already written as in the language |
-| `notes` | `Notes`, the button that opens the tools for the notes, where the toolbar is narrow |
+| `notes` | `Notes`, the button that opens the tools for the notes, where the toolbar is narrow, and the list of the notes with its tab |
+| `noteLayers`, `addLayer` | `Layers`, the name of their list, and `Add a layer`, its button |
+| `showLayer`, `lockLayer`, `layerMenu` | `Show the layer`, `Lock the layer` and `Options of the layer`, the buttons of each one. For screen readers the name of the layer comes after |
+| `fixedLayer` | `This layer cannot be changed`, for one that the app keeps as it is |
+| `renameLayer`, `raiseLayer`, `lowerLayer`, `deleteLayer` | `Rename`, `Move up`, `Move down` and `Delete the layer`, in its menu |
+| `layerName` | `Name of the layer`, the field with the new name |
+| `noNotes` | `There are no notes`, in the place of their list |
+| `notesOfPage` | `Page 3`, over the notes of a page: a function of the number, already written as in the language |
+| `moreNotes` | `Show more`, after the last of the notes that are shown |
+| `noteMenu`, `moveNoteTo` | `Options of the note`, its button, and `Move to`, over the names of the other layers |
+| `layerDeleted`, `moved` | `Layer deleted` and `Moved`: what was done, for screen readers |
 | `highlightTool`, `textTool`, `drawingTool` | `Highlight`, `Write` and `Draw`, the buttons of the tools |
 | `noteColor`, `noteThickness`, `noteOpacity`, `noteSize` | `Colour`, `Thickness`, `Opacity` and `Size`, what a new note begins with |
 | `undo`, `redo` | `Undo` and `Redo`, the buttons for the notes |
@@ -411,7 +432,7 @@ Signals to write:
 | `remove(id)` | `boolean` | Takes a note away |
 | `selected()` | `string \| null` | The id of the selected note, the one with the frame |
 | `select(id)` | `boolean` | Selects a note, or none with `null`. `false` when there is no such note, or its layer is hidden |
-| `goTo(id)` | `boolean` | Brings the reader to a note, and selects it. `false` when there is no such note, or its layer is hidden |
+| `goTo(id, options?)` | `boolean` | Brings the reader to a note, and selects it. With `{ focus: true }` the note also has the focus. `false` when there is no such note, or its layer is hidden |
 | `placeAt(clientX, clientY)` | `WjPdfNotePlace \| null` | The place in the document under a point of the window, as an event gives it. `null` when the reader sees no page there, or the bar of the selected note |
 | `edit(run, options?)` | Nothing | Makes one step of the undo of all that `run` does, or none with `{ undo: false }` |
 | `undo()` | `boolean` | Undoes the last step that can be undone |

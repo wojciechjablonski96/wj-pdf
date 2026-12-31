@@ -302,7 +302,7 @@ test('notes: are saved by themselves, and come back', async ({ example, page }) 
 
   await page.reload();
   await expect(page.getByRole('img', { name: 'Here' })).toBeInViewport();
-  await page.getByRole('button', { name: 'Page 1: Check this number' }).click();
+  await page.getByRole('button', { name: 'Text note, Check this number', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Check this number' })).toBeInViewport();
 });
 

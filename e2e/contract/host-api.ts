@@ -2,7 +2,7 @@ export type HostZoom = number | 'page-width' | 'page-fit';
 export type HostRotation = 0 | 90 | 180 | 270;
 
 /** The tabs of the side panel. */
-export type HostTab = 'thumbnails' | 'outline';
+export type HostTab = 'thumbnails' | 'outline' | 'notes';
 
 /** The groups of commands of the toolbar. */
 export interface HostCommands {

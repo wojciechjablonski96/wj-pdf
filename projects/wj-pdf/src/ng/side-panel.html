@@ -37,6 +37,11 @@
       @case ('outline') {
         <wj-pdf-outline [viewer]="viewer()" [(openEntries)]="openEntries" />
       }
+      @case ('notes') {
+        @defer (when each === chosen()) {
+          <wj-pdf-notes [layers]="noteLayers()" [viewer]="viewer()" />
+        }
+      }
     }
   </div>
 }

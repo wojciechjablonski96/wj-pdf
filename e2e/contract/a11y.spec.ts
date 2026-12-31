@@ -55,6 +55,22 @@ for (const scheme of ['light', 'dark']) {
       expect(await problemsOf(page)).toEqual([]);
     });
 
+    test('in the panel of the notes, and in its menus', async ({ page, viewer }) => {
+      await viewer.read({ src: TAGGED, zoom: 1, sidePanelOpen: true, tabs: ['notes'] });
+      for (const note of NOTES) {
+        expect(await viewer.addNote(note)).not.toBeNull();
+      }
+      const panel = page.locator('.wj-pdf-notes-panel');
+      await expect(panel.getByRole('grid')).toHaveCount(2);
+      expect(await problemsOf(page)).toEqual([]);
+      for (const name of [/^Options of the layer/, /^Options of the note/]) {
+        await panel.getByRole('button', { name }).first().click();
+        await expect(panel.locator('.wj-pdf-notes-menu:popover-open')).toBeVisible();
+        expect(await problemsOf(page)).toEqual([]);
+        await page.keyboard.press('Escape');
+      }
+    });
+
     test('in the search', async ({ page, viewer }) => {
       await viewer.read({ src: SEARCH, zoom: 1, toolbar: true, searchOpen: true });
       await viewer.find({ query: 'the', highlightAll: true });
