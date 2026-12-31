@@ -138,7 +138,9 @@ We use one class on the scroller, `wj-pdf-selecting`, with `user-select: none` o
 browser finds only text, and over a blank the selection stays as it is.
 
 A fast pointer can go from the middle of a line to a blank in one step: the browser would leave out the letters in between (#88). `way-out.ts` goes back along
-the way of the pointer, finds where it left the text, and takes the selection there, as in a slow drag.
+the way of the pointer, finds where it left the text, and takes the selection there, as in a slow drag. The first
+move after the press is left alone: with it the browser looks whether what was pressed is selected, and would drag the text away. The second one
+finds the way from the press.
 
 - Only a drag with the primary button that began in this scroller counts. Two viewers do not disturb each other.
 - The class goes on at `pointerdown` when the pointer is on text. Otherwise, when the selection has text **and** the pointer has come on text: if it were on before, a drag
