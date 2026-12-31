@@ -62,7 +62,8 @@ A paid plan of GitHub gives Pages to a private repository, but not provenance.
 also when our own jobs no longer use it, and GitHub says that self-hosted runners
 [should almost never be used for public repositories](https://docs.github.com/en/actions/reference/security/secure-use). So:
 
-1. All jobs on `ubuntu-latest`, just before, as they use the minutes of a private repository until then; green on `main`.
+1. All jobs on `ubuntu-latest`. GitHub did not start them while the repository was private, because of the billing of the account: that pull
+   request became green, and was merged, only after step 4.
 2. The runner is removed from GitHub, and its container from the computer, by the owner. The part of the README about it goes away.
 3. A search for secrets in the whole history with a tool made for it; a look at the logs, and the runs that say too much are deleted; a new
    token for SonarQube.
