@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
 import type { LoaderConfig } from './config';
 import { positionIn, type Target } from './destinations';
@@ -32,11 +32,16 @@ import {
   type WjPdfStatus,
 } from './loader';
 import { mountPage } from './mounted-page';
+import { partOfNote } from './note-shapes';
+import type { WjPdfNote, WjPdfNotePlace } from './note-types';
 import { Notes } from './notes';
 import { PageExchange } from './page-exchange';
+import { isSameNotes, NO_NOTES, notesByPage, showNotes, type NotesPart } from './page-notes';
+import { isInside, placeIn } from './page-point';
 import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
 import { Outline } from './outline';
+import { Part } from './part';
 import { Place } from './place';
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
@@ -90,6 +95,8 @@ export interface EngineInputs {
   readonly linkToPage: (page: number) => string;
   /** The name of a layer of notes that has none. */
   readonly noteLayer: () => string;
+  /** The name of a kind of note, for screen readers. */
+  readonly noteKind: (kind: WjPdfNote['kind']) => string;
 }
 
 /** What the component gives back to the app. */
@@ -157,6 +164,8 @@ export class Engine {
   private readonly failedPages = signal(NONE_FAILED);
   /** The hosts of the component, and their pages. */
   private readonly hosts = new Map<HTMLElement, number>();
+  /** The pages of the document that have arrived, by their index. */
+  private readonly arrivedPages = new Map<number, PDFPageProxy>();
   private readonly fileDownload = new Download();
   private readonly wholeCopy: WholeCopy;
 
@@ -169,7 +178,7 @@ export class Engine {
   private scroller: HTMLElement | null = null;
   private focus: FocusKeeper | null = null;
   private closeDocument: () => void = () => undefined;
-  /** Where the last hit is, from 0. */
+  /** Where the last hit or note is, from 0. */
   private hitPage = 0;
 
   private readonly ready: Signal<ReadyState | null> = computed(() => {
@@ -290,6 +299,13 @@ export class Engine {
   readonly outline: Outline;
   /** The notes of the app and of the reader. */
   readonly notes: Notes;
+  private readonly shownNotes = computed(() =>
+    notesByPage(this.notes.layers(), this.notes.notes()),
+  );
+  private readonly notesPart: NotesPart = new Part(
+    () => import('./notes-view'),
+    (cause) => this.config.warn?.(`The notes cannot be shown: ${String(cause)}`),
+  );
   private readonly thumbnails: Thumbnails;
 
   /** The copy of the whole document, for the reader who does not see it. `null` when there is none. */
@@ -325,6 +341,8 @@ export class Engine {
     this.notes = new Notes({
       document: this.document,
       layerName: () => this.inputs?.noteLayer() ?? '',
+      show: (note) => this.showNote(note),
+      placeAt: (x, y) => this.placeAt(x, y),
     });
     this.wholeCopy = new WholeCopy({
       document: () => untracked(this.document),
@@ -500,6 +518,7 @@ export class Engine {
     this.wholeCopy.forget();
     this.closeDocument();
     this.closeDocument = () => undefined;
+    this.arrivedPages.clear();
     this.lateSizes.set(NO_LATE_SIZES);
     this.failedPages.set(NONE_FAILED);
     // It would fall on the next document.
@@ -564,16 +583,44 @@ export class Engine {
     );
   }
 
-  /** Brings a hit to the middle of the window, if it is not near it already. */
   private goToHit(hit: WjPdfHit, read: ReadPage | null): void {
-    const index = hit.page - 1;
-    if (read) {
-      this.keepSize(index, pageSize(read.page));
+    this.goToPlace(
+      hit.page - 1,
+      read?.page ?? null,
+      (viewport) => read && placeOf(read, hit, viewport),
+    );
+  }
+
+  private showNote(note: WjPdfNote): void {
+    this.forgetMoves();
+    const coming = this.document()?.getPage(note.page);
+    if (coming) {
+      this.follower.follow(coming, (page) =>
+        untracked(() =>
+          batch(() =>
+            this.goToPlace(note.page - 1, page, (viewport) => partOfNote(note, viewport)),
+          ),
+        ),
+      );
     }
-    const part = read && placeOf(read, hit, pageViewport(read.page, 1, this.turn()));
+  }
+
+  /**
+   * Brings a part of a page, from 0, to the middle of the window, if it is not near it already. Without
+   * the page, or the part, to the start of the page.
+   */
+  private goToPlace(
+    index: number,
+    page: PDFPageProxy | null,
+    partIn: (viewport: PageViewport) => PagePart | null,
+  ): void {
+    if (page) {
+      this.keepSize(index, pageSize(page));
+    }
+    const part = page && partIn(pageViewport(page, 1, this.turn()));
     this.side.forget();
     if (!part || this.zoom() === 'page-fit') {
-      this.place.goTo(hit.page);
+      this.place.goTo(index + 1);
       this.settle();
       return;
     }
@@ -583,6 +630,22 @@ export class Engine {
       this.side.ask(this.scroller, part);
       this.scrollAside(this.scroller);
     }
+  }
+
+  /** The place under a point of the window, where the reader sees a page that has arrived. */
+  private placeAt(x: number, y: number): WjPdfNotePlace | null {
+    const point = { x, y };
+    if (!this.scroller || !isInside(this.scroller.getBoundingClientRect(), point)) {
+      return null;
+    }
+    for (const [host, index] of this.hosts) {
+      const box = host.getBoundingClientRect();
+      if (isInside(box, point)) {
+        const page = this.arrivedPages.get(index);
+        return page ? placeIn(page, this.turn(), box, point) : null;
+      }
+    }
+    return null;
   }
 
   private goToPart(index: number, { top, bottom }: PagePart): void {
@@ -772,13 +835,28 @@ export class Engine {
 
   private mount(ready: ReadyState, index: number, host: HTMLElement): () => void {
     const { document, TextLayer } = ready;
+    const isNear = computed(() => isIn(this.range(), index));
+    const notes = computed(
+      () => (isNear() ? (this.shownNotes().get(index + 1) ?? NO_NOTES) : NO_NOTES),
+      { equal: isSameNotes },
+    );
     return mountPage(document, index, host, {
       queue: this.queue,
       scale: this.scale,
-      isNear: computed(() => isIn(this.range(), index)),
+      isNear,
       watch: this.watch,
       isOpen: () => untracked(this.document) === document,
-      sized: (size) => this.keepSize(index, size),
+      sized: (size, page) => {
+        this.arrivedPages.set(index, page);
+        this.keepSize(index, size);
+      },
+      showNotes: (sheet, page) =>
+        showNotes(sheet, page, {
+          notes,
+          part: this.notesPart,
+          watch: this.watch,
+          kindName: (kind) => this.inputs?.noteKind(kind) ?? kind,
+        }),
       failed: (cause) => this.events.pageFailed({ page: index + 1, cause: withoutSecrets(cause) }),
       TextLayer,
       textFailed: (cause) =>

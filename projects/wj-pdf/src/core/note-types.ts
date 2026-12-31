@@ -80,6 +80,20 @@ export interface WjPdfPicture extends WjPdfNoteCommon {
  */
 export type WjPdfNote = WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPicture;
 
+/**
+ * A place in the document. With a `kind` and its words, or its data, it is a text or a picture to add:
+ * `{ kind: 'text', text: 'Here', ...place }`.
+ */
+export interface WjPdfNotePlace {
+  /** From 1. */
+  readonly page: number;
+  /** In the units of the file, as in a note. */
+  readonly x: number;
+  readonly y: number;
+  /** How far the page is turned, clockwise, for who looks at it now. */
+  readonly rotation: WjPdfRotation;
+}
+
 /** `'locked'`: the reader must unlock it first. `'fixed'`: the reader can only hide it. */
 export type WjPdfNoteAccess = 'open' | 'locked' | 'fixed';
 

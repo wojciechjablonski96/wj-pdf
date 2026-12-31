@@ -150,6 +150,7 @@ export class WjPdfViewer {
         // Read when a page gets its links.
         linkToPage: (page) => this.texts().linkToPage(this.format(page)),
         noteLayer: () => this.texts().noteLayer,
+        noteKind: (kind) => this.texts()[`${kind}Note`],
       }),
     );
     // Neither of these runs on the server.

@@ -108,10 +108,11 @@ function heldPage() {
 it('mountPage draws the page, and tells its size', async () => {
   const unmount = mount({}, 1);
   await drawn(1122);
-  expect(sized).toHaveBeenCalledExactlyOnceWith({
+  const size = {
     width: expect.closeTo((842 * 96) / 72, 2),
     height: expect.closeTo((595 * 96) / 72, 2),
-  });
+  };
+  expect(sized).toHaveBeenCalledExactlyOnceWith(size, await pdf.getPage(2));
   unmount();
   expect(host.childElementCount).toBe(0);
   expect(watches.size).toBe(0);

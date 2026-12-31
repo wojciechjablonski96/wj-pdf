@@ -66,6 +66,11 @@ export interface WjPdfTexts {
   readonly pageNotShown: string;
   /** The name of a layer of notes that the app has not named. */
   readonly noteLayer: string;
+  /** What each kind of note is, for screen readers: its words, or what it shows, come after. */
+  readonly highlightNote: string;
+  readonly textNote: string;
+  readonly drawingNote: string;
+  readonly pictureNote: string;
   /** For screen readers, while the text of the whole document is read for a copy. */
   readonly copying: string;
   /** For screen readers, after a copy of the whole document. */
@@ -82,6 +87,10 @@ export type ViewerTexts = Pick<
   | 'linkToPage'
   | 'pageNotShown'
   | 'noteLayer'
+  | 'highlightNote'
+  | 'textNote'
+  | 'drawingNote'
+  | 'pictureNote'
   | 'copying'
   | 'copied'
   | 'copiedPart'
@@ -93,6 +102,10 @@ const VIEWER: ViewerTexts = {
   linkToPage: (page) => `Page ${page}`,
   pageNotShown: 'This page cannot be shown',
   noteLayer: 'Notes',
+  highlightNote: 'Highlight',
+  textNote: 'Text note',
+  drawingNote: 'Drawing',
+  pictureNote: 'Picture',
   copying: 'Copying',
   copied: 'Copied',
   copiedPart: (missing) => `Copied. Pages without their text: ${missing}`,

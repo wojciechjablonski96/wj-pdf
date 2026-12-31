@@ -15,6 +15,7 @@ export type {
   WjPdfNoteDefault,
   WjPdfNoteLayer,
   WjPdfNoteLayerChange,
+  WjPdfNotePlace,
   WjPdfNoteStyle,
   WjPdfNotesApplied,
   WjPdfNotesApplyOptions,

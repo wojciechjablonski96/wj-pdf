@@ -31,7 +31,7 @@ export interface MountOptions {
    */
   readonly isOpen: () => boolean;
   /** The size of the page, also when it arrives after the page was unmounted. */
-  readonly sized: (size: Size) => void;
+  readonly sized: (size: Size, page: PDFPageProxy) => void;
   /** The page is not drawn until now. Told once; the page may still be drawn later. */
   readonly failed: (cause: unknown) => void;
   readonly TextLayer: typeof TextLayer;
@@ -52,6 +52,8 @@ export interface MountOptions {
   readonly linksWarn: (problem: string) => void;
   /** The page does not say what its parts are. Everything else stays. */
   readonly structureWarn: (problem: string) => void;
+  /** Keeps the notes of the page over it, from its first drawing on. Returns what takes them away. */
+  readonly showNotes?: (sheet: HTMLElement, page: PDFPageProxy) => () => void;
   /** The page stays, and its links have left the DOM. */
   readonly linksRemoved: () => void;
   /** In milliseconds: for the page to arrive, for each drawing, for the text, and for the links. */
@@ -59,7 +61,7 @@ export interface MountOptions {
 }
 
 /**
- * What holds the drawing, the text and the links: the page as the file gives it. The styles turn it
+ * What holds the drawing, the notes, the text and the links: the page as the file gives it. The styles turn it
  * inside its host, which has the size of the turned page, so a turn draws nothing by itself (D16).
  */
 function addSheet(host: HTMLElement, { width, height }: Size): HTMLElement {
@@ -72,7 +74,7 @@ function addSheet(host: HTMLElement, { width, height }: Size): HTMLElement {
 }
 
 /**
- * Draws a page of a document in its host, with its text and its links over it. `index` is from 0.
+ * Draws a page of a document in its host, with its notes, its text and its links over it. `index` is from 0.
  * Returns what unmounts the page.
  */
 export function mountPage(
@@ -120,7 +122,7 @@ export function mountPage(
       return;
     }
     const size = pageSize(page);
-    options.sized(size);
+    options.sized(size, page);
     if (!isMounted) {
       return;
     }
@@ -150,6 +152,7 @@ export function mountPage(
     };
     let removeText: (() => void) | null = null;
     let removeLinks: (() => void) | null = null;
+    let removeNotes: (() => void) | undefined;
     const startLinks = () =>
       showLinks(document, page, sheet, {
         follow: options.follow,
@@ -170,6 +173,7 @@ export function mountPage(
         removeText = startText().cancel;
       }
       removeLinks ??= startLinks();
+      removeNotes ??= options.showNotes?.(sheet, page);
     };
     const inView = (isInView: boolean) => change({ isInView });
     const canvas = new PageCanvas(sheet, page, queue, {
@@ -206,6 +210,7 @@ export function mountPage(
       stopWatch();
       removeText?.();
       removeLinks?.();
+      removeNotes?.();
       structure.remove();
       canvas.destroy();
       sheet.remove();

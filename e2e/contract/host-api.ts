@@ -57,6 +57,21 @@ export interface HostSearch {
   readonly move?: 'next' | 'previous';
 }
 
+/** A note to add, as the app gives it to the viewer: its members are those of the library. */
+export interface HostNote {
+  readonly kind: 'highlight' | 'text' | 'drawing' | 'picture';
+  readonly page: number;
+  readonly [member: string]: unknown;
+}
+
+/** A place of a page, in the units of the file. */
+export interface HostPlace {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly rotation: HostRotation;
+}
+
 /** Only plain data: it goes from the page to the test. */
 export interface HostState {
   /** The models, as the app sees them. */
@@ -115,6 +130,11 @@ export interface HostApi {
   search(asked: HostSearch): void;
   /** Gives the field of the search bar to the reader. */
   openSearch(): void;
+  /** Returns the name of the note, or `null` when the viewer refuses it. */
+  addNote(note: HostNote): string | null;
+  goToNote(id: string): boolean;
+  /** What is under a point of the window. */
+  placeAt(x: number, y: number): HostPlace | null;
   /** Answers to the last `passwordRequired`. */
   submit(password: string): void;
   close(): void;

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 import { ROWS } from '../fixtures/tagged-source.mjs';
+import { NOTES } from './note-samples';
 import { BROKEN, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
 import { test } from './viewer-test';
 
@@ -54,6 +55,15 @@ for (const scheme of ['light', 'dark']) {
     test('in a document that says what its parts are', async ({ page, viewer }) => {
       await viewer.read({ src: TAGGED, zoom: 1 });
       await expect(pageOf(page, 1).getByRole('heading')).toHaveCount(2);
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
+    test('in the notes over a page', async ({ page, viewer }) => {
+      await viewer.read({ src: TAGGED, zoom: 1 });
+      for (const note of NOTES) {
+        expect(await viewer.addNote(note)).not.toBeNull();
+      }
+      await expect(page.locator('.wj-pdf-notes').getByRole('img')).toHaveCount(NOTES.length);
       expect(await problemsOf(page)).toEqual([]);
     });
 

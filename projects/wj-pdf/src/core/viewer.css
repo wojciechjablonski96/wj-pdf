@@ -100,7 +100,7 @@
 }
 
 /*
- * The page as the file gives it: its drawing, its text and its links. It turns about its corner: about
+ * The page as the file gives it: its drawing, its notes, its text and its links. It turns about its corner: about
  * its centre there would be half pixels. The engine writes its sides at a zoom of 1.
  */
 .wj-pdf-sheet {
@@ -158,6 +158,50 @@
 /* Only the text over it is selected. */
 .wj-pdf-sheet > canvas {
   user-select: none;
+}
+
+/*
+ * The notes, under the text and the links: the selection and the pointer do not see them. Highlights
+ * have a drawing of their own, under the others, where the page is seen through them.
+ */
+.wj-pdf-notes {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+
+  /* A colour that somebody chose says something. */
+  forced-color-adjust: none;
+}
+
+.wj-pdf-highlights {
+  mix-blend-mode: multiply;
+}
+
+/* Nothing of the letters of the app: they are part of the document. */
+.wj-pdf-notes text {
+  direction: ltr;
+  font:
+    16px Helvetica,
+    Arial,
+    sans-serif;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  white-space: pre;
+  forced-color-adjust: none;
+}
+
+/* In the place of a picture that cannot be shown. */
+.wj-pdf-notes rect {
+  fill: none;
+  stroke: #72727e;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
 
 /* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
@@ -230,7 +274,7 @@
 
   position: absolute;
   inset: 0 auto auto 0;
-  z-index: 0;
+  z-index: 1;
   overflow: clip;
 
   /* Nothing of the letters of the app: pdf.js measures its own. */
@@ -344,7 +388,7 @@
 .wj-pdf-links {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
 
   /* What is not a link belongs to the text. */
   pointer-events: none;

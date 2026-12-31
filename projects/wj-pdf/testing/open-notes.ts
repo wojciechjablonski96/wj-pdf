@@ -12,9 +12,17 @@ export const documentOf = (fingerprint = 'one', revision: string | null = null, 
 export function openNotes(document: PDFDocumentProxy | null = documentOf()) {
   const opened = signal(document);
   let word = 'My notes';
-  const notes = new Notes({ document: opened, layerName: () => word });
+  const shown: string[] = [];
+  const notes = new Notes({
+    document: opened,
+    layerName: () => word,
+    show: ({ id }) => shown.push(id),
+    placeAt: (x, y) => ({ page: 1, x, y, rotation: 0 }),
+  });
   return {
     notes,
+    /** Those where the reader was brought. */
+    shown,
     opened,
     say: (name: string) => (word = name),
     ids: () => notes.notes().map(({ id }) => id),

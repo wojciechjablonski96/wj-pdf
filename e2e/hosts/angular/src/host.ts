@@ -14,6 +14,7 @@ import {
   WjPdfViewer,
   type WjPdfCommands,
   type WjPdfError,
+  type WjPdfNewNote,
   type WjPdfPasswordRequest,
   type WjPdfRotation,
   type WjPdfSidePanelTab,
@@ -21,7 +22,14 @@ import {
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
-import type { HostApi, HostInputs, HostSearch, HostState } from '../../../contract/host-api';
+import type {
+  HostApi,
+  HostInputs,
+  HostNote,
+  HostPlace,
+  HostSearch,
+  HostState,
+} from '../../../contract/host-api';
 
 /** The inputs as in a viewer without them, for those that a test does not name. */
 const DEFAULTS: Required<HostInputs> = {
@@ -174,6 +182,18 @@ export class Host implements HostApi {
 
   openSearch(): void {
     this.toolbar()?.openSearch();
+  }
+
+  addNote(note: HostNote): string | null {
+    return this.viewer()?.notes.add(note as unknown as WjPdfNewNote) ?? null;
+  }
+
+  goToNote(id: string): boolean {
+    return this.viewer()?.notes.goTo(id) ?? false;
+  }
+
+  placeAt(x: number, y: number): HostPlace | null {
+    return this.viewer()?.notes.placeAt(x, y) ?? null;
   }
 
   submit(password: string): void {

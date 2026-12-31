@@ -231,6 +231,7 @@ describe('Engine, life', () => {
           wheelZoom: true,
           linkToPage: String,
           noteLayer: () => 'Notes',
+          noteKind: (kind) => kind,
         }),
       () => engine.goTo(3),
       () => engine.keepPlace(),

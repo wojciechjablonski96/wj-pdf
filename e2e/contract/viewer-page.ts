@@ -3,7 +3,15 @@ import { join } from 'node:path';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { HostCommands, HostInputs, HostRotation, HostSearch, HostState } from './host-api';
+import type {
+  HostCommands,
+  HostInputs,
+  HostNote,
+  HostPlace,
+  HostRotation,
+  HostSearch,
+  HostState,
+} from './host-api';
 
 export const MIXED = '/fixtures/mixed.pdf';
 export const SMALL = '/fixtures/small.pdf';
@@ -61,6 +69,14 @@ export interface Look {
   readonly waiting: string;
   readonly scrollbar: string;
   readonly focusRing: string;
+}
+
+/** A part of the window, in CSS pixels. */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** What is decided once for the whole app. */
@@ -170,6 +186,42 @@ export class ViewerPage {
 
   openSearch(): Promise<void> {
     return this.page.evaluate(() => window.host.openSearch());
+  }
+
+  addNote(note: HostNote): Promise<string | null> {
+    return this.page.evaluate((given) => window.host.addNote(given), note);
+  }
+
+  goToNote(id: string): Promise<boolean> {
+    return this.page.evaluate((given) => window.host.goToNote(given), id);
+  }
+
+  placeAt(x: number, y: number): Promise<HostPlace | null> {
+    return this.page.evaluate(([left, top]) => window.host.placeAt(left, top), [x, y] as const);
+  }
+
+  /** The box of the title of a page of text.pdf, from 1. */
+  async titleBox(page: number): Promise<Box> {
+    return (await this.text(page).locator('span').first().boundingBox())!;
+  }
+
+  /** Highlights what is in a part of the window, on one page. */
+  async highlight({ x, y, width, height }: Box, more: object = {}): Promise<void> {
+    const corners = await Promise.all([
+      this.placeAt(x, y),
+      this.placeAt(x + width, y),
+      this.placeAt(x, y + height),
+      this.placeAt(x + width, y + height),
+    ]);
+    const quad = corners.flatMap((corner) => [corner!.x, corner!.y]);
+    const { page } = corners[0]!;
+    const id = await this.addNote({ kind: 'highlight', page, quads: [quad], text: '', ...more });
+    expect(id).not.toBeNull();
+  }
+
+  /** The notes over the pages, by their name for screen readers. */
+  note(name: string): Locator {
+    return this.page.locator('.wj-pdf-notes').getByRole('img', { name, exact: true });
   }
 
   /** Looks for a text in the whole document. Returns how many hits there are. */
@@ -473,7 +525,7 @@ export class ViewerPage {
   }
 
   /** The most common colour in a part of the window, and the darkest one. */
-  private async coloursAt(clip: { x: number; y: number; width: number; height: number }) {
+  async coloursAt(clip: Box): Promise<{ paper: Colour; darkest: Colour }> {
     const png = (await this.page.screenshot({ clip })).toString('base64');
     return this.page.evaluate(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
