@@ -47,4 +47,4 @@ reopen() {
 ## Record them
 
 The errors that the viewer gives can go in the records of your app: the addresses in the message and in the `cause` of a `WjPdfError`, and in the `cause` of `(pageFailed)`, have no query, fragment, user name or password. The path stays.
-What pdf.js and the browser write in the console by themselves can have the whole address.
+What pdf.js and the browser write in the console by themselves can have the whole address. When a server refuses a file, pdf.js now and then also leaves an unhandled rejection, a `ResponseException`: the viewer has told you of it already, so leave it out if you record those too.

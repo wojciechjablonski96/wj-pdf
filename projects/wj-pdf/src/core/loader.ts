@@ -224,15 +224,29 @@ function fileOf(source: WjPdfSource) {
     return { data: new Uint8Array(source) };
   }
   if (typeof source === 'string' || source instanceof URL) {
-    return { url: checked('The address of the document is not valid.', () => absoluteUrl(source)) };
+    return { url: addressOf(source) };
   }
   const { url, headers, withCredentials } = source;
   checked('The headers of the document are not valid.', () => new Headers(headers ?? {}));
   return {
-    url: checked('The address of the document is not valid.', () => absoluteUrl(url)),
+    url: addressOf(url),
     httpHeaders: { ...headers },
     withCredentials,
   };
+}
+
+/**
+ * No browser asks for an address with a user name or a password. It refuses at once, before pdf.js
+ * listens: its error, with the password, would go to the console as an unhandled rejection.
+ */
+function addressOf(source: string | URL): string {
+  const address = checked('The address of the document is not valid.', () => absoluteUrl(source));
+  const { username, password } = new URL(address);
+  if (username || password) {
+    const problem = `The address has a user name or a password: ${address}`;
+    throw new WjPdfError('network', new Error(problem));
+  }
+  return address;
 }
 
 /** The browser's own error is not kept: it can repeat the value, which can have a secret in it. */

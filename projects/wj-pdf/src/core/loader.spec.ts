@@ -321,8 +321,21 @@ describe('Loader, failure', () => {
   it('does not tell a user name and a password in the address', async () => {
     const { host } = location;
     const error = await failure(`http://me:s3cret@${host}/wj-test/small.pdf`);
+    expect(error.kind).toBe('network');
     expect(error.message).toContain(`//${host}/wj-test/small.pdf`);
     expect(`${error.message} ${JSON.stringify(error.cause)}`).not.toContain('s3cret');
+  });
+
+  // The browser refuses it at once, and tells the whole address: when pdf.js is late to listen, that is
+  // an unhandled rejection, which goes to the console.
+  it('does not ask for a file with a user name and a password in the address', async () => {
+    const asked = vi.spyOn(globalThis, 'fetch');
+    const { host } = location;
+    for (const name of ['me:s3cret', 'me', ':s3cret']) {
+      await failure({ url: `http://${name}@${host}/wj-test/small.pdf` });
+    }
+    expect(asked).not.toHaveBeenCalled();
+    asked.mockRestore();
   });
 
   // The browser would tell what it was given, and each browser in its own words.

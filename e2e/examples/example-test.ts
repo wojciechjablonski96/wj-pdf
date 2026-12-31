@@ -23,7 +23,12 @@ export class ExamplePage {
         this.problems.push(`${response.status()} ${response.url()}`);
       }
     });
-    page.on('pageerror', (error) => this.problems.push(error.message));
+    page.on('pageerror', (error) => {
+      // pdf.js can also leave the answer of the server unhandled, when its worker is late (#76).
+      if (!/^Unexpected server response .*\/missing\.pdf"/.test(error.message)) {
+        this.problems.push(error.message);
+      }
+    });
     page.on('request', (request) => {
       const url = request.url();
       if (!/^(blob|data):/.test(url) && !url.startsWith(folder)) this.strangers.push(url);
