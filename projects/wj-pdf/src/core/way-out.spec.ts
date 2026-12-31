@@ -92,9 +92,12 @@ describe('followWayOut', () => {
   it('leaves to the browser what stays on the text, or on a blank', () => {
     press(2);
     send('pointermove', letter(6));
+    send('pointermove', letter(8));
     expect(selected()).toBe('');
+    // Over the line, from one side of it to the other.
     send('pointerdown', [400, 60]);
-    send('pointermove', [300, 60]);
+    send('pointermove', [380, 60]);
+    send('pointermove', [5, 60]);
     expect(selected()).toBe('');
   });
 
