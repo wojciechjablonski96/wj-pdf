@@ -79,7 +79,7 @@ test('a document with a password is printed', async ({ viewer }) => {
 });
 
 test('the app decides what is printed: for one print, one viewer, or all', async ({ viewer }) => {
-  await viewer.start({ printOptions: { resolution: 72, pages: [3] } });
+  await viewer.start({ defaults: { printOptions: { resolution: 72, pages: [3] } } });
   await viewer.read({ src: SMALL });
   expect(sizesOf(await printed(viewer))).toEqual([[595, 842]]);
   await viewer.set({ printOptions: { pages: [2] } });

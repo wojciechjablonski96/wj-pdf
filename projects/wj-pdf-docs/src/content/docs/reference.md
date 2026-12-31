@@ -23,6 +23,7 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
+| `[textLinks]`    | `boolean \| undefined` | `undefined`  | The addresses that are written in the text are links. When it is `undefined`, `defaults` decide, and without them it is off. See [Addresses in the text](../reading/links-and-text/#addresses-in-the-text) |
 | `[printOptions]` | `WjPdfPrintOptions \| null` | `null`    | What to print, and how, when `print()` does not say it. See [Print](../document/print/) |
 | `[label]`        | `string \| null`      | `null`         | The name of the document for screen readers. Without one it is the text `document`. See [Accessibility](../reading/accessibility/) |
 
@@ -45,6 +46,8 @@ Signals to read:
 | `pageCount()`     | `number`             | The number of pages, 0 until the document is open                                 |
 | `progress()`      | `number \| null`     | How much of the file has arrived, from 0 to 1, or `null` when it is not known     |
 | `effectiveZoom()` | `number`             | The zoom in use, where 1 is 100 %, also when `zoom` is a word                     |
+| `place()`         | `WjPdfPlace \| null` | Where the reader is, for `goTo()`. `null` without an open document. See [The place found again](../reading/place/) |
+| `canGoBack()`     | `boolean`            | There is a place that `back()` goes to                                            |
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 | `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
 | `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
@@ -66,7 +69,8 @@ Methods:
 
 | Method                  | Gives                         | What it does                                                                                         |
 | :---------------------- | :---------------------------- | :--------------------------------------------------------------------------------------------------- |
-| `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
+| `goTo(page, position?, options?)` | Nothing             | Goes to a page, from 1, and to a part of its height, from 0 to 1. The options are `WjPdfGoToOptions` |
+| `back()`                | `boolean`                     | Goes back to where the last jump of the reader began, and says whether there was one. See [The way back](../reading/place/#the-way-back) |
 | `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
 | `download(fileName?, options?)` | `Promise<boolean>`    | Gives the file to the reader, with the notes when `notes` is `true`, and says whether it did. See [Download](../document/download/) |
 | `print(options?)`       | `Promise<boolean>`            | Prepares the pages and opens the print window, and says whether it did. See [Print](../document/print/) |
@@ -204,6 +208,8 @@ The functions run where `inject()` works, and the components follow the signals 
 | Property       | Type                | What it is                                                           |
 | :------------- | :------------------ | :------------------------------------------------------------------- |
 | `printOptions` | `WjPdfPrintOptions` | What to print, and how. Each option counts alone                     |
+| `textLinks`    | `boolean`           | The addresses that are written in the text are links                 |
+| `zoom`         | `WjPdfZoom`         | The zoom that a viewer begins with. A later change does not move a reader |
 
 ### `WjPdfCommands`
 
@@ -212,6 +218,7 @@ All are `boolean`, and can be missing.
 | Name         | What it shows                                        | When nobody says                   |
 | :----------- | :--------------------------------------------------- | :--------------------------------- |
 | `sidePanel`  | The button of the side panel                         | Hidden                          |
+| `back`       | "Go back", in the menu                               | Shown                              |
 | `search`     | The search bar and its button                        | Shown                              |
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
@@ -230,6 +237,7 @@ All are `boolean`, and can be missing.
 | `toolbar`                | `PDF toolbar`, for screen readers             |
 | `previousPage`           | `Previous page`                               |
 | `nextPage`               | `Next page`                                   |
+| `goBack`                 | `Go back`, to where the last jump began       |
 | `firstPage`              | `First page`                                  |
 | `lastPage`               | `Last page`                                   |
 | `page`                   | `Page`, the name of the field                 |
@@ -239,6 +247,7 @@ All are `boolean`, and can be missing.
 | `zoomOut`                | `Zoom out`                                    |
 | `zoomIn`                 | `Zoom in`                                     |
 | `zoom`                   | `Zoom`, the name of the list                  |
+| `automaticZoom`          | `Automatic`                                   |
 | `pageWidth`              | `Page width`                                  |
 | `pageFit`                | `Whole page`                                  |
 | `rotateClockwise`        | `Rotate clockwise`                            |
@@ -454,6 +463,20 @@ A number, where 1 is 100 %, or one of these:
 | :------------- | :------------------------------ |
 | `'page-width'` | Page 1 fills the width          |
 | `'page-fit'`   | The whole current page          |
+| `'auto'`       | As `'page-width'`, but never over 125 % |
+
+### `WjPdfPlace`
+
+| Property   | Type     | What it is                                                        |
+| :--------- | :------- | :---------------------------------------------------------------- |
+| `page`     | `number` | From 1                                                            |
+| `position` | `number` | The part of the height of the page, from 0 to 1, as it is turned now |
+
+### `WjPdfGoToOptions`
+
+| Property   | Type      | At the start | What it is                                    |
+| :--------- | :-------- | :----------- | :-------------------------------------------- |
+| `remember` | `boolean` | `false`      | `back()` returns from here, as after a link   |
 
 ### `WjPdfRotation`
 

@@ -17,7 +17,9 @@ export interface ToolbarViewer {
   readonly effectiveZoom: Signal<number>;
   readonly rotation: WritableSignal<WjPdfRotation>;
   readonly downloading: Signal<boolean>;
+  readonly canGoBack: Signal<boolean>;
   goTo(page: number): void;
+  back(): boolean;
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
 }
 
@@ -30,8 +32,8 @@ const ZOOM_STEP = 1.2;
 const toPercent = (zoom: number) => Math.round(zoom * 100);
 
 /** The rest is a number, also when an app without strict types writes it as a text. */
-const isWord = (zoom: number | string): zoom is 'page-width' | 'page-fit' =>
-  zoom === 'page-width' || zoom === 'page-fit';
+const isWord = (zoom: number | string): zoom is Exclude<WjPdfZoom, number> =>
+  zoom === 'page-width' || zoom === 'page-fit' || zoom === 'auto';
 
 /**
  * The rules of the toolbar, without a framework: what each command does, and when it can. A command
@@ -42,7 +44,10 @@ export class Toolbar {
   private readonly draft = signal<string | null>(null);
 
   readonly isReady = computed(() => this.viewer().status() === 'ready');
+  /** To the page before. */
   readonly canGoBack = computed(() => this.isReady() && this.viewer().page() > 1);
+  /** To the place before a jump. */
+  readonly canReturn = computed(() => this.viewer().canGoBack());
   readonly canGoOn = computed(() => this.isReady() && this.viewer().page() < this.pageCount());
   readonly pageCount = computed(() => this.viewer().pageCount());
   /** The pages have names, which can have letters: the field shows them. */
@@ -86,6 +91,10 @@ export class Toolbar {
 
   goOn(): boolean {
     return this.canGoOn() && this.goTo(this.viewer().page() + 1);
+  }
+
+  return(): boolean {
+    return this.canReturn() && this.viewer().back();
   }
 
   goToFirst(): boolean {

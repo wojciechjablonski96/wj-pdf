@@ -395,3 +395,87 @@ it('Place knows if the newest layout is in the DOM', () => {
   reader.render();
   expect(reader.place.isRendered()).toBe(true);
 });
+
+describe('The position of Place', () => {
+  it('is what goTo needs to come back', () => {
+    const reader = new Reader(pages(20, PORTRAIT, LANDSCAPE));
+    for (const top of [0, 5, SPACE, 300, 5 * STEP + 7, 6000]) {
+      reader.scrollTo(top);
+      const [page, position] = [reader.place.page(), reader.place.position()];
+      reader.scrollTo(top + 3000);
+      reader.goTo(page, position);
+      expect(Math.abs(reader.scrollTop - top)).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('stops at the end of a page, so the space above it can be lost', () => {
+    const reader = new Reader(pages(20));
+    const top = 2 * STEP - 6;
+    reader.scrollTo(top);
+    expect(reader.place.position()).toBe(1);
+    reader.goTo(2, 1);
+    expect(top - reader.scrollTop).toBeGreaterThan(0);
+    expect(top - reader.scrollTop).toBeLessThanOrEqual(SPACE);
+  });
+
+  it('is 1 at the end of the document, on the last page', () => {
+    const reader = new Reader(pages(3, LANDSCAPE));
+    reader.scrollTo(reader.end);
+    expect(reader.place.page()).toBe(3);
+    expect(reader.place.position()).toBe(1);
+  });
+
+  it('is the one that was asked for without pages, and 0 for a page without height', () => {
+    const reader = new Reader();
+    expect(reader.place.position()).toBe(0);
+    reader.goTo(4, 0.5);
+    expect(reader.place.position()).toBe(0.5);
+    const flat = new Reader([{ width: 600, height: 0 }]);
+    expect(flat.place.position()).toBe(0);
+  });
+
+  it('does not change with the zoom, but for the space above a page', () => {
+    const reader = new Reader(pages(20));
+    reader.goTo(5, 0.4);
+    reader.zoom(3);
+    expect(reader.place.position()).toBe(0.4);
+  });
+});
+
+describe('The marks of Place', () => {
+  it('bring back to the same line at another zoom', () => {
+    const reader = new Reader(pages(20));
+    reader.scrollTo(4 * STEP + SPACE + 200);
+    const mark = reader.place.mark();
+    reader.goTo(15);
+    expect(reader.place.isUnmoved(mark)).toBe(false);
+    expect(reader.place.isAt(mark)).toBe(false);
+    reader.zoom(2);
+    reader.place.returnTo(mark);
+    reader.render();
+    expect(reader.place.isAt(mark)).toBe(true);
+    expect(reader.place.page()).toBe(5);
+    expect(reader.scrollTop).toBe(4 * (1600 + SPACE) + SPACE + 400);
+    // Who waits for the reader to move sees that they were moved.
+    expect(reader.place.isUnmoved(mark)).toBe(false);
+  });
+
+  it('are the same place when the window cannot tell them apart', () => {
+    const reader = new Reader(pages(1, LANDSCAPE));
+    const mark = reader.place.mark();
+    reader.goTo(1, 0.5);
+    expect(reader.place.isUnmoved(mark)).toBe(false);
+    expect(reader.place.isAt(mark)).toBe(true);
+  });
+
+  it('do not lose the return to a scroll that comes before the render', () => {
+    const reader = new Reader(pages(20));
+    const mark = reader.place.mark();
+    reader.goTo(9);
+    reader.place.returnTo(mark);
+    reader.scrollUnseen(300);
+    reader.place.scrolled(300);
+    reader.render();
+    expect(reader.scrollTop).toBe(0);
+  });
+});

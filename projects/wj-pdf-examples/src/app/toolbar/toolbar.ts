@@ -30,6 +30,7 @@ export class Toolbar {
   protected readonly tab = signal<WjPdfSidePanelTab>('thumbnails');
   protected readonly commands = signal<Required<WjPdfCommands>>({
     sidePanel: true,
+    back: true,
     search: true,
     page: true,
     zoom: true,
@@ -43,6 +44,7 @@ export class Toolbar {
   });
   protected readonly choices: readonly { command: keyof WjPdfCommands; name: string }[] = [
     { command: 'sidePanel', name: 'Side panel' },
+    { command: 'back', name: 'Go back' },
     { command: 'search', name: 'Search' },
     { command: 'page', name: 'Page' },
     { command: 'zoom', name: 'Zoom' },

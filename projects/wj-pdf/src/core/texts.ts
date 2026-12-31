@@ -16,6 +16,8 @@ export interface WjPdfTexts {
   readonly zoomIn: string;
   /** The name of the list of zooms. */
   readonly zoom: string;
+  /** The width of the page, but never too large. */
+  readonly automaticZoom: string;
   readonly pageWidth: string;
   readonly pageFit: string;
   readonly rotateClockwise: string;
@@ -35,6 +37,8 @@ export interface WjPdfTexts {
   readonly openFile: string;
   /** What the file says of itself: the entry of the menu, and the name of its window. */
   readonly properties: string;
+  /** To the place before a jump. */
+  readonly goBack: string;
   readonly closeProperties: string;
   readonly fileTitle: string;
   readonly fileAuthor: string;
@@ -328,6 +332,7 @@ const english = (): WjPdfTexts => ({
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
   zoom: 'Zoom',
+  automaticZoom: 'Automatic',
   pageWidth: 'Page width',
   pageFit: 'Whole page',
   rotateClockwise: 'Rotate clockwise',
@@ -388,6 +393,7 @@ const english = (): WjPdfTexts => ({
   placeSignature: 'Add',
   cancel: 'Cancel',
   properties: 'Document properties',
+  goBack: 'Go back',
   closeProperties: 'Close',
   fileTitle: 'Title',
   fileAuthor: 'Author',

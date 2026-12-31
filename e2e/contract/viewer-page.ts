@@ -5,6 +5,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type {
   HostCommands,
+  HostDefaults,
   HostInputs,
   HostNote,
   HostPlace,
@@ -21,6 +22,8 @@ export const ENCRYPTED = '/fixtures/encrypted.pdf';
 export const TEXT = '/fixtures/text.pdf';
 export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
+/** With addresses in its text: see addresses-source.mjs. */
+export const ADDRESSES = '/fixtures/addresses.pdf';
 export const SEARCH = '/fixtures/search.pdf';
 export const OUTLINE = '/fixtures/outline.pdf';
 /** It says all of itself: see details-source.mjs. */
@@ -90,8 +93,7 @@ export interface AppOptions {
   readonly renderWorker?: boolean;
   readonly texts?: 'it';
   readonly commands?: HostCommands;
-  /** Those of all the viewers. */
-  readonly printOptions?: HostPrintOptions;
+  readonly defaults?: HostDefaults;
   /** Whether the policy of the app allows the pictures made by code. */
   readonly blob?: boolean;
 }
@@ -144,14 +146,14 @@ export class ViewerPage {
     renderWorker = true,
     texts,
     commands = {},
-    printOptions = {},
+    defaults = {},
     blob = true,
   }: AppOptions = {}) {
     const address = new URLSearchParams({
       renderWorker: String(renderWorker),
       texts: texts ?? '',
       commands: JSON.stringify(commands),
-      printOptions: JSON.stringify(printOptions),
+      defaults: JSON.stringify(defaults),
       blob: String(blob),
     });
     const response = await this.page.goto(`/?${address}`);
@@ -183,11 +185,16 @@ export class ViewerPage {
     return this.page.evaluate(() => window.host.get());
   }
 
-  goTo(page: number, position?: number): Promise<void> {
-    return this.page.evaluate(([to, part]) => window.host.goTo(to, part), [
+  goTo(page: number, position?: number, options?: { remember?: boolean }): Promise<void> {
+    return this.page.evaluate(([to, part, more]) => window.host.goTo(to, part, more), [
       page,
       position,
+      options,
     ] as const);
+  }
+
+  back(): Promise<boolean> {
+    return this.page.evaluate(() => window.host.back());
   }
 
   selectAll(): Promise<void> {

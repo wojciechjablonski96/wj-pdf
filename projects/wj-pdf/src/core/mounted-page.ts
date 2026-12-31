@@ -3,13 +3,14 @@ import type { PDFDocumentProxy, PDFPageProxy, TextLayer } from 'pdfjs-dist';
 import type { Target } from './destinations';
 import type { LayersLook } from './file-layers';
 import type { Size } from './layout';
-import { showLinks } from './links';
+import { showLinks, type PageLinks } from './links';
 import { PageCanvas } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { Signal } from './signals';
 import { StructureLayer } from './structure-layer';
 import { showText } from './text-layer';
+import { TextLinks } from './text-links';
 import { startTimeLimit, TIME_LIMIT } from './time-limit';
 import type { Watch } from './watch';
 
@@ -27,6 +28,8 @@ export interface MountOptions {
   readonly layers: Signal<LayersLook | null>;
   /** Whether the page is near the window. If not, a selection keeps it, and only its text is needed. */
   readonly isNear: Signal<boolean>;
+  /** Whether the addresses written in the text are links. Never while the pages have no size. */
+  readonly textLinks: Signal<boolean>;
   readonly watch: Watch;
   /**
    * Whether the document is still the open one. Closing it rejects the pages that wait, before
@@ -59,6 +62,8 @@ export interface MountOptions {
   readonly showNotes?: (sheet: HTMLElement, page: PDFPageProxy) => () => void;
   /** The page stays, and its links have left the DOM. */
   readonly linksRemoved: () => void;
+  /** The page stays near, and a link that had the focus has left the DOM. */
+  readonly focusLost: () => void;
   /** A drawing has ended, well or badly. */
   readonly ended?: () => void;
   /** In milliseconds: for the page to arrive, for each drawing, for the text, and for the links. */
@@ -137,6 +142,7 @@ export function mountPage(
       warn: options.structureWarn,
       timeLimit,
     });
+    const textLinks = new TextLinks(sheet, options.focusLost);
     let isTextStarted = false;
     const startText = () => {
       isTextStarted = true;
@@ -145,6 +151,7 @@ export function mountPage(
         shown: (text) => {
           const gone = options.textShown?.(text.container);
           structure.addText(text);
+          textLinks.setText(text);
           return () => gone?.();
         },
         failed: (cause) => {
@@ -156,14 +163,17 @@ export function mountPage(
       });
     };
     let removeText: (() => void) | null = null;
-    let removeLinks: (() => void) | null = null;
+    let links: PageLinks | null = null;
     let removeNotes: (() => void) | undefined;
     const startLinks = () =>
       showLinks(document, page, sheet, {
         follow: options.follow,
         linkToPage: options.linkToPage,
         warn: options.linksWarn,
-        shown: (links) => structure.addLinks(links),
+        shown: (elements) => {
+          structure.addLinks(elements);
+          textLinks.setLinks(links);
+        },
         isOpen,
         timeLimit,
       });
@@ -178,7 +188,7 @@ export function mountPage(
         removeText?.();
         removeText = startText().cancel;
       }
-      removeLinks ??= startLinks();
+      links ??= startLinks();
       removeNotes ??= options.showNotes?.(sheet, page);
     };
     const inView = (isInView: boolean) => change({ isInView });
@@ -189,14 +199,20 @@ export function mountPage(
       inView,
       timeLimit,
     });
-    const wanted = () => ({ isNear: isNear(), scale: scale(), layers: layers() });
+    const wanted = () => ({
+      isNear: isNear(),
+      scale: scale(),
+      layers: layers(),
+      isLinked: options.textLinks(),
+    });
     const stopWatch = watch(wanted, (now) => {
       if (!now.isNear) {
         canvas.destroy();
         // Only for the pages near the window: `Tab` goes to each link.
-        if (removeLinks) {
-          removeLinks();
-          removeLinks = null;
+        if (links) {
+          links.remove();
+          links = null;
+          textLinks.setLinks(null);
           structure.removeLinks();
           options.linksRemoved();
         }
@@ -204,6 +220,7 @@ export function mountPage(
         arrived();
         return;
       }
+      textLinks.setWanted(now.isLinked);
       // Again after a failure: of a drawing, or of a page that came after its time limit.
       change({ isExpected: true });
       if (!now.layers) {
@@ -218,7 +235,8 @@ export function mountPage(
     release = () => {
       stopWatch();
       removeText?.();
-      removeLinks?.();
+      links?.remove();
+      textLinks.setLinks(null);
       removeNotes?.();
       structure.remove();
       canvas.destroy();

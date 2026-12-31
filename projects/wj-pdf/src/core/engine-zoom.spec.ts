@@ -351,6 +351,22 @@ describe('Engine, page fit', () => {
     expect(host.told('pageChanged')).toEqual([]);
   });
 
+  it('follows the width when it is automatic, but not over 125 %', async () => {
+    const host = await opened({ zoom: 'page-width' });
+    host.resize(400, 700);
+    await settled(host);
+    const narrow = host.engine.effectiveZoom();
+    expect(narrow).toBeLessThan(1.25);
+    host.give({ zoom: 'auto' });
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBe(narrow);
+    host.resize(1900, 700);
+    await settled(host);
+    expect(host.engine.effectiveZoom()).toBe(1.25);
+    wheel(host);
+    expect(host.engine.effectiveZoom()).toBeCloseTo(1.25 * STEP, 10);
+  });
+
   it('gives a number to Ctrl and the wheel', async () => {
     const host = await opened({ zoom: 'page-fit' });
     const before = host.engine.effectiveZoom();

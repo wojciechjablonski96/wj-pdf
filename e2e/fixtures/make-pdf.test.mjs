@@ -8,6 +8,7 @@ import { DETAILS } from './details-source.mjs';
 import { FILE } from './file-source.mjs';
 import { ENTRIES } from './outline-source.mjs';
 import {
+  addressPages,
   brokenPages,
   detailedPages,
   filePages,
@@ -48,6 +49,14 @@ test('the document of links has the good and the bad ones on its first page, and
   assert.equal(linksOf(pages[1]), 30);
   assert.equal(pages[4].getRotation().angle, 90);
   assert.equal(pages[5].getCropBox().height, 642);
+});
+
+test('the document of the addresses has one link of the author, and a page that is turned', async () => {
+  const pages = (await PDFDocument.load(await addressPages())).getPages();
+
+  assert.equal(pages.length, 3);
+  assert.equal(pages[0].node.lookup(PDFName.of('Annots')).size(), 1);
+  assert.equal(pages[1].getRotation().angle, 90);
 });
 
 test('the document of the layers has three of them, and two files in it', async () => {

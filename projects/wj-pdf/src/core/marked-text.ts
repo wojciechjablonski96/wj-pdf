@@ -106,12 +106,14 @@ export class PageMarks {
 /**
  * The text of a page, without the marks of the file, which go in `marks`. The layer and the search both
  * read it from here, so that their pieces are the same (D6). The signal stops it: `TextLayer.cancel()`
- * throws where nobody can catch it, when a part of the text has just arrived.
+ * throws where nobody can catch it, when a part of the text has just arrived. `pieces` gets what the
+ * stream gives, for who does not read it.
  */
 export function streamText(
   page: PDFPageProxy,
   signal: AbortSignal,
   marks = new PageMarks(),
+  pieces?: TextItem[],
 ): ReadableStream<TextContent> {
   const source: ReadableStream<TextContent> = page.streamTextContent({
     includeMarkedContent: true,
@@ -120,7 +122,9 @@ export function streamText(
     // Also a part with nothing left: a style is sent once, with the first text that has it.
     transform: (part, controller) => {
       marks.lang ??= part.lang;
-      controller.enqueue({ ...part, items: marks.read(part.items) });
+      const items = marks.read(part.items);
+      items.forEach((piece) => pieces?.push(piece));
+      controller.enqueue({ ...part, items });
     },
   });
   return source.pipeThrough(withoutMarks, { signal });

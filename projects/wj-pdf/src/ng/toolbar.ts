@@ -146,6 +146,8 @@ export class WjPdfToolbar {
     return openFile || print || download || fullscreen || properties;
   });
   /** @internal */
+  protected readonly hasPlaceCommands = computed(() => this.shown().back || this.shown().page);
+  /** @internal */
   protected readonly hasFileButtons = computed(() => {
     const { print, download, fullscreen } = this.shown();
     return print || download || fullscreen;

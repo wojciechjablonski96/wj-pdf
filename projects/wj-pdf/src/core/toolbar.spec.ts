@@ -21,6 +21,8 @@ class FakeViewer {
   });
   readonly rotation = signal<WjPdfRotation>(0);
   readonly downloading = signal(false);
+  readonly canGoBack = signal(false);
+  readonly back = vi.fn(() => true);
   readonly visited: number[] = [];
   /** What it was asked to download, with which name. */
   readonly downloads: [name: string | undefined, notes: boolean | undefined][] = [];
@@ -245,6 +247,22 @@ describe('Toolbar, the zoom', () => {
     expect(viewer.zoom()).toBe(0.75);
     toolbar.takeZoom('page-width');
     expect(viewer.zoom()).toBe('page-width');
+    toolbar.takeZoom('auto');
+    expect(viewer.zoom()).toBe('auto');
+    expect([toolbar.zoomEntry(), toolbar.otherZoom()]).toEqual(['auto', null]);
+  });
+});
+
+describe('Toolbar, the way back', () => {
+  it('is that of the viewer, and off while there is none', () => {
+    const { viewer, toolbar } = toolbarOf();
+    expect([toolbar.canReturn(), toolbar.return()]).toEqual([false, false]);
+    expect(viewer.back).not.toHaveBeenCalled();
+    viewer.canGoBack.set(true);
+    expect([toolbar.canReturn(), toolbar.return()]).toEqual([true, true]);
+    expect(viewer.back).toHaveBeenCalledOnce();
+    // It is not the page before.
+    expect(viewer.visited).toEqual([]);
   });
 });
 

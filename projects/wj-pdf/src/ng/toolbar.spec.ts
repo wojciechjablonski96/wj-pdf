@@ -404,6 +404,19 @@ describe('WjPdfToolbar, its menu', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('brings back to the place before a jump, and says when there is none', async () => {
+    const { app, fixture, bar } = await opened();
+    expect(bar.isOff('Go back')).toBe(true);
+    app.viewer().goTo(9, 0, { remember: true });
+    await fixture.whenStable();
+    expect(app.viewer().page()).toBe(9);
+    await bar.press('More commands');
+    await bar.press('Go back');
+    expect(app.viewer().page()).toBe(1);
+    expect(isOpen(bar.menu)).toBe(false);
+    expect(bar.isOff('Go back')).toBe(true);
+  });
+
   it('stays open after a turn', async () => {
     const { bar } = await opened();
     await bar.press('More commands');
@@ -568,7 +581,7 @@ describe('WjPdfToolbar, what the app decides', () => {
   const PAGE = ['Previous page', 'Next page', 'Page'];
   const FIND = 'Find';
   const ZOOM = ['Zoom out', 'Zoom in', 'Zoom'];
-  const ENDS = ['First page', 'Last page'];
+  const ENDS = ['Go back', 'First page', 'Last page'];
   const TURNS = ['Rotate clockwise', 'Rotate counterclockwise'];
   const ABOUT = 'Document properties';
 
@@ -592,7 +605,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(2);
-    expect(await shown({ search: false, page: false })).toEqual([
+    expect(await shown({ search: false, page: false, back: false })).toEqual([
       ...ZOOM,
       ...WITH_MENU,
       'Print',
@@ -601,7 +614,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false, rotation: false })).toEqual([
+    expect(await shown({ page: false, back: false, rotation: false })).toEqual([
       FIND,
       ...ZOOM,
       ...WITH_MENU,
@@ -610,7 +623,8 @@ describe('WjPdfToolbar, what the app decides', () => {
       ABOUT,
     ]);
     expect(lines()).toBe(0);
-    expect(await shown({ page: false, print: false, download: false, openFile: true })).toEqual([
+    const noPage = { page: false, back: false, print: false, download: false };
+    expect(await shown({ ...noPage, openFile: true })).toEqual([
       FIND,
       ...ZOOM,
       'More commands',
@@ -626,7 +640,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...ENDS,
     ]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false, rotation: false, download: false })).toEqual([
+    expect(await shown({ page: false, back: false, rotation: false, download: false })).toEqual([
       FIND,
       ...ZOOM,
       'Print',
@@ -639,6 +653,7 @@ describe('WjPdfToolbar, what the app decides', () => {
     const none = {
       search: false,
       page: false,
+      back: false,
       rotation: false,
       print: false,
       download: false,
@@ -646,12 +661,14 @@ describe('WjPdfToolbar, what the app decides', () => {
     };
     expect(await shown(none)).toEqual(ZOOM);
     expect(bar.menu).toBeNull();
+    // One entry is enough for the menu.
+    expect(await shown({ ...none, back: true })).toEqual([...ZOOM, 'More commands', 'Go back']);
     expect(await shown({ ...none, zoom: false })).toEqual([]);
     expect(bar.element.getBoundingClientRect().height).toBe(44);
   });
 
   it('asks the whole app for what the toolbar does not say', async () => {
-    const commands = { page: false, zoom: false, print: false, download: false };
+    const commands = { page: false, back: false, zoom: false, print: false, download: false };
     const { bar } = await opened(
       (app) => app.commands.set({ zoom: true }),
       provideWjPdf({ assets: ASSETS, commands }),
@@ -687,6 +704,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       'Stampa',
       'Scarica',
       'Proprietà del documento',
+      'Torna indietro',
       'Prima pagina',
       'Ultima pagina',
     ]);

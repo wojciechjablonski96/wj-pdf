@@ -145,6 +145,19 @@ describe('FocusKeeper', () => {
     expect(scroller.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('knows whether the focus is in a page, also when what had it has just left', () => {
+    const { host, link } = addPage(0);
+    expect(keeper.isInPage()).toBe(false);
+    link.focus();
+    expect(keeper.isInPage()).toBe(true);
+    link.remove();
+    expect(keeper.isInPage()).toBe(true);
+    keeper.check();
+    expect(document.activeElement).toBe(scroller);
+    expect(keeper.isInPage()).toBe(false);
+    host.remove();
+  });
+
   it('gives the focus to the scroller when a page leaves with it', () => {
     const { host } = addPage(0);
     keeper.give(0);

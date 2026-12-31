@@ -5,6 +5,7 @@ const USUAL = {
   sidePanel: false,
   search: true,
   page: true,
+  back: true,
   zoom: true,
   rotation: true,
   notes: false,
@@ -38,6 +39,7 @@ describe('shownCommands', () => {
       sidePanel: true,
       search: false,
       page: true,
+      back: true,
       zoom: false,
       rotation: false,
       notes: true,
@@ -54,6 +56,7 @@ describe('shownCommands', () => {
     expect(shownCommands(empty, { page: false, zoom: false })).toEqual({
       ...USUAL,
       page: false,
+      back: true,
       zoom: false,
     });
   });

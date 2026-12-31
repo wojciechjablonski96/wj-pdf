@@ -28,6 +28,11 @@ export class FocusKeeper {
     scroller.addEventListener('focusout', () => this.lost(), { signal });
   }
 
+  /** Whether the focus is in a page, also when what had it has just left the DOM. */
+  isInPage(): boolean {
+    return !!this.focused;
+  }
+
   /** The reader has followed a link in a page: the focus goes where they are now. */
   give(index: number): void {
     this.expected = index;

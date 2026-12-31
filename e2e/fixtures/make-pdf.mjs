@@ -17,6 +17,7 @@ import {
   rgb,
 } from 'pdf-lib';
 
+import { ADDRESS_LINES, AUTHOR_LINK, TURNED_ADDRESS } from './addresses-source.mjs';
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
 import { DETAILS } from './details-source.mjs';
 import { FILE } from './file-source.mjs';
@@ -289,6 +290,33 @@ export async function searchPages() {
   return document.save();
 }
 
+/**
+ * Three pages with addresses in their text, which are in addresses-source.mjs. Only one of them has a
+ * link of the author.
+ */
+export async function addressPages() {
+  const document = await PDFDocument.create();
+  const { context } = document;
+  const font = await document.embedFont(StandardFonts.TimesRoman);
+  const pages = Array.from({ length: 3 }, () => document.addPage(A4));
+  const write = (page, text, x, y, more) => page.drawText(text, { x, y, size: 12, font, ...more });
+  ADDRESS_LINES.forEach((line, index) => write(pages[0], line, 40, 780 - index * 20));
+  const [y, width] = [500, font.widthOfTextAtSize(AUTHOR_LINK.written, 12)];
+  write(pages[0], AUTHOR_LINK.written, 40, y);
+  const link = {
+    Type: 'Annot',
+    Subtype: 'Link',
+    Border: [0, 0, 0],
+    Rect: [40, y - 3, 40 + width, y + 10],
+    A: { S: 'URI', URI: PDFString.of(AUTHOR_LINK.href) },
+  };
+  pages[0].node.set(PDFName.of('Annots'), context.obj([context.register(context.obj(link))]));
+  pages[1].setRotation(degrees(90));
+  write(pages[1], TURNED_ADDRESS, 300, 300, { rotate: degrees(90) });
+  write(pages[2], 'No address here.', 40, 780);
+  return document.save();
+}
+
 /** 40 pages, one turned by the file, and the outline that is in outline-source.mjs. */
 export async function outlinePages() {
   const document = await PDFDocument.create();
@@ -428,6 +456,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('broken.pdf', FOLDER), await brokenPages());
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
   writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
+  writeFileSync(new URL('addresses.pdf', FOLDER), await addressPages());
   writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
   writeFileSync(new URL('outline.pdf', FOLDER), await outlinePages());
   writeFileSync(new URL('details.pdf', FOLDER), await detailedPages());

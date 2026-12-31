@@ -12,6 +12,8 @@ export interface WjPdfCommands {
   readonly search?: boolean;
   /** Previous, next, first and last page, the page field and the number of pages. On by default. */
   readonly page?: boolean;
+  /** Back to the place before a jump, such as that of a link, in the menu. On by default. */
+  readonly back?: boolean;
   /** Smaller, larger and the list of zooms. On by default. */
   readonly zoom?: boolean;
   /** The two turns. On by default. */
@@ -39,6 +41,7 @@ const DEFAULTS: ShownCommands = {
   sidePanel: false,
   search: true,
   page: true,
+  back: true,
   zoom: true,
   rotation: true,
   notes: false,
@@ -59,6 +62,7 @@ export function shownCommands(
     sidePanel: isShown('sidePanel'),
     search: isShown('search'),
     page: isShown('page'),
+    back: isShown('back'),
     zoom: isShown('zoom'),
     rotation: isShown('rotation'),
     notes: isShown('notes'),

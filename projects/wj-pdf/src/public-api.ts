@@ -1,6 +1,13 @@
 export type { WjPdfCommands } from './core/commands';
 export type { WjPdfConfig, WjPdfDefaults } from './core/config';
-export type { WjPdfLoaded, WjPdfPageFailed, WjPdfPageSize, WjPdfZoom } from './core/engine';
+export type {
+  WjPdfGoToOptions,
+  WjPdfLoaded,
+  WjPdfPageFailed,
+  WjPdfPageSize,
+  WjPdfPlace,
+  WjPdfZoom,
+} from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
 export type { WjPdfAttachment } from './core/attachments';
 export type { WjPdfFileLayer, WjPdfFileLayerEntry, WjPdfFileLayerGroup } from './core/file-layers';
