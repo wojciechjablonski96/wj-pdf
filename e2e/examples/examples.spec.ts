@@ -91,11 +91,13 @@ test('toolbar: opens a file of the reader, and says when it cannot', async ({ ex
 test('layout: a book, one page, and a grid', async ({ example, page }) => {
   await example.open('layout');
   await example.expectPage(COVER);
-  const left = async () => {
-    const boxes = await page.locator('.wj-pdf-page').all();
-    const places = await Promise.all(boxes.map((box) => box.boundingBox()));
-    return new Set(places.map((place) => Math.round(place?.x ?? 0))).size;
-  };
+  // All in one go: a page can leave while they are measured one by one.
+  const left = () =>
+    page
+      .locator('.wj-pdf-page')
+      .evaluateAll(
+        (pages) => new Set(pages.map((box) => Math.round(box.getBoundingClientRect().x))).size,
+      );
   // The cover is in the middle, and the pages of a pair are on its sides.
   await expect.poll(left).toBe(3);
   await example.button('Next').click();

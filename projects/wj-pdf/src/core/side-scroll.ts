@@ -3,7 +3,18 @@ import type { PagePart } from './page-text';
 import type { Place } from './place';
 
 /** Where to go, and where the reader was when it was asked. */
-interface Aim {
+type Aim = PageAim | BackAim;
+
+/** To the side that the reader saw before. */
+interface BackAim {
+  /** The scroll position at a scale of 1. */
+  readonly back: number;
+  readonly mark: unknown;
+  readonly left: number;
+}
+
+interface PageAim {
+  readonly back?: undefined;
   /** The page, from 0. */
   readonly index: number;
   /** `null` for the start of the page. */
@@ -37,8 +48,23 @@ export class SideScroll {
     this.aim = { index, part, mark: this.place.mark(), left: scroller.scrollLeft };
   }
 
+  /**
+   * Goes back to a scroll position, given at a scale of 1, as soon as the pages and the window are large
+   * enough for it.
+   */
+  returnTo(scroller: HTMLElement, back: number): void {
+    this.aim = { back, mark: this.place.mark(), left: scroller.scrollLeft };
+  }
+
   forget(): void {
     this.aim = null;
+  }
+
+  /** Another zoom: what could not be reached before is not to be reached any more. */
+  forgetReturn(): void {
+    if (this.aim?.back !== undefined) {
+      this.aim = null;
+    }
   }
 
   apply(scroller: HTMLElement, layout: Layout): void {
@@ -50,19 +76,35 @@ export class SideScroll {
     // A page that goes away can make the content narrower: that is not the reader.
     const isEnd = scrollWidth - clientWidth - scrollLeft < 1;
     const isMoved = scrollLeft !== aim.left && !isEnd;
-    const host = [...this.hosts].find(([, index]) => index === aim.index)?.[0];
     if (isMoved || this.place.mark() !== aim.mark) {
       this.forget();
-    } else if (host && clientWidth > 0) {
-      const isTurned = layout.only !== null && layout.only !== this.shown;
-      this.shown = layout.only;
-      this.forget();
-      const left = aim.part
-        ? leftOf(scroller, host, aim.part)
-        : startOf(scroller, host, layout, aim, isTurned);
-      if (left !== null) {
-        scroller.scrollTo({ left, behavior: 'instant' });
-      }
+    } else if (aim.back !== undefined) {
+      this.goBack(scroller, layout, aim);
+    } else {
+      this.goToPage(scroller, layout, aim);
+    }
+  }
+
+  private goBack(scroller: HTMLElement, layout: Layout, aim: BackAim): void {
+    const left = aim.back * layout.scale;
+    scroller.scrollTo({ left, behavior: 'instant' });
+    const { scrollLeft } = scroller;
+    this.aim = Math.abs(scrollLeft - left) < 1 ? null : { ...aim, left: scrollLeft };
+  }
+
+  private goToPage(scroller: HTMLElement, layout: Layout, aim: PageAim): void {
+    const host = [...this.hosts].find(([, index]) => index === aim.index)?.[0];
+    if (!host || scroller.clientWidth === 0) {
+      return;
+    }
+    const isTurned = layout.only !== null && layout.only !== this.shown;
+    this.shown = layout.only;
+    this.forget();
+    const left = aim.part
+      ? leftOf(scroller, host, aim.part)
+      : startOf(scroller, host, layout, aim, isTurned);
+    if (left !== null) {
+      scroller.scrollTo({ left, behavior: 'instant' });
     }
   }
 }
@@ -83,7 +125,7 @@ function startOf(
   { scrollLeft, clientWidth }: HTMLElement,
   { offsetLeft, offsetWidth }: HTMLElement,
   layout: Layout,
-  { index }: Aim,
+  { index }: PageAim,
   isTurned: boolean,
 ): number | null {
   if (index >= pageCount(layout)) {

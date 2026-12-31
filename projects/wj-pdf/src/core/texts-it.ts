@@ -20,6 +20,8 @@ export const WJ_PDF_IT: WjPdfTexts = {
   rotateCounterclockwise: 'Ruota in senso antiorario',
   enterFullscreen: 'Schermo intero',
   exitFullscreen: 'Esci da schermo intero',
+  present: 'Presenta',
+  endPresentation: 'Termina la presentazione',
   print: 'Stampa',
   printing: (page, count) => `Preparo la pagina ${page} di ${count}`,
   printReady: 'Le pagine sono pronte per la stampa',

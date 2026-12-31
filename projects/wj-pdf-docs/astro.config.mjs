@@ -39,6 +39,7 @@ export default defineConfig({
           label: 'Reading',
           items: [
             'reading/page-and-zoom',
+            'reading/presentation',
             'reading/search',
             'reading/outline',
             'reading/thumbnails',

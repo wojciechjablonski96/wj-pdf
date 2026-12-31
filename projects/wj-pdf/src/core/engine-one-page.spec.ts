@@ -167,6 +167,21 @@ describe('Engine, one page at a time', () => {
 });
 
 describe('Engine, what a turn tells', () => {
+  it('has taken the key when the app around the pages hears of it', async () => {
+    const host = new EngineHost();
+    hosts.push(host);
+    const taken: boolean[] = [];
+    // As in a template, before the pages are there.
+    host.viewer.addEventListener('keydown', (event) => taken.push(event.defaultPrevented));
+    host.give({ src: FIFTY, scroll: 'page', zoom: 1 });
+    host.mount();
+    await host.until(() => expect(host.engine.status()).toBe('ready'));
+    await settled(host);
+    const key = { key: 'ArrowRight', bubbles: true, cancelable: true };
+    host.scroller.dispatchEvent(new KeyboardEvent('keydown', key));
+    expect(taken).toEqual([true]);
+  });
+
   it('says which pages the reader sees, but not at the start', async () => {
     const host = await opened({ spread: 'even', zoom: 0.5 });
     expect(host.engine.turned()).toEqual({ first: 0, end: 0 });

@@ -71,7 +71,7 @@ function injectConfig(): LoaderConfig {
   // The styles are shared with the viewers of the other frameworks, and use class names only.
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'wj-pdf-viewer' },
+  host: { class: 'wj-pdf-viewer', '[class.wj-pdf-presenting]': 'engine.presenting()' },
 })
 export class WjPdfViewer {
   private readonly defaults = injectDefaults();
@@ -207,6 +207,17 @@ export class WjPdfViewer {
   readonly downloading: Signal<boolean> = this.engine.downloading;
   /** How many pages are ready for the print window, or `null` when none is being prepared. */
   readonly printing: Signal<WjPdfPrintProgress | null> = this.engine.printing;
+  /**
+   * Whether the pages are on the whole screen, one at a time. Meanwhile `page`, `place` and
+   * `effectiveZoom` are of what is on the screen: do not save them. The scroll and the zoom of the reader
+   * stay as they are.
+   */
+  readonly presenting: Signal<boolean> = this.engine.presenting;
+  /**
+   * Whether the browser has the whole screen for the viewer: an iPhone does not. `false` until the viewer
+   * is in the page.
+   */
+  readonly canPresent: Signal<boolean> = this.engine.canPresent;
   /** Whether the focus is in the viewer, for the keys of the app. */
   readonly focused: Signal<boolean> = this.engine.focused;
   /** What the file says of itself. `null` until it is read, just after the first page, as the next three. */
@@ -241,6 +252,7 @@ export class WjPdfViewer {
   constructor() {
     const { engine } = this;
     const destroyRef = inject(DestroyRef);
+    const { nativeElement } = inject<ElementRef<HTMLElement>>(ElementRef);
     effect(() =>
       engine.update({
         src: this.src(),
@@ -264,7 +276,9 @@ export class WjPdfViewer {
       }),
     );
     // Neither of these runs on the server.
-    afterNextRender(() => destroyRef.onDestroy(engine.attach(this.scroller().nativeElement)));
+    afterNextRender(() =>
+      destroyRef.onDestroy(engine.attach(this.scroller().nativeElement, nativeElement)),
+    );
     afterRenderEffect(() => {
       engine.contentHeight();
       engine.pages();
@@ -384,6 +398,20 @@ export class WjPdfViewer {
    */
   print(options?: WjPdfPrintOptions): Promise<boolean> {
     return this.engine.print(options);
+  }
+
+  /**
+   * Shows the pages on the whole screen, one at a time: call it when the reader presses something, or the
+   * browser refuses. Resolves to whether it does: `false` when the browser does not allow it, or there is no
+   * document. At the end the reader is back where they were.
+   */
+  present(): Promise<boolean> {
+    return this.engine.present();
+  }
+
+  /** Ends the presentation, if any, as the reader does with `Escape`. */
+  stopPresenting(): void {
+    this.engine.stopPresenting();
   }
 
   /** Stops the print that is being prepared, if any. Nothing can close the print window. */

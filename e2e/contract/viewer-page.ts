@@ -205,6 +205,14 @@ export class ViewerPage {
     return this.page.evaluate(() => window.host.goToPrevious());
   }
 
+  present(): Promise<boolean> {
+    return this.page.evaluate(() => window.host.present());
+  }
+
+  stopPresenting(): Promise<void> {
+    return this.page.evaluate(() => window.host.stopPresenting());
+  }
+
   selectAll(): Promise<void> {
     return this.page.evaluate(() => window.host.selectAll());
   }

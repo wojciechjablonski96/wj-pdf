@@ -40,7 +40,17 @@ Measured with the second pull request, in Chromium: a document of 2,000 pages of
 
 At 10 % all the pages are drawn after about three seconds.
 
-Not measured: the end of a gesture of the wheel (L9), what a browser does with a whole screen inside another (L12), and the presentation on Android. Each is tried at the start of its pull request.
+The whole screen, in Chromium and in Edge with its window:
+
+- An element inside the one on the whole screen can go over it. `exitFullscreen()` goes back by one, and `Escape` leaves all of them.
+- Asking for the element that is already there succeeds, also without a gesture of the reader.
+- `exitFullscreen()` while an element is on its way is refused, and the element enters afterwards. So a presentation that was stopped on its way leaves after it has entered.
+- `exitFullscreen()` and then `requestFullscreen()` at once: the element is there at the end.
+- An element taken out of the page on its way does not enter, and the promise is rejected.
+- The promise can come just before `fullscreenchange`, with `fullscreenElement` already right.
+- The border of the element stays, and the focus stays on the button that was pressed: the viewer changes both.
+
+Not measured: the wheel of a real touchpad and a real finger (L9), and the presentation on Android.
 
 ## The API
 
@@ -159,7 +169,7 @@ A page can be shorter than its neighbour, and the edge can be below its end. The
 
 **L14. What moves it.** The keys, the wheel and the finger of L9; the up and down arrows turn too, because the whole band is always seen. A click of the main button goes on by one band. These keep their click: a link, a note with its frame and its bar, a field, a tool for notes in hand, the end of a drag that selected text, and an event with `defaultPrevented`. On the last band a click does nothing: a black end or the way out would surprise. The hand tool is off, since there is nothing to move, and takes no click.
 
-Who uses a screen reader, whose keys never reach the page, has three buttons at the start of the viewer: previous, next, end. They are seen only when they have the focus, and only here: in the scroll `page` the toolbar or the app has them.
+Who uses a screen reader, whose keys never reach the page, has three buttons at the start of the viewer: previous, next, end. `Tab` never goes to the app behind the black: Chromium leaves it out by itself (measured), and the viewer sees to it in the others. They are seen only when they have the focus, and only here: in the scroll `page` the toolbar or the app has them.
 
 **L15. In the toolbar.** Two lists in the menu, "Scroll" and "Pages side by side", with the names of the values, and the entry "Present", only where the browser can. Lists, and not seven buttons: the menu has already ten entries. New texts, in English and Italian, also for "pages 2 and 3 of 10".
 

@@ -122,7 +122,7 @@ test('a click in the page field selects it, to write over it', async ({ page, vi
 });
 
 test('the app decides the texts and the commands', async ({ page, viewer }) => {
-  await viewer.start({ texts: 'it', commands: { rotation: false, zoom: false } });
+  await viewer.start({ texts: 'it', commands: { rotation: false, zoom: false, present: false } });
   await viewer.read({ src: SMALL, toolbar: true, commands: { zoom: true } });
   const toolbar = page.locator('.wj-pdf-toolbar');
   await expect(toolbar).toContainText('di 3');

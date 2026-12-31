@@ -12,6 +12,7 @@ const USUAL = {
   pointerTool: true,
   notes: false,
   fullscreen: true,
+  present: true,
   print: true,
   download: true,
   properties: true,
@@ -37,6 +38,7 @@ describe('shownCommands', () => {
         download: false,
         properties: false,
         fullscreen: false,
+        present: false,
       },
     );
     expect(shown).toEqual({
@@ -50,6 +52,7 @@ describe('shownCommands', () => {
       pointerTool: false,
       notes: true,
       fullscreen: false,
+      present: false,
       print: false,
       download: false,
       properties: false,

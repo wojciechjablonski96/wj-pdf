@@ -36,6 +36,7 @@ import {
   GAP,
   mountedPages,
   pageFitScale,
+  wholeScale,
   pageHeight,
   pageCount,
   pageLeft,
@@ -81,6 +82,8 @@ import { Outline } from './outline';
 import { Part } from './part';
 import { Place, type Anchor } from './place';
 import { Places } from './places';
+import { keepTab } from './keep-tab';
+import { Presentation } from './presentation';
 import {
   pagesToPrint,
   Print,
@@ -243,7 +246,11 @@ function isIn({ first, end }: PageRange, index: number): boolean {
  */
 export class Engine {
   private readonly loader: Loader;
-  private readonly zoom = signal<WjPdfZoom>(1);
+  private readonly chosenZoom = signal<WjPdfZoom>(1);
+  private readonly chosenScroll = signal<WjPdfScroll>('vertical');
+  /** The two in use: the presentation has its own, and leaves those of the reader as they are. */
+  private readonly zoom = computed(() => (this.presentation.on() ? 'page-fit' : this.chosenZoom()));
+  private readonly scroll = computed(() => (this.presentation.on() ? 'page' : this.chosenScroll()));
   /** The inside of the scroller. The width stays when the viewer is hidden, the height is then 0. */
   private readonly windowWidth = signal(0);
   private readonly windowHeight = signal(0);
@@ -255,7 +262,6 @@ export class Engine {
   /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
   private readonly fullHeight = signal(0);
   private readonly turn = signal<WjPdfRotation>(0);
-  private readonly scroll = signal<WjPdfScroll>('vertical');
   private readonly spread = signal<WjPdfSpread>('none');
   /** The spread in use: in the wrapped scroll the width decides which pages are side by side. */
   private readonly pairs = computed(() => (this.scroll() === 'wrapped' ? 'none' : this.spread()));
@@ -284,6 +290,8 @@ export class Engine {
   private scroller: HTMLElement | null = null;
   private focus: FocusKeeper | null = null;
   private closeDocument: () => void = () => undefined;
+  /** Where the presentation goes back to, with the side at a zoom of 1. `null` when that was in another document. */
+  private before: { readonly place: Anchor; readonly left: number } | null = null;
 
   private readonly ready: Signal<ReadyState | null> = computed(() => {
     const state = this.loader.state();
@@ -307,6 +315,18 @@ export class Engine {
 
   /** The file is on its way to the reader, who asked to download it. */
   readonly downloading: Signal<boolean> = this.fileDownload.isRunning;
+
+  private readonly presentation = new Presentation({
+    isReady: () => untracked(this.status) === 'ready',
+    asked: () => {
+      const left = (this.scroller?.scrollLeft ?? 0) / untracked(this.effectiveZoom);
+      this.before = { place: this.from(), left };
+    },
+    ended: () => this.endPresentation(),
+    takeFocus: () => this.focus?.take(),
+  });
+  readonly presenting: Signal<boolean> = this.presentation.on;
+  readonly canPresent: Signal<boolean> = this.presentation.isPossible;
 
   private readonly filePrint: Print;
   readonly printing: Signal<WjPdfPrintProgress | null>;
@@ -359,11 +379,16 @@ export class Engine {
     // Not `place.page`, which needs the layout, which needs this zoom. In the wrapped scroll the zoom
     // decides the bands: with that of the current page, they would change while the reader scrolls.
     const index = this.scroll() === 'wrapped' ? 0 : Math.min(this.place.index(), sizes.length - 1);
+    const size = spreadSize(sizes, index, this.pairs());
+    if (height <= 0) {
+      return 1;
+    }
+    if (this.presentation.on()) {
+      return wholeScale({ width, height }, size);
+    }
     // One pixel less for a page that is alone: no rounding makes a scroll bar, that would come and go.
     const room = this.scroll() === 'page' ? height - 1 : height;
-    return height > 0
-      ? pageFitScale({ width, height: room }, spreadSize(sizes, index, this.pairs()))
-      : 1;
+    return pageFitScale({ width, height: room }, size);
   });
 
   /** The only band that is seen, or `null`. A number: the pages of a band have the same layout. */
@@ -381,7 +406,8 @@ export class Engine {
     }
     const only = this.only();
     if (only !== null) {
-      return bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0, only);
+      const gap = this.presentation.on() ? 0 : GAP;
+      return bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0, only, gap);
     }
     // The pages of a spread touch: a picture on both is whole.
     return pairs === 'none'
@@ -509,9 +535,12 @@ export class Engine {
   private readonly zoomToDraw = computed(() => (this.windowWidth() > 0 ? this.effectiveZoom() : 0));
 
   private readonly isHand = signal(false);
-  /** The document, while the hand can move it: a tool of the notes comes first. */
+  /**
+   * The document, while the hand can move it: a tool of the notes comes first, and in the presentation
+   * there is nothing to move.
+   */
   private readonly inHand = computed(() =>
-    this.isHand() && !isTool(this.notes.tool()) ? this.document() : null,
+    this.isHand() && !isTool(this.notes.tool()) && !this.presentation.on() ? this.document() : null,
   );
 
   /** Starts nothing: a component may be created and thrown away without a word. */
@@ -572,8 +601,11 @@ export class Engine {
     this.printing = this.filePrint.printing;
   }
 
-  /** Starts everything, in a scroller that is in the DOM. Returns what stops everything. */
-  attach(scroller: HTMLElement): () => void {
+  /**
+   * Starts everything, in a scroller that is in the DOM. The viewer is what goes on the whole screen, with
+   * the scroller in it. Returns what stops everything.
+   */
+  attach(scroller: HTMLElement, viewer: HTMLElement = scroller): () => void {
     return untracked(() => {
       const drawScale = new DrawScale();
       const focus = new FocusKeeper(scroller, this.hosts);
@@ -587,6 +619,7 @@ export class Engine {
         this.apply();
       });
       const stops = [
+        this.presentation.attach(viewer),
         this.followWindow(scroller),
         this.followWheel(scroller),
         this.followSelection(scroller),
@@ -595,7 +628,8 @@ export class Engine {
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         this.followTools(scroller),
         followHand(scroller, this.inHand, this.watch),
-        this.followTurns(scroller),
+        this.followTurns(scroller, viewer),
+        keepTab(viewer, scroller, () => untracked(this.presenting)),
         ...this.startWatches(scroller, drawScale),
       ];
       let isAttached = true;
@@ -728,6 +762,16 @@ export class Engine {
     );
   }
 
+  /** Shows the pages on the whole screen, one at a time. Resolves to whether it does. */
+  present(): Promise<boolean> {
+    return this.presentation.start();
+  }
+
+  /** Ends the presentation, and goes back to where it began. */
+  stopPresenting(): void {
+    this.presentation.stop();
+  }
+
   /**
    * The bytes of the file, as it was opened, when all of it is here. `null` without a document, or
    * when it is closed meanwhile.
@@ -815,8 +859,12 @@ export class Engine {
     }
     this.applied = inputs;
     if (!applied || !Object.is(inputs.zoom, applied.zoom)) {
-      this.zoom.set(inputs.zoom);
-      if (applied && inputs.zoom === 'page-fit') {
+      this.chosenZoom.set(inputs.zoom);
+      this.side.forgetReturn();
+      if (applied && inputs.zoom === 'page-fit' && this.presentation.on()) {
+        // It is seen at the end, and nothing moves now.
+        this.before &&= { place: { index: this.before.place.index, part: 0, before: 0 }, left: 0 };
+      } else if (applied && inputs.zoom === 'page-fit') {
         // To see the whole page. What else comes with it is applied after, and wins.
         this.go(this.place.index() + 1);
       }
@@ -847,7 +895,7 @@ export class Engine {
 
   private arrange({ scroll, spread }: EngineInputs): void {
     const before = this.layout();
-    this.scroll.set(toScroll(scroll));
+    this.chosenScroll.set(toScroll(scroll));
     this.spread.set(toSpread(spread));
     if (this.scroller && this.layout() !== before) {
       // Another page can come on its left. It is applied after the render, with the pages in their places.
@@ -864,6 +912,7 @@ export class Engine {
 
   private close(): void {
     this.forgetMoves();
+    this.before = null;
     this.places.clear();
     this.wholeCopy.forget();
     this.closeDocument();
@@ -952,6 +1001,17 @@ export class Engine {
     this.side.forget();
     this.focus?.forget();
     this.noteFocus.forget();
+  }
+
+  private endPresentation(): void {
+    const { before, scroller } = this;
+    this.before = null;
+    if (before && scroller) {
+      this.forgetMoves();
+      this.place.returnTo(before.place);
+      this.settle();
+      this.side.returnTo(scroller, before.left);
+    }
   }
 
   /** A jump begins, instead of what is on its way. Returns what ends its wait. */
@@ -1115,6 +1175,11 @@ export class Engine {
     this.settle();
   }
 
+  private isOnNote(x: number, y: number): boolean {
+    const place = this.placeAt(x, y);
+    return !!place && !!this.noteViews.get(place.page)?.noteAt(place.x, place.y);
+  }
+
   /** Goes where a link says, or to the start of its page when that is not known. */
   private goToTarget(target: Target, page: PDFPageProxy | null): void {
     const { index } = target;
@@ -1128,7 +1193,7 @@ export class Engine {
       // zoom of the page fit is known only on its page, and the height of a hidden window is the last.
       this.place.goTo(index + 1);
       const height = this.windowHeight() || this.fullHeight();
-      const seen = Math.max(0, height - 2 * GAP);
+      const seen = Math.max(0, height - 2 * this.layout().gap);
       position -= seen / pageHeight(this.layout(), index);
     }
     this.go(index + 1, position);
@@ -1176,6 +1241,9 @@ export class Engine {
       batch(() => {
         this.measure();
         this.settle();
+        if (this.place.isRendered()) {
+          this.side.apply(scroller, untracked(this.layout));
+        }
       }),
     );
     scroller.addEventListener('scroll', scrolled, { passive: true });
@@ -1188,12 +1256,16 @@ export class Engine {
 
   /**
    * Ctrl and the wheel, which is also the pinch of a touchpad, zoom the document and not the app,
-   * unless the app has turned it off.
+   * unless the app has turned it off. In the presentation they zoom nothing.
    */
   private followWheel(scroller: HTMLElement): () => void {
     const turned = (event: WheelEvent) => {
-      const isOurs = event.ctrlKey && event.cancelable && this.inputs?.wheelZoom;
-      if (!isOurs || this.status() !== 'ready') {
+      const isZoom = event.ctrlKey && event.cancelable;
+      if (isZoom && this.presentation.on()) {
+        event.preventDefault();
+        return;
+      }
+      if (!isZoom || !this.inputs?.wheelZoom || this.status() !== 'ready') {
         return;
       }
       // Also at the limit, where the browser would go on with the whole app.
@@ -1201,7 +1273,8 @@ export class Engine {
       const before = this.effectiveZoom();
       const zoom = wheelZoom(before, event);
       if (zoom !== before) {
-        this.zoom.set(zoom);
+        this.side.forgetReturn();
+        this.chosenZoom.set(zoom);
         this.events.zoomChanged(zoom);
       }
     };
@@ -1226,25 +1299,30 @@ export class Engine {
     });
   }
 
-  private followTurns(scroller: HTMLElement): () => void {
+  private followTurns(scroller: HTMLElement, viewer: HTMLElement): () => void {
     const isWhole = computed(() => {
       const layout = this.layout();
-      return layout.only !== null && bandWidth(layout, layout.only) <= this.windowWidth();
+      const isNarrow = layout.only !== null && bandWidth(layout, layout.only) <= this.windowWidth();
+      return isNarrow || this.presentation.on();
     });
     return followTurns(
       scroller,
       {
+        viewer,
         hosts: this.hosts,
         isOn: this.isOneBand,
         isWhole,
         isAtEdge: (step) => {
           // The event of the last scroll may be on its way.
           this.settle();
-          return this.place.isAtEdge(step);
+          // Then nothing scrolls, also when the page is too large for the smallest zoom.
+          return untracked(this.presenting) || this.place.isAtEdge(step);
         },
         turn: (step, isToEnd) => this.turnBand(step, isToEnd),
         goToEdge: (step) => this.go(step < 0 ? 1 : untracked(this.pageCount)),
         hasTool: () => isTool(untracked(this.notes.tool)),
+        isPresenting: this.presentation.on,
+        isOnNote: (x, y) => this.isOnNote(x, y),
       },
       this.watch,
     );
@@ -1308,6 +1386,11 @@ export class Engine {
       null;
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
+      this.watch(this.status, (status) => {
+        if (status !== 'loading' && status !== 'ready') {
+          this.presentation.stop();
+        }
+      }),
       this.watch(this.search.asked, ({ query }) => {
         if (!query) {
           this.places.endSearch();

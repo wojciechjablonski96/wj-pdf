@@ -86,6 +86,7 @@ With `scroll="page"` only one page is in the window, or a pair with `spread`. A 
 - `goTo()`, `goToNext()`, `goToPrevious()` and `[(page)]` work as in the other layouts, for the buttons of your app.
 - The text that is selected in a page is not selected any more after a turn, but the whole document stays selected.
 - A screen reader is told the page after each turn.
+- On the whole screen, and only there: see [Presentation](../presentation/).
 - An app that wants a key or the wheel for itself listens on an element around the viewer with `{ capture: true }`, and calls `preventDefault()`: the viewer then leaves the event alone.
 
 :::caution

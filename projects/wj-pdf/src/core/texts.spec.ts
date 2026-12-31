@@ -28,7 +28,7 @@ describe('resolveTexts', () => {
   });
 
   it('gives the viewer only its own', () => {
-    const texts = resolveViewerTexts({ document: 'Documento', nextPage: 'Avanti' });
+    const texts = resolveViewerTexts({ document: 'Documento', firstPage: 'Inizio' });
     expect(texts.document).toBe('Documento');
     expect(texts.linkToPage('4')).toBe('Page 4');
     expect(Object.keys(texts)).toEqual([
@@ -67,6 +67,9 @@ describe('resolveTexts', () => {
       'copying',
       'copied',
       'copiedPart',
+      'previousPage',
+      'nextPage',
+      'endPresentation',
     ]);
   });
 

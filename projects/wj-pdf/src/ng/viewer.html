@@ -1,3 +1,18 @@
+@if (engine.presenting()) {
+  <div class="wj-pdf-presentation-buttons">
+    <button
+      type="button"
+      [attr.aria-disabled]="!engine.hasPrevious()"
+      (click)="engine.goToPrevious()"
+    >
+      {{ texts().previousPage }}
+    </button>
+    <button type="button" [attr.aria-disabled]="!engine.hasNext()" (click)="engine.goToNext()">
+      {{ texts().nextPage }}
+    </button>
+    <button type="button" (click)="engine.stopPresenting()">{{ texts().endPresentation }}</button>
+  </div>
+}
 <div
   #scroller
   class="wj-pdf-scroller"

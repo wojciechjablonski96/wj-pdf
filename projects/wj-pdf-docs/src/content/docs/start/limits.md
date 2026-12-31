@@ -54,5 +54,5 @@ The aim is the last two versions of Chrome, Edge, Firefox and Safari, on iOS too
 | iPhone and iPad                  | Not yet. Version 1.0 waits for it                                    |
 | Chrome on Android                | Never                                                                |
 
-- Full screen is not possible on an iPhone, which allows it only for videos. The toolbar does not show the command there.
+- Full screen is not possible on an iPhone, which allows it only for videos, and neither is the [presentation](../../reading/presentation/). The toolbar does not show the commands there.
 - Selecting, scrolling and zooming with the fingers were not tried on a real screen.

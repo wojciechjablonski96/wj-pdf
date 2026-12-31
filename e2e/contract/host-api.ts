@@ -18,6 +18,7 @@ export interface HostCommands {
   readonly rotation?: boolean;
   readonly notes?: boolean;
   readonly fullscreen?: boolean;
+  readonly present?: boolean;
   readonly print?: boolean;
   readonly download?: boolean;
   readonly properties?: boolean;
@@ -142,6 +143,8 @@ export interface HostState {
   readonly canGoBack: boolean;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
+  readonly presenting: boolean;
+  readonly canPresent: boolean;
   readonly downloading: boolean;
   readonly printing: { readonly done: number; readonly total: number } | null;
   readonly focused: boolean;
@@ -199,6 +202,8 @@ export interface HostApi {
   back(): boolean;
   goToNext(): boolean;
   goToPrevious(): boolean;
+  present(): Promise<boolean>;
+  stopPresenting(): void;
   selectAll(): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;

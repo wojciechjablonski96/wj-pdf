@@ -29,6 +29,8 @@ export interface ToolbarViewer {
   goToNext(): boolean;
   goToPrevious(): boolean;
   back(): boolean;
+  readonly canPresent: Signal<boolean>;
+  present(): Promise<boolean>;
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
 }
 
@@ -186,6 +188,14 @@ export class Toolbar {
     const { rotation } = this.viewer();
     rotation.set(toRotation(toRotation(rotation()) + degrees));
     return true;
+  }
+
+  /** The browser may still refuse: then nothing changes. */
+  present(): boolean {
+    if (this.isReady()) {
+      void this.viewer().present();
+    }
+    return this.isReady();
   }
 
   /** Gives the file to the reader, with the notes or without. `failed` hears why it could not. */

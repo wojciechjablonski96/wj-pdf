@@ -52,6 +52,7 @@ export interface WjPdfCommands {
     readonly openFile?: boolean;
     readonly page?: boolean;
     readonly pointerTool?: boolean;
+    readonly present?: boolean;
     readonly print?: boolean;
     readonly properties?: boolean;
     readonly rotation?: boolean;
@@ -709,6 +710,7 @@ export interface WjPdfTexts {
     readonly drawingTool: string;
     // (undocumented)
     readonly drawSignature: string;
+    readonly endPresentation: string;
     // (undocumented)
     readonly enterFullscreen: string;
     // (undocumented)
@@ -848,6 +850,7 @@ export interface WjPdfTexts {
     readonly pink: string;
     // (undocumented)
     readonly placeSignature: string;
+    readonly present: string;
     // (undocumented)
     readonly previousPage: string;
     // (undocumented)
@@ -1043,6 +1046,7 @@ export class WjPdfViewer {
     back(): boolean;
     cancelPrint(): void;
     readonly canGoBack: Signal<boolean>;
+    readonly canPresent: Signal<boolean>;
     download(fileName?: string, options?: {
         readonly notes?: boolean;
     }): Promise<boolean>;
@@ -1078,6 +1082,8 @@ export class WjPdfViewer {
     readonly passwordRequired: OutputEmitterRef<WjPdfPasswordRequest>;
     readonly place: Signal<WjPdfPlace | null>;
     readonly pointerTool: ModelSignal<WjPdfPointerTool>;
+    present(): Promise<boolean>;
+    readonly presenting: Signal<boolean>;
     print(options?: WjPdfPrintOptions): Promise<boolean>;
     readonly printed: OutputEmitterRef<WjPdfPrinted>;
     readonly printing: Signal<WjPdfPrintProgress | null>;
@@ -1094,6 +1100,7 @@ export class WjPdfViewer {
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;
+    stopPresenting(): void;
     readonly textLinks: InputSignal<boolean | undefined>;
     readonly wheelZoom: InputSignal<boolean>;
     readonly zoom: ModelSignal<WjPdfZoom>;

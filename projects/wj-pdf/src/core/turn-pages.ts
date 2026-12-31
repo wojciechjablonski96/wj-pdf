@@ -1,3 +1,4 @@
+import { BUTTONS_CLASS } from './keep-tab';
 import { isField } from './select-all';
 import { rangeOf, type PageHosts } from './selected-pages';
 import { isOnFrame, isOnLink, isOnNoteBar } from './selection';
@@ -10,12 +11,16 @@ export const SWIPING_CLASS = 'wj-pdf-swiping';
 
 /** In pixels: how far to the side a finger goes to turn a page. */
 const SWIPE = 48;
+/** In pixels: a press that moves farther is no click. */
+const SLIP = 10;
 /** In pixels, for the browsers that count the wheel in lines. */
 const LINE = 20;
 
 export type TurnStep = 1 | -1;
 
 export interface TurnOptions {
+  /** Around the scroller, with the buttons of the presentation. */
+  readonly viewer: HTMLElement;
   readonly hosts: PageHosts;
   /** Whether the reader sees one band at a time. */
   readonly isOn: Signal<boolean>;
@@ -31,20 +36,29 @@ export interface TurnOptions {
   goToEdge(step: TurnStep): void;
   /** Whether a finger is for a tool of the notes. */
   hasTool(): boolean;
+  /** Then a click and the arrows up and down turn too, and nothing of a band is out of the window. Only while `isOn`. */
+  readonly isPresenting: Signal<boolean>;
+  /** Whether there is a note under a point of the window. */
+  isOnNote(x: number, y: number): boolean;
 }
 
-/** A finger on the pages. */
-interface Touch {
-  readonly pointerId: number;
+/** Where the reader has pressed. */
+interface Press {
   readonly x: number;
   readonly y: number;
   /** What was selected before it. */
   readonly selected: Range | null;
 }
 
+/** A finger on the pages. */
+interface Touch extends Press {
+  readonly pointerId: number;
+}
+
 /** What a key does. The first two scroll like the browser, as long as there is something to scroll. */
 const SCROLL_KEYS: Readonly<Record<string, TurnStep>> = { PageDown: 1, PageUp: -1 };
 const SIDE_KEYS: Readonly<Record<string, TurnStep>> = { ArrowRight: 1, ArrowLeft: -1 };
+const LINE_KEYS: Readonly<Record<string, TurnStep>> = { ArrowDown: 1, ArrowUp: -1 };
 const EDGE_KEYS: Readonly<Record<string, TurnStep>> = { End: 1, Home: -1 };
 
 /** In a shadow root, the `target` of an event is only its host. */
@@ -71,6 +85,9 @@ function takeKey({ key, shiftKey }: KeyboardEvent, options: TurnOptions): boolea
   if (SIDE_KEYS[key]) {
     return options.isWhole() && options.turn(SIDE_KEYS[key]);
   }
+  if (LINE_KEYS[key]) {
+    return options.isPresenting() && options.turn(LINE_KEYS[key]);
+  }
   if (EDGE_KEYS[key]) {
     options.goToEdge(EDGE_KEYS[key]);
     return true;
@@ -78,17 +95,36 @@ function takeKey({ key, shiftKey }: KeyboardEvent, options: TurnOptions): boolea
   return false;
 }
 
+/** On one of the buttons of the presentation. */
+function isOnButton(target: EventTarget): boolean {
+  return target instanceof Element && target.closest(`.${BUTTONS_CLASS}`) !== null;
+}
+
 function followKeys(scroller: HTMLElement, options: TurnOptions, signal: AbortSignal): void {
   const pressed = (event: KeyboardEvent) => {
     const target = targetOf(event);
     const isOurs =
-      target === scroller || options.hosts.has(target as HTMLElement) || isOnLink(target);
+      target === scroller ||
+      options.hosts.has(target as HTMLElement) ||
+      isOnLink(target) ||
+      // They keep what presses them.
+      (isOnButton(target) && event.key !== ' ');
     const isPlain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.defaultPrevented;
     if (isOurs && isPlain && takeKey(event, options)) {
       event.preventDefault();
     }
   };
   scroller.addEventListener('keydown', pressed, { signal });
+  // Those are around the scroller. The app, which may listen on the viewer, hears of the other keys after us.
+  options.viewer.addEventListener(
+    'keydown',
+    (event) => {
+      if (isOnButton(targetOf(event))) {
+        pressed(event);
+      }
+    },
+    { signal },
+  );
 }
 
 function pixelsOf({ deltaMode, deltaY }: WheelEvent, scroller: HTMLElement): number {
@@ -134,10 +170,17 @@ function canSwipe(event: PointerEvent, options: TurnOptions): boolean {
     options.isWhole() &&
     !options.hasTool() &&
     !isZoomedByBrowser() &&
-    !isOnFrame(target) &&
-    !isOnNoteBar(target) &&
-    !isField(target)
+    !isOfNotes(target)
   );
+}
+
+/** On the selected note, or where the reader writes. */
+function isOfNotes(target: EventTarget): boolean {
+  return isOnFrame(target) || isOnNoteBar(target) || isField(target);
+}
+
+function pressOf({ clientX, clientY }: MouseEvent): Press {
+  return { x: clientX, y: clientY, selected: rangeOf(document.getSelection()) };
 }
 
 /** Whether a text is selected that was not before. */
@@ -156,14 +199,7 @@ function followFinger(scroller: HTMLElement, options: TurnOptions, signal: Abort
   let touch: Touch | null = null;
   const pressed = (event: PointerEvent) => {
     // With a second finger it is a pinch.
-    touch = canSwipe(event, options)
-      ? {
-          pointerId: event.pointerId,
-          x: event.clientX,
-          y: event.clientY,
-          selected: rangeOf(document.getSelection()),
-        }
-      : null;
+    touch = canSwipe(event, options) ? { ...pressOf(event), pointerId: event.pointerId } : null;
   };
   const released = (event: PointerEvent) => {
     const start = touch;
@@ -184,6 +220,43 @@ function followFinger(scroller: HTMLElement, options: TurnOptions, signal: Abort
   scroller.addEventListener('pointercancel', () => (touch = null), { signal });
 }
 
+/** In the presentation, a click goes on. What a click does already is not taken from it. */
+function followClicks(scroller: HTMLElement, options: TurnOptions, signal: AbortSignal): void {
+  let press: Press | null = null;
+  const isFree = (event: MouseEvent) => {
+    const target = targetOf(event);
+    return (
+      options.isPresenting() &&
+      event.button === 0 &&
+      !event.defaultPrevented &&
+      !options.hasTool() &&
+      !isOnLink(target) &&
+      !isOfNotes(target)
+    );
+  };
+  const pressed = (event: PointerEvent) => (press = pressOf(event));
+  // The second of two quick clicks turns too, and selects no word.
+  const pressedAgain = (event: MouseEvent) => {
+    if (event.detail > 1 && isFree(event)) {
+      event.preventDefault();
+    }
+  };
+  const clicked = (event: MouseEvent) => {
+    const start = press;
+    press = null;
+    const { clientX, clientY } = event;
+    const isDrag = !!start && Math.hypot(clientX - start.x, clientY - start.y) > SLIP;
+    const isSelection = !!start && isNewSelection(start.selected);
+    if (isFree(event) && !isDrag && !isSelection && !options.isOnNote(clientX, clientY)) {
+      options.turn(1);
+    }
+  };
+  // Before the app, which may stop it.
+  scroller.addEventListener('pointerdown', pressed, { capture: true, signal });
+  scroller.addEventListener('mousedown', pressedAgain, { signal });
+  scroller.addEventListener('click', clicked, { signal });
+}
+
 /**
  * Turns the pages with the keys, the wheel and the finger while the reader sees one band at a time, where
  * the browser goes no further than the end of the band. Returns what stops it.
@@ -200,6 +273,7 @@ export function followTurns(scroller: HTMLElement, options: TurnOptions, watch: 
       followKeys(scroller, options, stop.signal);
       followWheel(scroller, options, stop.signal);
       followFinger(scroller, options, stop.signal);
+      followClicks(scroller, options, stop.signal);
       const zoomed = () => showSwiping(options.isWhole());
       window.visualViewport?.addEventListener('resize', zoomed, { signal: stop.signal });
     }
