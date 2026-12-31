@@ -12,6 +12,9 @@ export default defineConfig({
   // Firefox dies when the container of the runner has no more processes to give: 2048, for all the browsers.
   workers: process.env['CI'] ? 4 : undefined,
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // On a machine of the CI, the first drawing of WebKit can take more than 5 seconds. These tests are
+  // about what the viewer does, not about how fast it is.
+  expect: { timeout: process.env['CI'] ? 15_000 : 5_000 },
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
