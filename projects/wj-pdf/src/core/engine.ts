@@ -16,15 +16,16 @@ import { followHand, type WjPdfPointerTool } from './hand-tool';
 import { HitMarks } from './hit-marks';
 import {
   clampScale,
+  columnLayout,
   documentHeight,
   GAP,
   mountedPages,
   pageFitScale,
   pageHeight,
-  pageOffsets,
   pageTop,
   pageWidthScale,
   turned,
+  type Layout,
   type PageRange,
   type Size,
 } from './layout';
@@ -322,10 +323,10 @@ export class Engine {
     return height > 0 ? pageFitScale({ width, height }, page) : 1;
   });
 
-  private readonly offsets: Signal<Float64Array> = computed(() =>
-    pageOffsets(this.sizes(), this.effectiveZoom()),
+  private readonly layout: Signal<Layout> = computed(() =>
+    columnLayout(this.sizes(), this.effectiveZoom()),
   );
-  private readonly place: Place = new Place(this.offsets, this.windowHeight);
+  private readonly place: Place = new Place(this.layout, this.windowHeight);
   /** Where the reader is. `null` without a document: the start of a file on its way is no place. */
   readonly readerPlace: Signal<WjPdfPlace | null> = computed(
     () => this.document() && { page: this.place.page(), position: this.place.position() },
@@ -341,20 +342,20 @@ export class Engine {
   private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
 
   private readonly range = computed(
-    () => mountedPages(this.offsets(), this.place.top(), this.windowHeight()),
+    () => mountedPages(this.layout(), this.place.top(), this.windowHeight()),
     { equal: isSameRange },
   );
 
-  readonly contentHeight: Signal<number> = computed(() => documentHeight(this.offsets()));
+  readonly contentHeight: Signal<number> = computed(() => documentHeight(this.layout()));
 
   /**
    * Those near the window and the selected ones, so there may be a hole.
    *
    * A new array for each layout, also when its content is the same: `keepPlace` is called only after
-   * a render. So it reads `offsets` in any case, and must never get an `equal`.
+   * a render. So it reads `layout` in any case, and must never get an `equal`.
    */
   readonly pages: Signal<readonly MountedPage[]> = computed(() => {
-    const offsets = this.offsets();
+    const layout = this.layout();
     const sizes = this.sizes();
     const zoom = this.effectiveZoom();
     const near = this.range();
@@ -366,7 +367,7 @@ export class Engine {
         const { width, height } = sizes[index];
         pages.push({
           index,
-          top: pageTop(offsets, index),
+          top: pageTop(layout, index),
           width: width * zoom,
           height: height * zoom,
         });
@@ -932,10 +933,10 @@ export class Engine {
   }
 
   private goToPart(index: number, { top, bottom }: PagePart): void {
-    const offsets = this.offsets();
+    const layout = this.layout();
     // Of a hidden window, the last height.
     const height = this.windowHeight() || this.fullHeight();
-    const line = pageTop(offsets, index) + ((top + bottom) / 2) * pageHeight(offsets, index);
+    const line = pageTop(layout, index) + ((top + bottom) / 2) * pageHeight(layout, index);
     const inWindow = (line - this.place.top()) / height;
     if (!(inWindow > 0.25 && inWindow < 0.75)) {
       this.place.scrollTo(line - height / 2);
@@ -962,7 +963,7 @@ export class Engine {
       this.place.goTo(index + 1);
       const height = this.windowHeight() || this.fullHeight();
       const seen = Math.max(0, height - 2 * GAP);
-      position -= seen / pageHeight(this.offsets(), index);
+      position -= seen / pageHeight(this.layout(), index);
     }
     this.go(index + 1, position);
   }

@@ -1,11 +1,24 @@
-import { documentHeight, GAP, pageAt, pageCount, pageHeight } from './layout';
+import {
+  bandAt,
+  bandHeight,
+  bandOf,
+  columnLayout,
+  documentHeight,
+  GAP,
+  pageCount,
+  pageHeight,
+  type Layout,
+} from './layout';
 import { computed, signal, untracked, type Signal } from './signals';
 
 /** What is at the top edge of the window. */
 export interface Anchor {
   /** From 0. */
   readonly index: number;
-  /** How much of the page is above the edge, from 0 to 1. */
+  /**
+   * How much of the page is above the edge, where 1 is its whole height. It is more than 1 only when the
+   * edge is under a page that is lower than another of its band.
+   */
   readonly part: number;
   /** Pixels of the space above the page that are above the edge, from 0 to `GAP`. */
   readonly before: number;
@@ -42,8 +55,8 @@ function clamp(value: number, min: number, max: number): number {
 export class Place {
   private readonly anchor = signal(START, { equal: isSameAnchor });
 
-  /** The layout that is in the DOM. After a zoom, `offsets` is ahead of it until the render. */
-  private rendered: Float64Array = new Float64Array(1);
+  /** The layout that is in the DOM. After a zoom, `layout` is ahead of it until the render. */
+  private rendered: Layout = columnLayout([], 1);
 
   /** Where the anchor was in the DOM when it was last read or restored. */
   private seenTop = 0;
@@ -53,23 +66,24 @@ export class Place {
 
   /** The current page, from 1. Before a document is there, the page that was asked for. */
   readonly page: Signal<number> = computed(() => {
-    const count = pageCount(this.offsets());
+    const count = pageCount(this.layout());
     const page = this.anchor().index + 1;
     return count === 0 ? page : Math.min(page, count);
   });
 
   /** The scroll position of the anchor in the newest layout. */
-  readonly top: Signal<number> = computed(() => this.topIn(this.offsets()));
+  readonly top: Signal<number> = computed(() => this.topIn(this.layout()));
 
   /**
    * The part of the height of the page for which `goTo` comes back here, from 0 to 1. It has no way to
-   * say the space above a page: at another zoom, the place is that much away.
+   * say the space above a page: at another zoom, the place is that much away. Nor has it one for what is
+   * under a page that is lower than another of its band: there it is the end of the page.
    */
   readonly position: Signal<number> = computed(() => {
-    const offsets = this.offsets();
+    const layout = this.layout();
     const { index, part, before } = this.anchor();
-    const last = pageCount(offsets) - 1;
-    const space = last < 0 ? 0 : before / pageHeight(offsets, Math.min(index, last));
+    const last = pageCount(layout) - 1;
+    const space = last < 0 ? 0 : before / pageHeight(layout, Math.min(index, last));
     // A page without height has no parts.
     return clamp(part + (space || 0), 0, 1);
   });
@@ -81,7 +95,7 @@ export class Place {
   readonly index: Signal<number> = computed(() => this.anchor().index);
 
   constructor(
-    private readonly offsets: Signal<Float64Array>,
+    private readonly layout: Signal<Layout>,
     private readonly windowHeight: Signal<number>,
   ) {}
 
@@ -97,7 +111,7 @@ export class Place {
    * a page between it and the edge.
    */
   goTo(page: number, position = 0): void {
-    const count = untracked(() => pageCount(this.offsets()));
+    const count = untracked(() => pageCount(this.layout()));
     const index = Math.trunc(page) - 1 || 0;
     this.awaitingRestore = true;
     this.anchor.set({
@@ -113,13 +127,13 @@ export class Place {
    */
   scrollTo(top: number): void {
     untracked(() => {
-      const offsets = this.offsets();
-      const position = clamp(top, 0, this.endOf(offsets));
+      const layout = this.layout();
+      const position = clamp(top, 0, this.endOf(layout));
       if (Math.abs(position - this.top()) <= ROUNDING) {
         return;
       }
       this.awaitingRestore = true;
-      this.anchor.set(this.anchorAt(position, offsets));
+      this.anchor.set(this.anchorAt(position, layout));
     });
   }
 
@@ -130,11 +144,11 @@ export class Place {
    */
   restore(scrollTop: number): number {
     return untracked(() => {
-      const newest = this.offsets();
+      const newest = this.layout();
       // The scroll was in the old layout. A position limited by a shorter content is not a scroll.
       this.followScroll(scrollTop, Math.min(this.endOf(this.rendered), this.endOf(newest)));
       this.rendered = newest;
-      if (this.offsets() !== newest) {
+      if (this.layout() !== newest) {
         // The scroll went to a page that changes the layout, as with the page fit: a render follows.
         return scrollTop;
       }
@@ -158,8 +172,8 @@ export class Place {
   /** Whether that mark and the place now are the same line of the newest layout. */
   isAt(mark: Anchor): boolean {
     return untracked(() => {
-      const offsets = this.offsets();
-      return Math.abs(this.topIn(offsets, mark) - this.topIn(offsets)) <= ROUNDING;
+      const layout = this.layout();
+      return Math.abs(this.topIn(layout, mark) - this.topIn(layout)) <= ROUNDING;
     });
   }
 
@@ -171,7 +185,7 @@ export class Place {
 
   /** Whether the newest layout is in the DOM. If not, a render is on its way. */
   isRendered(): boolean {
-    return untracked(() => this.rendered === this.offsets());
+    return untracked(() => this.rendered === this.layout());
   }
 
   /** Moves the anchor when the reader has scrolled. `end` is the largest position possible. */
@@ -191,34 +205,46 @@ export class Place {
     return this.windowHeight() <= 0;
   }
 
-  private topIn(offsets: Float64Array, anchor: Anchor = this.anchor()): number {
-    const count = pageCount(offsets);
+  private topIn(layout: Layout, anchor: Anchor = this.anchor()): number {
+    const count = pageCount(layout);
     if (count === 0) {
       return 0;
     }
     const { index, part, before } = anchor;
     const page = Math.min(index, count - 1);
-    const top = offsets[page] + before + part * pageHeight(offsets, page);
-    return Math.min(top, this.endOf(offsets));
+    const band = bandOf(layout, page);
+    // In another layout the page can be alone in its band, or beside a lower one.
+    const above = Math.min(part * pageHeight(layout, page), bandHeight(layout, band));
+    return Math.min(layout.starts[band] + before + above, this.endOf(layout));
   }
 
   /** The largest scroll position. */
-  private endOf(offsets: Float64Array): number {
-    return Math.max(0, documentHeight(offsets) - this.windowHeight());
+  private endOf(layout: Layout): number {
+    return Math.max(0, documentHeight(layout) - this.windowHeight());
   }
 
-  private anchorAt(top: number, offsets: Float64Array): Anchor {
-    if (this.endOf(offsets) - top <= ROUNDING) {
+  private anchorAt(top: number, layout: Layout): Anchor {
+    if (this.endOf(layout) - top <= ROUNDING) {
       // At the end the page is the last one, also when it is shorter than the window.
-      return { index: Math.max(0, pageCount(offsets) - 1), part: 1, before: GAP };
+      const last = Math.max(0, pageCount(layout) - 1);
+      return this.anchorIn(layout, last, Infinity);
     }
-    const index = pageAt(offsets, top);
-    const above = top - offsets[index];
+    const band = bandAt(layout, top);
+    // Who went to a page that is not the first of its band stays there, until another band comes.
+    const now = this.anchor().index;
+    const isHere = now < pageCount(layout) && bandOf(layout, now) === band;
+    return this.anchorIn(layout, isHere ? now : layout.firsts[band], top - layout.starts[band]);
+  }
+
+  /** The anchor in a page, with that many pixels of its band above the edge. */
+  private anchorIn(layout: Layout, index: number, above: number): Anchor {
     const before = Math.min(above, GAP);
-    return {
-      index,
-      part: clamp((above - before) / pageHeight(offsets, index), 0, 1),
-      before,
-    };
+    if (pageCount(layout) === 0) {
+      return { index, part: 1, before };
+    }
+    const seen = Math.min(above - before, bandHeight(layout, bandOf(layout, index)));
+    const height = pageHeight(layout, index);
+    // A page without height has no parts.
+    return { index, part: height > 0 ? seen / height : 0, before };
   }
 }

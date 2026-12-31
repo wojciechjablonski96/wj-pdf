@@ -1,4 +1,4 @@
-import { documentHeight, pageOffsets, type Size } from './layout';
+import { columnLayout, documentHeight, bandLayout, type Layout, type Size } from './layout';
 import { Place } from './place';
 import { computed, signal, type Signal } from './signals';
 
@@ -21,8 +21,15 @@ class Reader {
   readonly sizes = signal<readonly Size[]>([]);
   readonly scale = signal(1);
   readonly height = signal(700);
-  readonly offsets = computed(() => pageOffsets(this.sizes(), this.scale()));
-  readonly place = new Place(this.offsets, this.height);
+  /** The first page of each band. Without it, each page has its own. */
+  readonly firsts = signal<readonly number[] | null>(null);
+  readonly layout = computed(() => {
+    const firsts = this.firsts();
+    return firsts
+      ? bandLayout(this.sizes(), this.scale(), firsts)
+      : columnLayout(this.sizes(), this.scale());
+  });
+  readonly place = new Place(this.layout, this.height);
   scrollTop = 0;
   /** Heights in the DOM: they change with `render`. */
   private contentHeight = 0;
@@ -34,7 +41,7 @@ class Reader {
 
   /** What a component does after each render. */
   render(): void {
-    this.contentHeight = Math.round(documentHeight(this.offsets()));
+    this.contentHeight = Math.round(documentHeight(this.layout()));
     const before = this.scrollTop;
     this.moveTo(before);
     this.moveTo(this.place.restore(this.scrollTop));
@@ -77,8 +84,8 @@ class Reader {
 
   /** The part of a page that was asked for: the window begins with the space above it. */
   partOf(page: number): number {
-    const top = this.offsets()[page - 1];
-    return (this.scrollTop - top) / (this.offsets()[page] - top - SPACE);
+    const top = this.layout().starts[page - 1];
+    return (this.scrollTop - top) / (this.layout().starts[page] - top - SPACE);
   }
 
   get end(): number {
@@ -108,7 +115,7 @@ describe('Place', () => {
   it('follows the reader through 2,000 pages', () => {
     const reader = new Reader(pages(2000, PORTRAIT, LANDSCAPE));
     for (const page of [2, 3, 1000, 1999]) {
-      reader.scrollTo(reader.offsets()[page - 1] + 3);
+      reader.scrollTo(reader.layout().starts[page - 1] + 3);
       expect(reader.place.page()).toBe(page);
     }
   });
@@ -150,11 +157,11 @@ describe('Place', () => {
     ['in the page', SPACE + 80, 8, SPACE + 800],
   ])('keeps the place at a zoom, %s', (_, from, page, to) => {
     const reader = new Reader(pages(50));
-    reader.scrollTo(reader.offsets()[7] + from);
+    reader.scrollTo(reader.layout().starts[7] + from);
     expect(reader.place.page()).toBe(page);
     reader.zoom(10);
     expect(reader.place.page()).toBe(page);
-    expect(reader.scrollTop - reader.offsets()[7]).toBeCloseTo(to, 0);
+    expect(reader.scrollTop - reader.layout().starts[7]).toBeCloseTo(to, 0);
   });
 
   it('keeps the page through resizes', () => {
@@ -190,18 +197,18 @@ describe('Place', () => {
     const sizes = pages(9, PORTRAIT, LANDSCAPE);
     const height = signal(700);
     /** Each page is shown whole, so the page of the reader decides the layout. */
-    const offsets: Signal<Float64Array> = computed(() =>
-      pageOffsets(sizes, 600 / sizes[place.index()].height),
+    const layout: Signal<Layout> = computed(() =>
+      columnLayout(sizes, 600 / sizes[place.index()].height),
     );
-    const place: Place = new Place(offsets, height);
+    const place: Place = new Place(layout, height);
     place.restore(0);
-    const old = offsets();
+    const old = layout();
     // The start of page 4, with the event still on its way.
-    expect(place.restore(old[3])).toBe(old[3]);
-    expect(offsets()).not.toBe(old);
+    expect(place.restore(old.starts[3])).toBe(old.starts[3]);
+    expect(layout()).not.toBe(old);
     expect(place.isRendered()).toBe(false);
     // After the render.
-    expect(place.restore(old[3])).toBe(offsets()[3]);
+    expect(place.restore(old.starts[3])).toBe(layout().starts[3]);
   });
 
   it('is not moved when the browser limits the scroll before the resize is rendered', () => {
@@ -477,5 +484,101 @@ describe('The marks of Place', () => {
     reader.place.scrolled(300);
     reader.render();
     expect(reader.scrollTop).toBe(0);
+  });
+});
+
+describe('Place, with pages without height', () => {
+  it('has a position on them, and at the end', () => {
+    const reader = new Reader(pages(9, PORTRAIT, { width: 600, height: 0 }));
+    for (const top of [STEP + 4, reader.end]) {
+      reader.scrollTo(top);
+      reader.render();
+      expect(reader.scrollTop).toBe(top);
+      expect(Number.isFinite(reader.place.position())).toBe(true);
+    }
+  });
+});
+
+describe('Place, with more pages in a band', () => {
+  /** 1 | 2 and 3 | 4 and 5 | …, where the even pages are lower than those beside them. */
+  function spreads(count: number): Reader {
+    const reader = new Reader(pages(count, PORTRAIT, LANDSCAPE));
+    const firsts = Array.from({ length: Math.floor(count / 2) + 1 }, (_, band) =>
+      Math.max(0, band * 2 - 1),
+    );
+    reader.firsts.set(firsts);
+    reader.render();
+    return reader;
+  }
+
+  it('stays at the page that was asked for, while its band is the first in the window', () => {
+    const reader = spreads(21);
+    reader.goTo(3);
+    expect(reader.place.page()).toBe(3);
+    expect(reader.scrollTop).toBe(STEP);
+    reader.scrollTo(STEP + 500);
+    expect(reader.place.page()).toBe(3);
+    reader.scrollTo(STEP - 100);
+    expect(reader.place.page()).toBe(1);
+    reader.scrollTo(STEP + 500);
+    expect(reader.place.page()).toBe(2);
+  });
+
+  it('is at the last page at the end, also beside another one', () => {
+    const reader = spreads(21);
+    reader.goTo(20);
+    reader.scrollTo(reader.end);
+    expect(reader.place.page()).toBe(21);
+    expect(reader.place.position()).toBe(1);
+  });
+
+  it('stays at the end when the last page is lower than the one beside it', () => {
+    const reader = new Reader([PORTRAIT, LANDSCAPE]);
+    reader.height.set(100);
+    reader.firsts.set([0]);
+    reader.render();
+    reader.scrollTo(reader.end);
+    reader.render();
+    expect(reader.scrollTop).toBe(STEP + SPACE - 100);
+    expect(reader.place.page()).toBe(2);
+    expect(reader.place.position()).toBe(1);
+  });
+
+  it('keeps the line under a page that is lower than the one beside it', () => {
+    const reader = spreads(21);
+    reader.goTo(2);
+    reader.scrollTo(STEP + SPACE + 700);
+    expect(reader.place.page()).toBe(2);
+    expect(reader.place.position()).toBe(1);
+    reader.zoom(2);
+    expect(reader.scrollTop).toBe(1600 + SPACE + SPACE + 1400);
+  });
+
+  it('does not go to the next page when that one is alone again', () => {
+    const reader = spreads(21);
+    reader.goTo(2);
+    reader.scrollTo(STEP + SPACE + 700);
+    reader.firsts.set(null);
+    reader.render();
+    expect(reader.place.page()).toBe(2);
+    expect(reader.scrollTop).toBe(STEP + SPACE + 600);
+  });
+
+  it('keeps the page and its part when the bands change', () => {
+    const reader = new Reader(pages(21));
+    reader.goTo(9, 0.25);
+    const layouts: [number[] | null, number][] = [
+      [[0, 7, 14], 1],
+      [[0, 8, 9, 20], 1],
+      [[0, 2, 4, 6, 8, 10], 4],
+      [null, 8],
+    ];
+    for (const [firsts, above] of layouts) {
+      reader.firsts.set(firsts);
+      reader.render();
+      expect(reader.scrollTop).toBe(above * STEP + 200);
+      expect(reader.place.page()).toBe(9);
+      expect(reader.place.position()).toBe(0.25);
+    }
   });
 });

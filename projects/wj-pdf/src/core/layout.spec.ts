@@ -1,14 +1,16 @@
 import {
+  bandAt,
+  bandOf,
   clampScale,
+  columnLayout,
   documentHeight,
   mountedPages,
-  pageAt,
   pageCount,
   pageFitScale,
   pageHeight,
-  pageOffsets,
   pageTop,
   pageWidthScale,
+  bandLayout,
   turned,
   type Size,
 } from './layout';
@@ -25,58 +27,84 @@ describe('layout', () => {
     [1, [0, 816, 1432]],
     [0.5, [0, 416, 732]],
   ])('puts a space of 16 px before each page and at the end, at a scale of %s', (scale, all) => {
-    const offsets = pageOffsets([PORTRAIT, LANDSCAPE], scale);
-    expect([...offsets]).toEqual(all);
-    expect(pageTop(offsets, 0)).toBe(16);
-    expect(pageTop(offsets, 1)).toBe(all[1] + 16);
-    expect(documentHeight(offsets)).toBe(all[2] + 16);
+    const layout = columnLayout([PORTRAIT, LANDSCAPE], scale);
+    expect([...layout.starts]).toEqual(all);
+    expect(pageTop(layout, 0)).toBe(16);
+    expect(pageTop(layout, 1)).toBe(all[1] + 16);
+    expect(documentHeight(layout)).toBe(all[2] + 16);
   });
 
   it('gives the height of a page without the space', () => {
-    const offsets = pageOffsets([PORTRAIT, LANDSCAPE], 2);
-    expect(pageHeight(offsets, 0)).toBe(1600);
-    expect(pageHeight(offsets, 1)).toBe(1200);
+    const layout = columnLayout([PORTRAIT, LANDSCAPE], 2);
+    expect(pageHeight(layout, 0)).toBe(1600);
+    expect(pageHeight(layout, 1)).toBe(1200);
   });
 
   it('works without pages', () => {
-    const offsets = pageOffsets([], 1);
-    expect(pageCount(offsets)).toBe(0);
-    expect(documentHeight(offsets)).toBe(0);
-    expect(pageAt(offsets, 0)).toBe(0);
-    expect(mountedPages(offsets, 0, 900)).toEqual({ first: 0, end: 0 });
+    const layout = columnLayout([], 1);
+    expect(pageCount(layout)).toBe(0);
+    expect(documentHeight(layout)).toBe(0);
+    expect(bandAt(layout, 0)).toBe(0);
+    expect(mountedPages(layout, 0, 900)).toEqual({ first: 0, end: 0 });
   });
 
   it('finds the page at a position', () => {
-    const offsets = pageOffsets([PORTRAIT, LANDSCAPE, PORTRAIT], 1);
-    const found = [-50, 0, 15, 815, 815.9, 816, 1431, 1432, 99_999].map((y) => pageAt(offsets, y));
+    const layout = columnLayout([PORTRAIT, LANDSCAPE, PORTRAIT], 1);
+    const found = [-50, 0, 15, 815, 815.9, 816, 1431, 1432, 99_999].map((y) => bandAt(layout, y));
     expect(found).toEqual([0, 0, 0, 0, 0, 1, 1, 2, 2]);
   });
 
   it('finds every page of 2,000', () => {
-    const offsets = pageOffsets(pages(2000), 1.37);
+    const layout = columnLayout(pages(2000), 1.37);
     for (let index = 0; index < 2000; index++) {
-      expect(pageAt(offsets, offsets[index])).toBe(index);
-      expect(pageAt(offsets, offsets[index + 1] - 0.01)).toBe(index);
+      expect(bandAt(layout, layout.starts[index])).toBe(index);
+      expect(bandAt(layout, layout.starts[index + 1] - 0.01)).toBe(index);
     }
   });
 
   it('mounts the pages in the window and one on each side', () => {
-    const offsets = pageOffsets(pages(2000), 1);
-    expect(mountedPages(offsets, 0, 700)).toEqual({ first: 0, end: 2 });
-    expect(mountedPages(offsets, offsets[40] + 5, 700)).toEqual({ first: 39, end: 42 });
-    expect(mountedPages(offsets, offsets[40] + 400, 700)).toEqual({ first: 39, end: 43 });
+    const layout = columnLayout(pages(2000), 1);
+    expect(mountedPages(layout, 0, 700)).toEqual({ first: 0, end: 2 });
+    expect(mountedPages(layout, layout.starts[40] + 5, 700)).toEqual({ first: 39, end: 42 });
+    expect(mountedPages(layout, layout.starts[40] + 400, 700)).toEqual({ first: 39, end: 43 });
     // The window ends in the space above page 42, which is not seen.
-    expect(mountedPages(offsets, offsets[40] + 130, 700)).toEqual({ first: 39, end: 42 });
-    expect(mountedPages(offsets, offsets[40] + 133, 700)).toEqual({ first: 39, end: 43 });
-    expect(mountedPages(offsets, offsets[1999], 700)).toEqual({ first: 1998, end: 2000 });
+    expect(mountedPages(layout, layout.starts[40] + 130, 700)).toEqual({ first: 39, end: 42 });
+    expect(mountedPages(layout, layout.starts[40] + 133, 700)).toEqual({ first: 39, end: 43 });
+    expect(mountedPages(layout, layout.starts[1999], 700)).toEqual({ first: 1998, end: 2000 });
   });
 
   it('mounts the only page', () => {
-    expect(mountedPages(pageOffsets(pages(1), 1), 0, 700)).toEqual({ first: 0, end: 1 });
+    expect(mountedPages(columnLayout(pages(1), 1), 0, 700)).toEqual({ first: 0, end: 1 });
+  });
+
+  describe('with more pages in a band', () => {
+    // 1 | 2 and 3 | 4 and 5: the higher page decides where the next band begins.
+    const layout = bandLayout([PORTRAIT, LANDSCAPE, PORTRAIT, PORTRAIT, LANDSCAPE], 1, [0, 1, 3]);
+
+    it('begins each band after the highest page of the one before', () => {
+      expect([...layout.starts]).toEqual([0, 816, 1632, 2448]);
+      expect(documentHeight(layout)).toBe(2464);
+      expect(pageCount(layout)).toBe(5);
+    });
+
+    it('finds the band of each page', () => {
+      expect([0, 1, 2, 3, 4].map((index) => bandOf(layout, index))).toEqual([0, 1, 1, 2, 2]);
+    });
+
+    it('puts the tops of the pages of a band on one line, each with its height', () => {
+      expect([1, 2].map((index) => pageTop(layout, index))).toEqual([832, 832]);
+      expect([1, 2].map((index) => pageHeight(layout, index))).toEqual([600, 800]);
+    });
+
+    it('mounts whole bands', () => {
+      expect(mountedPages(layout, 0, 700)).toEqual({ first: 0, end: 3 });
+      expect(mountedPages(layout, 0, 900)).toEqual({ first: 0, end: 5 });
+      expect(mountedPages(layout, 1700, 400)).toEqual({ first: 1, end: 5 });
+    });
   });
 
   it('mounts nothing in a window without height', () => {
-    expect(mountedPages(pageOffsets(pages(5), 1), 0, 0)).toEqual({ first: 0, end: 0 });
+    expect(mountedPages(columnLayout(pages(5), 1), 0, 0)).toEqual({ first: 0, end: 0 });
   });
 
   it('fills the width of the window, less 32 px', () => {
