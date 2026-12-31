@@ -1,5 +1,6 @@
 import {
   hasPairs,
+  hasSpreads,
   spreadBand,
   spreadBands,
   spreadSize,
@@ -73,11 +74,22 @@ describe('The bands of the wrapped scroll', () => {
   });
 });
 
+it.each([
+  ['vertical', true],
+  ['horizontal', false],
+  ['wrapped', false],
+  ['page', true],
+] as const)('The scroll %s can have the pages in pairs: %s', (scroll, can) => {
+  expect(hasSpreads(scroll)).toBe(can);
+});
+
 describe('The values of an app without types', () => {
   it('count as those of the start when they do not exist', () => {
     expect(
-      ['vertical', 'wrapped', 'page', 'sideways', null].map((value) => toScroll(value)),
-    ).toEqual(['vertical', 'wrapped', 'page', 'vertical', 'vertical']);
+      ['vertical', 'horizontal', 'wrapped', 'page', 'sideways', null].map((value) =>
+        toScroll(value),
+      ),
+    ).toEqual(['vertical', 'horizontal', 'wrapped', 'page', 'vertical', 'vertical']);
     expect(['none', 'odd', 'even', 'both', undefined].map((value) => toSpread(value))).toEqual([
       'none',
       'odd',

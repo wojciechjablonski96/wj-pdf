@@ -128,6 +128,8 @@ describe('Toolbar, the layout', () => {
     ]);
     // It is there again when the reader leaves the grid.
     expect(toolbar.spread()).toBe('even');
+    toolbar.takeScroll('horizontal');
+    expect([viewer.scroll(), toolbar.canSpread()]).toEqual(['horizontal', false]);
     toolbar.takeScroll('page');
     expect([viewer.scroll(), toolbar.canSpread()]).toEqual(['page', true]);
   });

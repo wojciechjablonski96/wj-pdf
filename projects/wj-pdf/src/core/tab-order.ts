@@ -15,16 +15,21 @@ const MOVED = 100;
 
 /**
  * From the scroller, a page or the selected note, `Tab` goes to the first link that is in the window or after it: the
- * links above are out of the order for that one key. From a link the browser decides (D15). Returns what
- * stops it.
+ * links before it are out of the order for that one key. From a link the browser decides (D15). Returns what
+ * stops it. `isRow` tells whether the pages follow each other to the right.
  */
-export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
+export function followTab(
+  scroller: HTMLElement,
+  hosts: PageHosts,
+  isRow: () => boolean = () => false,
+): () => void {
   let restore: () => void = () => undefined;
 
-  const skipAbove = () => {
-    const { top } = scroller.getBoundingClientRect();
+  const skipBefore = () => {
+    const window = scroller.getBoundingClientRect();
+    const isBefore = isRow() ? isBeforeInRow : isAbove;
     const skipped = [...scroller.querySelectorAll<HTMLElement>(`.${LINKS_CLASS} > a`)].filter(
-      (link) => link.getBoundingClientRect().bottom <= top,
+      (link) => isBefore(link, window),
     );
     skipped.forEach((link) => (link.tabIndex = -1));
     const moved = new AbortController();
@@ -51,7 +56,7 @@ export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
       // The reader may have scrolled back: the links before this page can be in the window.
       scroller.focus({ preventScroll: true });
     }
-    skipAbove();
+    skipBefore();
   };
 
   scroller.addEventListener('keydown', pressed);
@@ -59,6 +64,16 @@ export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
     scroller.removeEventListener('keydown', pressed);
     restore();
   };
+}
+
+function isAbove(link: HTMLElement, window: DOMRect): boolean {
+  return link.getBoundingClientRect().bottom <= window.top;
+}
+
+/** Those of the pages at the right of the window come after it, also when they are higher. */
+function isBeforeInRow(link: HTMLElement, window: DOMRect): boolean {
+  const { left, right } = link.getBoundingClientRect();
+  return right <= window.left || (left < window.right && isAbove(link, window));
 }
 
 /** `Tab` that nobody has taken, or with `Shift` when it goes back. With Alt too: Safari on a Mac wants it to reach the links. */

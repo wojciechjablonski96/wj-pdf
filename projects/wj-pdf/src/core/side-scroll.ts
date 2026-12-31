@@ -25,8 +25,8 @@ interface PageAim {
 
 /**
  * Brings a page, or a part of it, into the window from the left or from the right, when its band is wider
- * than the window. Up and down is of `Place`. Only the pages in the DOM give their width to the scroller,
- * so it waits for them, and forgets when the reader moves meanwhile.
+ * than the window. Up and down is of `Place`, and in a row the sides too. Only the pages in the DOM give
+ * their width to the scroller, so it waits for them, and forgets when the reader moves meanwhile.
  */
 export class SideScroll {
   private aim: Aim | null = null;
@@ -42,10 +42,16 @@ export class SideScroll {
   /**
    * After the place has changed. The start of a page that is alone in its band moves nothing while the page
    * is in the middle of the window: who reads one page after the other at a large zoom keeps the column that
-   * they were reading. Who turns the pages one band at a time begins each at its left edge.
+   * they were reading. Who turns the pages one band at a time begins each at its left edge. `left` is where
+   * the scroller will be, when a render that is on its way moves it.
    */
-  ask(scroller: HTMLElement, index: number, part: PagePart | null): void {
-    this.aim = { index, part, mark: this.place.mark(), left: scroller.scrollLeft };
+  ask(
+    scroller: HTMLElement,
+    index: number,
+    part: PagePart | null,
+    left = scroller.scrollLeft,
+  ): void {
+    this.aim = { index, part, mark: this.place.mark(), left };
   }
 
   /**
@@ -70,6 +76,10 @@ export class SideScroll {
   apply(scroller: HTMLElement, layout: Layout): void {
     const { aim } = this;
     if (!aim) {
+      return;
+    }
+    if (layout.isRow) {
+      this.forget();
       return;
     }
     const { scrollLeft, scrollWidth, clientWidth } = scroller;

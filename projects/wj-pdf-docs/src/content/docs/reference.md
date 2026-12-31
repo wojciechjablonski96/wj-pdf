@@ -22,7 +22,7 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(page)]`       | `number`              | `1`            | The page at the top of the window, from 1                                                  |
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(scroll)]`     | `WjPdfScroll`         | `'vertical'`   | How the pages follow each other. See [Pages side by side, and the grid](../reading/page-and-zoom/#pages-side-by-side-and-the-grid) |
-| `[(spread)]`     | `WjPdfSpread`         | `'none'`       | The pages in pairs, in every scroll but the grid                                                 |
+| `[(spread)]`     | `WjPdfSpread`         | `'none'`       | The pages in pairs, when the scroll is `'vertical'` or `'page'`                                   |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[(pointerTool)]` | `WjPdfPointerTool`   | `'text'`       | What the pointer does on the pages: it selects the text, or it moves the document. See [The hand](../reading/page-and-zoom/#the-hand) |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
@@ -274,6 +274,7 @@ All are `boolean`, and can be missing.
 | `handTool`               | `Hand tool`                                   |
 | `scroll`                 | `Scroll`                                      |
 | `verticalScroll`         | `Vertical`                                    |
+| `horizontalScroll`       | `Horizontal`                                  |
 | `wrappedScroll`          | `Grid`                                        |
 | `pageScroll`             | `One page at a time`                          |
 | `spread`                 | `Pages side by side`                          |
@@ -518,12 +519,13 @@ A number, where 1 is 100 %, or one of these:
 | Value        | What the reader sees                                    |
 | :----------- | :------------------------------------------------------ |
 | `'vertical'` | The pages one under the other                           |
+| `'horizontal'` | All the pages in one row, that scrolls to the side    |
 | `'wrapped'`  | A grid: in each row as many pages as there is room for  |
 | `'page'`     | One page at a time, or a pair, that the reader turns     |
 
 ### `WjPdfSpread`
 
-It counts in every scroll but `'wrapped'`.
+It counts when the scroll is `'vertical'` or `'page'`.
 
 | Value    | What the reader sees                                 |
 | :------- | :--------------------------------------------------- |

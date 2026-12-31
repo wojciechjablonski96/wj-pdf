@@ -179,6 +179,15 @@ describe('Engine, showing a hit', () => {
     expect(y).toBeLessThan(WINDOW);
   });
 
+  it('brings it into the window in a row, up and down and from the side', async () => {
+    const host = await opened({ zoom: 4, scroll: 'horizontal' });
+    await searched(host);
+    await next(host);
+    await next(host);
+    const { x, y } = currentIn(host);
+    expect([x > 0 && x < WINDOW, y > 0 && y < WINDOW]).toEqual([true, true]);
+  });
+
   it('brings it into the window from the side too', async () => {
     const host = await opened({ zoom: 4 });
     await searched(host);

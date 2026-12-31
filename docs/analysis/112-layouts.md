@@ -103,9 +103,9 @@ The two methods are new against R21: with two pages side by side, `page + 1` can
 
 A page can be shorter than its neighbour, and the edge can be below its end. The part is then more than 1, up to the end of the band. What `viewer.place` says is limited to 1, so in that one case `goTo(place)` comes back to the end of the page, and not to the same line. The part counts only as far as the end of the band: when the spread is taken away, the edge is at the end of the page, and not in the next one.
 
-**L7. The place has names that do not depend on the axis.** The anchor is `{ index, down, across, before }`: the part of the height, the part of the width, and the space before the band, along the axis. A change of layout converts nothing, and an old mark (S2) is good in every layout.
+**L7. The place has names that do not depend on the axis.** The anchor is `{ index, down, across, above, beside }`: the part of the height, the part of the width, and what is out of the window of the space above the page and of that on its left. A change of layout converts nothing, and an old mark (S2) is good in every layout.
 
-- `across` counts only in the horizontal scroll. Elsewhere no scroll writes it, and a move sets it to 0.
+- `across` counts only in the horizontal scroll. Elsewhere no scroll writes it, and a move to a page, or a scroll that brings another page to the edge, sets it to 0.
 - A scroll writes only the part of the axis that has moved. So a page that is lower than the window keeps its `down` in the horizontal scroll, although nothing there can go down.
 - `scrolled({ top, left })` and `restore({ top, left })` take and give both; in the vertical scrolls `left` is given back as it came.
 - **Two marks are the same place** (`isAt`) when they have the same band and the same line, on each axis. The band counts because in the scroll `page` every band begins at the same line: without it, `back()` would lose the jumps from the top of a page to the top of another.
@@ -138,7 +138,7 @@ A page can be shorter than its neighbour, and the edge can be below its end. The
 
 **L10. The pages in the DOM** are those of the bands in the window, and one band on each side.
 
-**L11. The horizontal scroll** has the page and both its parts (L7). The wheel of a mouse moves it to the side only when the content is not higher than the window; otherwise it goes up and down, and `Shift` with the wheel goes to the side, as everywhere. The content is as high as the highest page. A page that is lower than the window stays in the middle of it at any height, or a small page beside a large one would be out of sight: `position: sticky` is tried first. `page-fit` uses the height without the horizontal bar. `Tab` leaves out the links on the left of the window, as it does now for those above it. A link to a part of the width is not obeyed, as now (D15): only its height is.
+**L11. The horizontal scroll** has the page and both its parts (L7). The wheel of a mouse moves it to the side only when the content is not higher than the window; otherwise it goes up and down, and `Shift` with the wheel goes to the side, as everywhere. The content is as high as the highest page. A page that is lower than the window stays in the middle of it at any height, or a small page beside a large one would be out of sight: `position: sticky` does it. `page-fit` uses the height without the horizontal bar, which is always there, as the vertical one is: with only the space for a bar, Chromium stops before the end of the row by as much. `Tab` leaves out the links on the left of the window, as it does now for those above it. A hit and a note come into the window from both sides, and move nothing when they are there already. A link to a part of the width is not obeyed, as now (D15): only its height is.
 
 ## Design of the presentation
 

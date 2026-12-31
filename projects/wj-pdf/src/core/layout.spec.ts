@@ -4,14 +4,14 @@ import {
   clampScale,
   columnLayout,
   bandWidth,
-  documentHeight,
+  documentLength,
   mountedPages,
   pageCount,
   pageFitScale,
   pageLeft,
   pagesInWindow,
   pageHeight,
-  pageTop,
+  pageStart,
   pageWidthScale,
   bandLayout,
   turned,
@@ -33,9 +33,9 @@ describe('layout', () => {
   ])('puts a space of 16 px before each page and at the end, at a scale of %s', (scale, all) => {
     const layout = columnLayout([PORTRAIT, LANDSCAPE], scale);
     expect([...layout.starts]).toEqual(all);
-    expect(pageTop(layout, 0)).toBe(16);
-    expect(pageTop(layout, 1)).toBe(all[1] + 16);
-    expect(documentHeight(layout)).toBe(all[2] + 16);
+    expect(pageStart(layout, 0)).toBe(16);
+    expect(pageStart(layout, 1)).toBe(all[1] + 16);
+    expect(documentLength(layout)).toBe(all[2] + 16);
   });
 
   it('gives the height of a page without the space', () => {
@@ -47,7 +47,7 @@ describe('layout', () => {
   it('works without pages', () => {
     const layout = columnLayout([], 1);
     expect(pageCount(layout)).toBe(0);
-    expect(documentHeight(layout)).toBe(0);
+    expect(documentLength(layout)).toBe(0);
     expect(bandAt(layout, 0)).toBe(0);
     expect(mountedPages(layout, 0, 900)).toEqual({ first: 0, end: 0 });
   });
@@ -86,13 +86,13 @@ describe('layout', () => {
     const one = (only: number) => bandLayout(SIZES, 0.5, [0, 1, 3], 0, only);
 
     it('is as high as the only band that is seen', () => {
-      expect([0, 1, 2].map((only) => documentHeight(one(only)))).toEqual([432, 432, 432]);
+      expect([0, 1, 2].map((only) => documentLength(one(only)))).toEqual([432, 432, 432]);
       const landscape = bandLayout([PORTRAIT, LANDSCAPE], 1, [0, 1], 0, 1);
-      expect(documentHeight(landscape)).toBe(16 + 600 + 16);
+      expect(documentLength(landscape)).toBe(16 + 600 + 16);
     });
 
     it('has all the pages at the same place', () => {
-      expect(SIZES.map((_, index) => pageTop(one(1), index))).toEqual([16, 16, 16, 16, 16]);
+      expect(SIZES.map((_, index) => pageStart(one(1), index))).toEqual([16, 16, 16, 16, 16]);
     });
 
     it('has the same band at each position', () => {
@@ -113,7 +113,7 @@ describe('layout', () => {
 
     it('begins each band after the highest page of the one before', () => {
       expect([...layout.starts]).toEqual([0, 816, 1632, 2448]);
-      expect(documentHeight(layout)).toBe(2464);
+      expect(documentLength(layout)).toBe(2464);
       expect(pageCount(layout)).toBe(5);
     });
 
@@ -122,7 +122,7 @@ describe('layout', () => {
     });
 
     it('puts the tops of the pages of a band on one line, each with its height', () => {
-      expect([1, 2].map((index) => pageTop(layout, index))).toEqual([832, 832]);
+      expect([1, 2].map((index) => pageStart(layout, index))).toEqual([832, 832]);
       expect([1, 2].map((index) => pageHeight(layout, index))).toEqual([600, 800]);
     });
 
@@ -193,7 +193,7 @@ describe('layout', () => {
     expect(wholeScale({ width: 1200, height: 800 }, PORTRAIT)).toBe(1);
     expect(wholeScale({ width: 300, height: 800 }, PORTRAIT)).toBe(0.5);
     const layout = bandLayout([PORTRAIT, LANDSCAPE], 1, [0, 1], 0, 1, 0);
-    expect([pageTop(layout, 1), documentHeight(layout)]).toEqual([0, 600]);
+    expect([pageStart(layout, 1), documentLength(layout)]).toEqual([0, 600]);
     expect([0, 1.5, 50].map(clampScale)).toEqual([0.1, 1.5, 10]);
   });
 });

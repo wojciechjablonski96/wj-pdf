@@ -1,4 +1,4 @@
-import { columnLayout, documentHeight, bandLayout, type Layout, type Size } from './layout';
+import { columnLayout, documentLength, bandLayout, type Layout, type Size } from './layout';
 import { Place } from './place';
 import { computed, signal, type Signal } from './signals';
 
@@ -32,7 +32,7 @@ class Reader {
       ? bandLayout(this.sizes(), this.scale(), firsts, 0, only)
       : columnLayout(this.sizes(), this.scale());
   });
-  readonly place: Place = new Place(this.layout, this.height);
+  readonly place: Place = new Place(this.layout, this.height, signal(900));
   private readonly band = computed(() => {
     const index = this.place.index();
     return (this.firsts() ?? []).filter((first) => first <= index).length - 1;
@@ -48,10 +48,10 @@ class Reader {
 
   /** What a component does after each render. */
   render(): void {
-    this.contentHeight = Math.round(documentHeight(this.layout()));
+    this.contentHeight = Math.round(documentLength(this.layout()));
     const before = this.scrollTop;
     this.moveTo(before);
-    this.moveTo(this.place.restore(this.scrollTop));
+    this.moveTo(this.place.restore({ top: this.scrollTop, left: 0 }).top);
     this.sendScroll(before);
   }
 
@@ -85,8 +85,8 @@ class Reader {
   hide(): void {
     this.height.set(0);
     this.scrollTop = 0;
-    this.place.scrolled(0);
-    this.place.restore(0);
+    this.place.scrolled({ top: 0, left: 0 });
+    this.place.restore({ top: 0, left: 0 });
   }
 
   /** The part of a page that was asked for: the window begins with the space above it. */
@@ -105,7 +105,7 @@ class Reader {
 
   private sendScroll(before: number): void {
     if (this.scrollTop !== before) {
-      this.place.scrolled(this.scrollTop);
+      this.place.scrolled({ top: this.scrollTop, left: 0 });
     }
   }
 }
@@ -207,22 +207,23 @@ describe('Place', () => {
     const layout: Signal<Layout> = computed(() =>
       columnLayout(sizes, 600 / sizes[place.index()].height),
     );
-    const place: Place = new Place(layout, height);
-    place.restore(0);
+    const place: Place = new Place(layout, height, signal(900));
+    const restore = (top: number) => place.restore({ top, left: 0 }).top;
+    restore(0);
     const old = layout();
     // The start of page 4, with the event still on its way.
-    expect(place.restore(old.starts[3])).toBe(old.starts[3]);
+    expect(restore(old.starts[3])).toBe(old.starts[3]);
     expect(layout()).not.toBe(old);
     expect(place.isRendered()).toBe(false);
     // After the render.
-    expect(place.restore(old.starts[3])).toBe(layout().starts[3]);
+    expect(restore(old.starts[3])).toBe(layout().starts[3]);
   });
 
   it('is not moved when the browser limits the scroll before the resize is rendered', () => {
     const reader = new Reader(pages(5, LANDSCAPE));
     reader.goTo(5);
     reader.height.set(1500);
-    reader.place.scrolled(reader.end);
+    reader.place.scrolled({ top: reader.end, left: 0 });
     expect(reader.place.page()).toBe(5);
   });
 
@@ -309,14 +310,14 @@ describe('Place', () => {
     it('ignores a scroll past the two ends', () => {
       const reader = new Reader(pages(40, LANDSCAPE));
       reader.goTo(40);
-      reader.place.scrolled(reader.end + 80);
+      reader.place.scrolled({ top: reader.end + 80, left: 0 });
       // Still at the start of page 40, not at its end.
       reader.zoom(3);
       expect(reader.place.page()).toBe(40);
       expect(reader.partOf(40)).toBeCloseTo(0, 2);
       reader.goTo(1);
-      reader.place.scrolled(-80);
-      expect(reader.place.top()).toBe(0);
+      reader.place.scrolled({ top: -80, left: 0 });
+      expect(reader.place.edge()).toBe(0);
     });
   });
 });
@@ -369,14 +370,14 @@ describe('Place, when the scroll position and the events do not agree', () => {
     expect(reader.place.page()).toBe(40);
     reader.height.set(700);
     // An event may come before the resize is handled.
-    reader.place.scrolled(0);
+    reader.place.scrolled({ top: 0, left: 0 });
     reader.render();
     expect(reader.place.page()).toBe(40);
     expect(reader.scrollTop).toBe(39 * STEP);
 
     reader.hide();
     reader.place.goTo(20);
-    reader.place.restore(0);
+    reader.place.restore({ top: 0, left: 0 });
     reader.resize(700);
     expect(reader.scrollTop).toBe(19 * STEP);
     reader.scrollTo(300);
@@ -389,7 +390,7 @@ describe('Place, when the scroll position and the events do not agree', () => {
     for (let time = 0; time < 2; time++) {
       reader.scrollUnseen(300);
       reader.place.goTo(50);
-      reader.place.scrolled(300);
+      reader.place.scrolled({ top: 300, left: 0 });
       reader.render();
       expect(reader.place.page()).toBe(50);
       expect(reader.scrollTop).toBe(49 * STEP);
@@ -488,7 +489,7 @@ describe('The marks of Place', () => {
     reader.goTo(9);
     reader.place.returnTo(mark);
     reader.scrollUnseen(300);
-    reader.place.scrolled(300);
+    reader.place.scrolled({ top: 300, left: 0 });
     reader.render();
     expect(reader.scrollTop).toBe(0);
   });

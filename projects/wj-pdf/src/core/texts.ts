@@ -48,6 +48,8 @@ export interface WjPdfTexts {
   /** The names of two lists, and of what is in them. */
   readonly scroll: string;
   readonly verticalScroll: string;
+  /** All the pages in one row. */
+  readonly horizontalScroll: string;
   /** As many pages side by side as there is room for. */
   readonly wrappedScroll: string;
   /** One page at a time, or two side by side, that the reader turns. */
@@ -424,6 +426,7 @@ const english = (): WjPdfTexts => ({
   handTool: 'Hand tool',
   scroll: 'Scroll',
   verticalScroll: 'Vertical',
+  horizontalScroll: 'Horizontal',
   wrappedScroll: 'Grid',
   pageScroll: 'One page at a time',
   spread: 'Pages side by side',

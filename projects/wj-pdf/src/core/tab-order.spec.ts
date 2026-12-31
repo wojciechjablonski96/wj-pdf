@@ -48,6 +48,21 @@ function press(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
   return event;
 }
 
+describe('followTab, with the pages in a row', () => {
+  it('skips the links on the left of the window and above it, but not those of the pages after', () => {
+    stop();
+    stop = followTab(scroller, hosts, () => true);
+    addPages(4);
+    Object.assign(scroller.style, { display: 'flex', width: '500px' });
+    [...hosts.keys()].forEach((host) => Object.assign(host.style, { flex: '0 0 400px' }));
+    scroller.scrollTo({ left: 410, top: 50, behavior: 'instant' });
+    scroller.focus();
+    press(scroller);
+    // The first link of the second page is cut by the left edge, but it is above the window.
+    expect(skipped()).toEqual(['0 up', '0 down', '1 up', '2 up']);
+  });
+});
+
 describe('followTab', () => {
   it('skips the links above the window, and never stops the browser', () => {
     addPages(3);
