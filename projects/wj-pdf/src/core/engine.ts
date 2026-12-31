@@ -32,6 +32,7 @@ import {
   type WjPdfStatus,
 } from './loader';
 import { mountPage } from './mounted-page';
+import { Notes } from './notes';
 import { PageExchange } from './page-exchange';
 import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
 import { pageSize, pageViewport } from './page-viewport';
@@ -87,6 +88,8 @@ export interface EngineInputs {
   readonly wheelZoom: boolean;
   /** The name of a link to a page, from 1, when the file gives none. */
   readonly linkToPage: (page: number) => string;
+  /** The name of a layer of notes that has none. */
+  readonly noteLayer: () => string;
 }
 
 /** What the component gives back to the app. */
@@ -285,6 +288,8 @@ export class Engine {
   readonly search: Search;
   /** The table of contents of the document, which the app reads and drives. */
   readonly outline: Outline;
+  /** The notes of the app and of the reader. */
+  readonly notes: Notes;
   private readonly thumbnails: Thumbnails;
 
   /** The copy of the whole document, for the reader who does not see it. `null` when there is none. */
@@ -316,6 +321,10 @@ export class Engine {
       leave: () => this.forgetMoves(),
       follow: (document, target, arrived) => this.followLink(document, target, arrived),
       warn: config.warn,
+    });
+    this.notes = new Notes({
+      document: this.document,
+      layerName: () => this.inputs?.noteLayer() ?? '',
     });
     this.wholeCopy = new WholeCopy({
       document: () => untracked(this.document),

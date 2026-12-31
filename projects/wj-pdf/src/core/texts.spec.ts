@@ -35,6 +35,7 @@ describe('resolveTexts', () => {
       'documentPage',
       'linkToPage',
       'pageNotShown',
+      'noteLayer',
       'copying',
       'copied',
       'copiedPart',

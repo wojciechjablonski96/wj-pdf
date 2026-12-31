@@ -29,6 +29,7 @@ import {
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
+import type { WjPdfNotes } from '../core/notes';
 import type { WjPdfDocumentOutline } from '../core/outline';
 import type { WjPdfRotation } from '../core/rotation';
 import type { WjPdfSearch } from '../core/search';
@@ -132,6 +133,8 @@ export class WjPdfViewer {
   readonly search: WjPdfSearch = this.engine.search;
   /** The table of contents that is in the document. It is read only when `outline.load()` asks for it. */
   readonly outline: WjPdfDocumentOutline = this.engine.outline;
+  /** The notes over the document, in layers: how to add, change, save and apply them. */
+  readonly notes: WjPdfNotes = this.engine.notes;
 
   constructor() {
     const { engine } = this;
@@ -146,6 +149,7 @@ export class WjPdfViewer {
         wheelZoom: this.wheelZoom(),
         // Read when a page gets its links.
         linkToPage: (page) => this.texts().linkToPage(this.format(page)),
+        noteLayer: () => this.texts().noteLayer,
       }),
     );
     // Neither of these runs on the server.

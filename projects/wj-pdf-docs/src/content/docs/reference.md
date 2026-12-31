@@ -51,6 +51,7 @@ What is not a signal:
 | :------- | :------------ | :------------------------------------------------------------- |
 | `search` | `WjPdfSearch` | Looks for a text in the document. See [Search](../reading/search/) |
 | `outline` | `WjPdfDocumentOutline` | The table of contents that is in the document. See [Outline](../reading/outline/) |
+| `notes` | `WjPdfNotes` | The notes over the document. See [Notes](../reading/notes/) |
 
 Methods:
 
@@ -202,6 +203,7 @@ All are `boolean`, and can be missing.
 | `documentPage`           | `Page 3 of 120`, for screen readers: a function of the two numbers |
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
+| `noteLayer`              | `Notes`, the name of a layer of notes that has none |
 | `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
 | `copied`                 | `Copied`, for screen readers, after it        |
 | `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |
@@ -352,6 +354,229 @@ The same object for as long as the document is open.
 | `'loading'` | It is on its way                                        |
 | `'ready'`   | It is read, also when the document has none             |
 | `'failed'`  | It cannot be read                                       |
+
+## Notes
+
+See [Notes](../reading/notes/).
+
+### `WjPdfNotes`
+
+`viewer.notes`. Signals to read:
+
+| Signal | Type | What it is |
+| :- | :- | :- |
+| `layers()` | `readonly WjPdfNoteLayer[]` | From the lowest to the highest |
+| `notes()` | `readonly WjPdfNote[]` | Those of all the layers. In a layer, the last one is over the others |
+| `currentLayer()` | `string \| null` | The layer where the reader writes. With `null`, the next note without a layer makes one |
+| `canUndo()` | `boolean` | There is a step to undo |
+| `canRedo()` | `boolean` | There is a step to make again |
+| `unsaved()` | `boolean` | There is something to save |
+| `incomplete()` | `boolean` | An `apply()` refused its data or left something out: saving now would lose it. Ends when other data takes the place of all the notes, or with `markSaved()` |
+
+A signal to write:
+
+| Signal | Type | What it is |
+| :- | :- | :- |
+| `style` | `WjPdfNoteStyle` | What a new note begins with. It stays with another document |
+
+| Method | Gives | What it does |
+| :- | :- | :- |
+| `setCurrentLayer(id)` | `boolean` | Chooses the layer where the reader writes, which must be open. `null` for none |
+| `addLayer(layer?)` | `string \| null` | Adds a layer over the others, and gives its `id` |
+| `changeLayer(id, change)` | `boolean` | Changes the name, `visible` or `access` |
+| `moveLayer(id, index)` | `boolean` | Puts it at this place, from 0, the lowest |
+| `removeLayer(id)` | `boolean` | Takes it away with its notes |
+| `add(note)` | `string \| null` | Adds a note over the others of its layer, or of the current one, and gives its `id` |
+| `change(id, change)` | `boolean` | Makes all of the change, or nothing. With `layer` the note goes to another one |
+| `remove(id)` | `boolean` | Takes a note away |
+| `edit(run, options?)` | Nothing | Makes one step of the undo of all that `run` does, or none with `{ undo: false }` |
+| `undo()` | `boolean` | Undoes the last step that can be undone |
+| `redo()` | `boolean` | Makes again the last step that was undone |
+| `export(options?)` | `WjPdfNotesData \| null` | The notes as plain data, to save |
+| `apply(data, options?)` | `WjPdfNotesApplied` | Puts saved notes over the document |
+| `markSaved(data)` | `boolean` | Tells that this data is safe. It must be the object that `export()` gave, with all the layers |
+
+Without a document, or when they cannot do what you ask, they change nothing and give `false` or `null`.
+
+### `WjPdfNote`
+
+`WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPicture`: its `kind` says which. Each has also what every note has, [`WjPdfNoteCommon`](#wjpdfnotecommon). Places are in points, in the page before any turn, from the bottom upwards.
+
+### `WjPdfNoteCommon`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `id` | `string` | From 1 to 100 characters |
+| `layer` | `string` | The `id` of its layer |
+| `page` | `number` | From 1 |
+| `comment` | `string` | Optional |
+| `author` | `string` | Optional, up to 200 characters |
+| `created` | `string` | A date, as `toISOString()` writes it |
+| `changed` | `string` | The date of the last change |
+
+### `WjPdfHighlight`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `kind` | `'highlight'` | |
+| `color` | `string` | `#rrggbb` |
+| `opacity` | `number` | From 0.05 to 1 |
+| `quads` | `readonly (readonly number[])[]` | For each line 8 numbers: `x` and `y` of its top left, top right, bottom left and bottom right corner |
+| `text` | `string` | The words under it |
+
+### `WjPdfTextNote`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `kind` | `'text'` | |
+| `color` | `string` | `#rrggbb` |
+| `x` | `number` | The left of the first line, as the writer saw it |
+| `y` | `number` | The top of the first line, as the writer saw it |
+| `size` | `number` | Of the letters, from 4 to 200 |
+| `rotation` | `WjPdfRotation` | How far the page was turned for who wrote it |
+| `text` | `string` | A line ends only where the writer ended it |
+
+### `WjPdfDrawing`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `kind` | `'drawing'` | |
+| `color` | `string` | `#rrggbb` |
+| `opacity` | `number` | From 0.05 to 1 |
+| `thickness` | `number` | Of the pen, from 0.25 to 100 |
+| `lines` | `readonly (readonly number[])[]` | For each line `x` and `y` in turn |
+
+### `WjPdfPicture`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `kind` | `'picture'` | |
+| `x` | `number` | The left of its box |
+| `y` | `number` | The bottom of its box |
+| `width` | `number` | The width of its box |
+| `height` | `number` | The height of its box |
+| `rotation` | `WjPdfRotation` | How far the page was turned for who put it there. The box does not turn |
+| `data` | `string` | A PNG, a JPEG or a WebP as a `data:` address, in base64 |
+| `alt` | `string` | What it shows, for who does not see it. Optional |
+
+### `WjPdfNewNote`
+
+What `add()` takes: a `WjPdfNote` that may leave out the members of [`WjPdfNoteDefault`](#wjpdfnotedefault). It has no `created` and no `changed`:
+
+| Not in it | Why |
+| :- | :- |
+| `created` | The library writes it |
+| `changed` | The library writes it |
+
+### `WjPdfNoteDefault`
+
+| Value | What it is when it is left out |
+| :- | :- |
+| `'id'` | A new one |
+| `'layer'` | The current one, or a new one |
+| `'color'` | That of `style` |
+| `'opacity'` | That of `style` |
+| `'size'` | That of `style` |
+| `'thickness'` | That of `style` |
+| `'rotation'` | 0 |
+
+### `WjPdfNoteChange`
+
+What `change()` takes: any member of the note, but for these. `undefined` takes away one that is optional. A member of another kind of note is refused.
+
+| Not in it | Why |
+| :- | :- |
+| `id` | It never changes |
+| `kind` | It never changes |
+| `created` | It never changes |
+| `changed` | The library writes it |
+
+### `WjPdfNoteLayer`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `id` | `string` | From 1 to 100 characters |
+| `name` | `string` | Up to 200 characters |
+| `visible` | `boolean` | Whether its notes are shown |
+| `access` | `WjPdfNoteAccess` | What the reader may do with its notes |
+
+### `WjPdfNoteAccess`
+
+It never stops the app, and protects no data.
+
+| Value | What it is |
+| :- | :- |
+| `'open'` | The reader can write in it |
+| `'locked'` | The reader must unlock it first |
+| `'fixed'` | The reader can only hide it |
+
+### `WjPdfNewNoteLayer`
+
+A `WjPdfNoteLayer` where each member is optional. What is left out: a new `id`, the name `noteLayer` of the texts, visible, open.
+
+### `WjPdfNoteLayerChange`
+
+A `WjPdfNoteLayer` where each member is optional, without its `id`. What is left out, or `undefined`, stays as it is:
+
+| Not in it | Why |
+| :- | :- |
+| `id` | It never changes |
+
+### `WjPdfNoteStyle`
+
+| Property | Type | At the start |
+| :- | :- | :- |
+| `highlight` | `{ color, opacity }` | `#ffdd57`, 1 |
+| `text` | `{ color, size }` | `#000000`, 14 |
+| `drawing` | `{ color, opacity, thickness }` | `#e03131`, 1, 2 |
+
+### `WjPdfNotesData`
+
+What `export()` gives, and `apply()` takes.
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `format` | `'wj-pdf-notes'` | |
+| `version` | `1` | Of this form of the data |
+| `document` | `{ fingerprint, revision, pages }` | Which document they belong to |
+| `layers` | `readonly WjPdfNoteLayer[]` | From the lowest to the highest |
+| `notes` | `readonly WjPdfNote[]` | Layer by layer |
+
+### `WjPdfNotesExportOptions`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `layers` | `readonly string[]` | The `id` of the layers to give. All of them when it is left out |
+
+### `WjPdfNotesApplyOptions`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `mode` | `'replace' \| 'layers'` | `'replace'`, the default, forgets the notes that are there. With `'layers'` each layer that comes in takes the place of the one with the same `id`, and the others stay |
+| `anyDocument` | `boolean` | Applies also the notes of another document. `false` when it is left out |
+| `layers` | `readonly string[]` | The `id` of the only layers to take. The others in the data are not looked at |
+
+### `WjPdfNotesApplied`
+
+| Property | Type | What it is |
+| :- | :- | :- |
+| `status` | `WjPdfNotesStatus` | What happened |
+| `document` | `'same' \| 'changed' \| 'other' \| null` | `'changed'`: the same document, with other contents or another number of pages. `null`: there was nothing to compare |
+| `layers` | `number` | How many layers were applied |
+| `notes` | `number` | How many notes were applied |
+| `skipped` | `number` | How many layers and notes were left out, because they are wrong or too many |
+
+### `WjPdfNotesStatus`
+
+With any other than `'applied'`, the layers and the notes have not changed, and `incomplete()` is `true` if a document is open.
+
+| Value | What happened |
+| :- | :- |
+| `'applied'` | The notes are there. `skipped` says whether all of them |
+| `'no-document'` | No document is open |
+| `'unknown-format'` | This is not data of `export()` |
+| `'newer-version'` | A newer version of the library wrote it |
+| `'other-document'` | It belongs to another document |
 
 ## Errors
 

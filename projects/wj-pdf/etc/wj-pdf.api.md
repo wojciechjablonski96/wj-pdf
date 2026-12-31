@@ -50,6 +50,16 @@ export interface WjPdfDocumentOutline {
 }
 
 // @public
+export interface WjPdfDrawing extends WjPdfNoteCommon {
+    readonly color: string;
+    // (undocumented)
+    readonly kind: 'drawing';
+    readonly lines: readonly (readonly number[])[];
+    readonly opacity: number;
+    readonly thickness: number;
+}
+
+// @public
 export class WjPdfError extends Error {
     constructor(kind: WjPdfErrorKind, cause: unknown, httpStatus?: number | undefined);
     // (undocumented)
@@ -64,6 +74,16 @@ export class WjPdfError extends Error {
 export type WjPdfErrorKind = 'network' | 'invalid' | 'version' | 'unknown';
 
 // @public
+export interface WjPdfHighlight extends WjPdfNoteCommon {
+    readonly color: string;
+    // (undocumented)
+    readonly kind: 'highlight';
+    readonly opacity: number;
+    readonly quads: readonly (readonly number[])[];
+    readonly text: string;
+}
+
+// @public
 export interface WjPdfHit {
     readonly end: number;
     readonly page: number;
@@ -74,6 +94,143 @@ export interface WjPdfHit {
 export interface WjPdfLoaded {
     // (undocumented)
     readonly pageCount: number;
+}
+
+// @public
+export type WjPdfNewNote<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNote ? Omit<N, 'created' | 'changed' | WjPdfNoteDefault> & { readonly [M in keyof N & WjPdfNoteDefault]?: N[M] | undefined; } : never;
+
+// @public
+export type WjPdfNewNoteLayer = { readonly [M in keyof WjPdfNoteLayer]?: WjPdfNoteLayer[M] | undefined; };
+
+// @public
+export type WjPdfNote = WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPicture;
+
+// @public
+export type WjPdfNoteAccess = 'open' | 'locked' | 'fixed';
+
+// @public
+export type WjPdfNoteChange<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNote ? Partial<Omit<N, 'id' | 'kind' | 'created' | 'changed'>> : never;
+
+// @public
+export interface WjPdfNoteCommon {
+    // (undocumented)
+    readonly author?: string | undefined;
+    readonly changed: string;
+    // (undocumented)
+    readonly comment?: string | undefined;
+    readonly created: string;
+    readonly id: string;
+    readonly layer: string;
+    readonly page: number;
+}
+
+// @public
+export type WjPdfNoteDefault = 'id' | 'layer' | 'color' | 'opacity' | 'size' | 'thickness' | 'rotation';
+
+// @public
+export interface WjPdfNoteLayer {
+    readonly access: WjPdfNoteAccess;
+    readonly id: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly visible: boolean;
+}
+
+// @public
+export type WjPdfNoteLayerChange = Omit<WjPdfNewNoteLayer, 'id'>;
+
+// @public
+export interface WjPdfNotes {
+    add(note: WjPdfNewNote): string | null;
+    addLayer(layer?: WjPdfNewNoteLayer): string | null;
+    apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
+    // (undocumented)
+    readonly canRedo: Signal<boolean>;
+    // (undocumented)
+    readonly canUndo: Signal<boolean>;
+    change(id: string, change: WjPdfNoteChange): boolean;
+    // (undocumented)
+    changeLayer(id: string, change: WjPdfNoteLayerChange): boolean;
+    readonly currentLayer: Signal<string | null>;
+    edit(run: () => void, options?: {
+        readonly undo?: boolean;
+    }): void;
+    export(options?: WjPdfNotesExportOptions): WjPdfNotesData | null;
+    readonly incomplete: Signal<boolean>;
+    readonly layers: Signal<readonly WjPdfNoteLayer[]>;
+    markSaved(data: WjPdfNotesData): boolean;
+    moveLayer(id: string, index: number): boolean;
+    readonly notes: Signal<readonly WjPdfNote[]>;
+    // (undocumented)
+    redo(): boolean;
+    // (undocumented)
+    remove(id: string): boolean;
+    removeLayer(id: string): boolean;
+    setCurrentLayer(id: string | null): boolean;
+    readonly style: WritableSignal<WjPdfNoteStyle>;
+    undo(): boolean;
+    readonly unsaved: Signal<boolean>;
+}
+
+// @public
+export interface WjPdfNotesApplied {
+    readonly document: 'same' | 'changed' | 'other' | null;
+    readonly layers: number;
+    readonly notes: number;
+    readonly skipped: number;
+    // (undocumented)
+    readonly status: WjPdfNotesStatus;
+}
+
+// @public (undocumented)
+export interface WjPdfNotesApplyOptions {
+    readonly anyDocument?: boolean;
+    readonly layers?: readonly string[];
+    readonly mode?: 'replace' | 'layers';
+}
+
+// @public
+export interface WjPdfNotesData {
+    readonly document: {
+        readonly fingerprint: string;
+        readonly revision: string | null;
+        readonly pages: number;
+    };
+    // (undocumented)
+    readonly format: 'wj-pdf-notes';
+    readonly layers: readonly WjPdfNoteLayer[];
+    readonly notes: readonly WjPdfNote[];
+    // (undocumented)
+    readonly version: 1;
+}
+
+// @public (undocumented)
+export interface WjPdfNotesExportOptions {
+    readonly layers?: readonly string[];
+}
+
+// @public
+export type WjPdfNotesStatus = 'applied' | 'no-document' | 'unknown-format' | 'newer-version' | 'other-document';
+
+// @public
+export interface WjPdfNoteStyle {
+    // (undocumented)
+    readonly drawing: {
+        readonly color: string;
+        readonly opacity: number;
+        readonly thickness: number;
+    };
+    // (undocumented)
+    readonly highlight: {
+        readonly color: string;
+        readonly opacity: number;
+    };
+    // (undocumented)
+    readonly text: {
+        readonly color: string;
+        readonly size: number;
+    };
 }
 
 // @public
@@ -136,6 +293,22 @@ export interface WjPdfPasswordRequest {
     // (undocumented)
     readonly reason: 'needed' | 'wrong';
     submit(password: string): void;
+}
+
+// @public
+export interface WjPdfPicture extends WjPdfNoteCommon {
+    readonly alt?: string | undefined;
+    readonly data: string;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly kind: 'picture';
+    readonly rotation: WjPdfRotation;
+    // (undocumented)
+    readonly width: number;
+    readonly x: number;
+    // (undocumented)
+    readonly y: number;
 }
 
 // @public
@@ -215,6 +388,19 @@ export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 
 // @public
+export interface WjPdfTextNote extends WjPdfNoteCommon {
+    readonly color: string;
+    // (undocumented)
+    readonly kind: 'text';
+    readonly rotation: WjPdfRotation;
+    readonly size: number;
+    readonly text: string;
+    readonly x: number;
+    // (undocumented)
+    readonly y: number;
+}
+
+// @public
 export interface WjPdfTexts {
     // (undocumented)
     readonly closeSearch: string;
@@ -250,6 +436,7 @@ export interface WjPdfTexts {
     readonly noOutline: string;
     // (undocumented)
     readonly noResults: string;
+    readonly noteLayer: string;
     // (undocumented)
     readonly openFile: string;
     readonly outline: string;
@@ -372,6 +559,7 @@ export class WjPdfViewer {
     goTo(page: number, position?: number): void;
     readonly label: InputSignal<string | null>;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
+    readonly notes: WjPdfNotes;
     readonly outline: WjPdfDocumentOutline;
     readonly page: ModelSignal<number>;
     readonly pageCount: Signal<number>;

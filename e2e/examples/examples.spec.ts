@@ -163,9 +163,12 @@ test('thumbnails: go to a page, in the size that the reader wants', async ({ exa
   const paper = page.getByRole('option', { name: 'Page 2', exact: true }).locator('canvas');
   await paper.click();
   await example.expectPage(CONTENTS);
-  const before = (await paper.boundingBox())!.width;
+  // None while a new canvas takes the place of the old one.
+  const width = async () => (await paper.boundingBox())?.width ?? 0;
+  await expect.poll(width).toBeGreaterThan(0);
+  const before = await width();
   await page.getByLabel('Size').fill('180');
-  await expect.poll(async () => (await paper.boundingBox())!.width).toBeGreaterThan(before + 50);
+  await expect.poll(width).toBeGreaterThan(before + 50);
 });
 
 test('toolbar: the button opens the side panel, unless it is not wanted', async ({

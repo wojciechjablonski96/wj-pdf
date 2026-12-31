@@ -3,6 +3,28 @@ export type { WjPdfConfig } from './core/config';
 export type { WjPdfLoaded, WjPdfPageFailed, WjPdfPageSize, WjPdfZoom } from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
+export type {
+  WjPdfDrawing,
+  WjPdfHighlight,
+  WjPdfNewNote,
+  WjPdfNewNoteLayer,
+  WjPdfNote,
+  WjPdfNoteAccess,
+  WjPdfNoteChange,
+  WjPdfNoteCommon,
+  WjPdfNoteDefault,
+  WjPdfNoteLayer,
+  WjPdfNoteLayerChange,
+  WjPdfNoteStyle,
+  WjPdfNotesApplied,
+  WjPdfNotesApplyOptions,
+  WjPdfNotesData,
+  WjPdfNotesExportOptions,
+  WjPdfNotesStatus,
+  WjPdfPicture,
+  WjPdfTextNote,
+} from './core/note-types';
+export type { WjPdfNotes } from './core/notes';
 export type { WjPdfDocumentOutline, WjPdfOutlineEntry, WjPdfOutlineStatus } from './core/outline';
 export type { WjPdfRotation } from './core/rotation';
 export type { WjPdfHit, WjPdfSearch, WjPdfSearchStatus } from './core/search';

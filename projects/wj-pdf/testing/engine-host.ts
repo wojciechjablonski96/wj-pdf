@@ -42,6 +42,7 @@ export class EngineHost {
     rotation: 0,
     wheelZoom: true,
     linkToPage: (page) => `Page ${page}`,
+    noteLayer: () => 'Notes',
   };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();

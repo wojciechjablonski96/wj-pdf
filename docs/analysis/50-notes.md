@@ -58,7 +58,10 @@ Not tried: Acrobat, which needs a licence and a person; Preview on macOS; a pen 
 | `core/notes.ts`                            | `viewer.notes`: the state, the methods, what is unsaved                                 | A1   |
 | `core/note-types.ts`                       | The public types                                                                        | A1   |
 | `core/note-check.ts`                       | What is a valid note, layer and set of data, with the limits                            | A1   |
-| `core/note-history.ts`                     | Undo and redo                                                                           | A1   |
+| `core/note-store.ts`                       | The layers and the notes in their order, and the moves between two states               | A1   |
+| `core/note-reader.ts`                      | Reads the data that `apply()` is given                                                  | A1   |
+| `core/note-style.ts`                       | What a new note begins with                                                             | A1   |
+| `core/note-history.ts`, `core/note-trial.ts` | Undo and redo, and whether a step can still be undone                                 | A1   |
 | `core/notes-view.ts`, `core/notes.css`     | The notes over the pages. Imported on demand                                            | A2   |
 | `core/note-shapes.ts`                      | Geometry: what is at a point, the box of a note. No DOM                                 | A2   |
 | `core/notes-pdf.ts`                        | Writes the notes in the PDF. Imported on demand                                         | B    |
@@ -118,7 +121,7 @@ interface WjPdfNotes {
   apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
   /** Whether there is something to save (W5). */
   readonly unsaved: Signal<boolean>;
-  /** Whether the last `apply()` refused the data or left something out. Saving now would lose it. */
+  /** Whether an `apply()` refused its data or left something out. Saving now would lose it (W5). */
   readonly incomplete: Signal<boolean>;
   /** Tells that this data, from `export()`, is safe. `false` when it is not the whole of an `export()`. */
   markSaved(data: WjPdfNotesData): boolean;
@@ -132,7 +135,8 @@ interface WjPdfNotes {
   anything by itself: the app looks at `unsaved` before it changes `src`.
 - `apply()` works from `(loaded)` on, and inside its handler. So the state is tied to its document and brought up to date at the start of each method, not by a watch that could come later and wipe it.
 - A method that cannot do what it is asked (no document, an id that does not exist, a wrong value) changes nothing and says so with `false` or `null`. It does not throw. Only `toPdf()` can reject.
-- `currentLayer` is always `null` or a layer in which the reader can write. When its layer is locked or removed, and after `apply()`, it becomes `null`.
+- `currentLayer` is always `null` or a layer in which the reader can write. When its layer is locked or removed, and after `apply()`, it becomes `null`, also when the layer comes back. Only an undo that takes the layer away, and its
+  redo, leave the reader where they were.
 - With `null`, the next note of the reader makes a new layer, on top, whatever layers there are. So the notes of a reader never end in the layer of a teacher. The name is a text of the library.
 - `add()` of the app names its layer. Without one, it takes the current layer, or makes one as above.
 - Only a tool of the reader shows a hidden current layer again: a note that disappears while it is made looks lost. `add()` does not.
@@ -239,11 +243,13 @@ interface WjPdfNotesData {
 interface WjPdfNotesApplyOptions {
   readonly mode?: 'replace' | 'layers';
   readonly anyDocument?: boolean;
+  /** The only ones to take. The others in the data are not looked at. */
+  readonly layers?: readonly string[];
 }
 
 interface WjPdfNotesApplied {
   readonly status: 'applied' | 'no-document' | 'unknown-format' | 'newer-version' | 'other-document';
-  readonly document: 'same' | 'changed' | 'other';
+  readonly document: 'same' | 'changed' | 'other' | null;
   /** How many were applied, and how many layers and notes were left out. */
   readonly layers: number;
   readonly notes: number;
@@ -253,11 +259,13 @@ interface WjPdfNotesApplied {
 
 `apply()` takes `unknown`, because the data comes from a server or a file, and nobody has checked it:
 
-- With a status other than `'applied'` nothing changes.
+- With a status other than `'applied'` the layers and the notes do not change. `incomplete` does (W5).
 - Each layer and each note is checked alone. A wrong one is left out and counted, the others are applied. Left out are also: a second one with the same id, a note whose layer is not in the data, a note on a page that does not exist.
 - Only the known members are copied. So **a new kind, or a new member that holds something the reader made, makes the version go up**: otherwise an old viewer would strip it and save the rest.
 - Limits: 100 layers; 20,000 notes; 10,000 characters for a text, a comment or an `alt`; 200 for a name or an author; 2,000 quads; 200,000 numbers for a drawing and 5,000,000 for all; for the `data` of a picture 10 million characters, and 100 million
   for all of them together.
+- The size in pixels of a picture is not known to the check: a small file can declare 16,000 × 16,000, and take 1 GB when it is drawn. **Step A2 reads it from the head of the file before it draws one, step B before it writes one**, and both refuse what is
+  too large or is not a picture. Ids, names and authors are any text: they never go into HTML, a selector or an address.
 - A picture has no other address than `data:`: the notes of a stranger must not make requests. No SVG. Colours go into styles, so they are `#rrggbb` and nothing else. Texts go in the page as text, never as HTML.
 - **What `export()` gives, `apply()` takes whole.** The same check serves `add()`, `change()`, `addLayer()`, `changeLayer()` and the tools, so that the viewer never holds what it would refuse at the next visit.
 
@@ -266,6 +274,8 @@ The modes:
 - `'replace'`, the default: what was there goes away, the undo is emptied, `unsaved` is `false`.
 - `'layers'`: each layer that comes in takes the place of the one with the same id, whole, with its notes; new layers go on top; the others stay. It serves both one layer for each person, and a new version of the teacher's layer. The steps of the undo that touch a
   replaced layer are dropped. A note whose id is already in a layer that stays gets a new id. `unsaved` is `true`.
+
+`layers` names the only layers to take. Without it, data of a stranger that has a layer with the id of the reader's one takes its place, and no undo brings it back. So the guide uses it wherever the data is not of the reader.
 
 There is no union of two versions of the same layer: it would need to remember what was deleted, and to trust the clocks of two machines.
 
@@ -290,7 +300,8 @@ constructor() {
 - `markSaved(data)` takes the object that `export()` gave. If something changed while it was travelling, `unsaved` stays `true`. The `export()` of some layers does not count.
 - Hiding or showing a layer does not make the notes unsaved: looking is not work. It is in the data when they are saved for something else. Undoing back to what was saved is a change like the others.
 - While a line, a drag or a text is in progress, `export()` and `toPdf()` have the state before it. An open field with words in it makes `unsaved` `true`.
-- `incomplete` is `false` again after an `apply()` that took everything, or with another document. An app that wants to save all the same can: nothing is refused.
+- `incomplete` is `false` again after a `'replace'` that took everything, or with another document. An `apply()` of other layers does not end it: what was missing is still missing. An app that wants to save all the same can: nothing is refused, and
+  `markSaved()` with that data ends it.
 
 **The document.** `fingerprint` is the first one of pdf.js: the identifier in the file, or a hash of its first bytes. `revision` is the second one.
 
@@ -360,9 +371,9 @@ never be deleted when its replacement is not written.
 ### W10. Undo
 
 - One history for the document, 100 steps. A step holds the frozen notes and layers before and after, not copies, and their place in the order.
-- Steps are: adding, changing, moving and removing a note or a layer, by the reader or by the app. `visible` and `access` are not: `Ctrl+Z` must not unlock what the app locked.
+- Steps are: adding, changing, moving and removing a note or a layer, by the reader or by the app. `visible` and `access` are not: `Ctrl+Z` must not unlock what the app locked. A layer that comes back is as it was when it went away.
 - A drag, a line, a text from its opening to its end, an `edit()`: one step each. A program that adds 200 notes does it in `edit(…, { undo: false })`, so that the reader does not undo them one by one.
-- `undo()` takes the last step that the reader may undo: one that touches a layer which is not open is passed over, and stays. A step whose notes were changed since in another way is dropped.
+- `undo()` takes the last step that the reader may undo: one that touches a layer which is not open is passed over, and stays. So is a step whose notes were changed since in another way: it may only wait for one that was passed over.
 - It puts back the very note that was there, with its `changed`.
 - `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`, with `Cmd` on Apple, when the focus is in the viewer, its toolbar or its panel, and not in a field. In the field of a text the undo is that of the browser. No key counts while a word is being composed.
 
@@ -389,8 +400,8 @@ never be deleted when its replacement is not written.
 
 ### W13. What is downloaded
 
-The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The size of
-the first part is measured at the end of step A1; a test then holds it there.
+The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The first
+part is 5.7 kB compressed at the end of step A1, and `scripts/note-size.test.mjs` holds it there.
 
 ## Alternatives considered
 

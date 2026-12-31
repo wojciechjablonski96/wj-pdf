@@ -34,6 +34,7 @@ export default defineConfig({
             'reading/outline',
             'reading/thumbnails',
             'reading/links-and-text',
+            'reading/notes',
             'reading/place',
             'reading/accessibility',
           ],

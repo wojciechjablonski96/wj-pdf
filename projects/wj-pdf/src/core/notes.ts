@@ -1,0 +1,491 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+
+import { checkLayer, checkNote, isName, isRecord, weightOf } from './note-check';
+import { NoteHistory, touches } from './note-history';
+import { fill, FORMAT, openData, VERSION, type DocumentMark } from './note-reader';
+import { NoteStore, type NoteMove } from './note-store';
+import { NOTE_STYLE, startOf } from './note-style';
+import type {
+  WjPdfNewNote,
+  WjPdfNewNoteLayer,
+  WjPdfNote,
+  WjPdfNoteChange,
+  WjPdfNoteLayer,
+  WjPdfNoteLayerChange,
+  WjPdfNotesApplied,
+  WjPdfNotesApplyOptions,
+  WjPdfNotesData,
+  WjPdfNotesExportOptions,
+  WjPdfNotesStatus,
+  WjPdfNoteStyle,
+} from './note-types';
+import { batch, computed, signal, untracked, type Signal, type WritableSignal } from './signals';
+
+/**
+ * The notes over the open document. Another document forgets them. A method that cannot do what it
+ * is asked changes nothing, and says so with `false` or `null`.
+ */
+export interface WjPdfNotes {
+  /** From the lowest to the highest. */
+  readonly layers: Signal<readonly WjPdfNoteLayer[]>;
+  /** Those of all the layers. In a layer, the last one is over the others. */
+  readonly notes: Signal<readonly WjPdfNote[]>;
+  /** The layer where the reader writes. `null`: the next note without a layer makes one. */
+  readonly currentLayer: Signal<string | null>;
+  /** What a new note begins with. A wrong value counts as the one of the library. */
+  readonly style: WritableSignal<WjPdfNoteStyle>;
+  /** Only a layer that is open can be the current one. */
+  setCurrentLayer(id: string | null): boolean;
+
+  /** Over the others. Its `id`. */
+  addLayer(layer?: WjPdfNewNoteLayer): string | null;
+  changeLayer(id: string, change: WjPdfNoteLayerChange): boolean;
+  /** `index` is from 0, the lowest, and counted without the layer that moves. */
+  moveLayer(id: string, index: number): boolean;
+  /** Its notes go with it. */
+  removeLayer(id: string): boolean;
+
+  /** Without a `layer` it goes in the current one, or in a new one. Its `id`. */
+  add(note: WjPdfNewNote): string | null;
+  /** Makes all of the change, or nothing. With `layer` the note goes to another layer. */
+  change(id: string, change: WjPdfNoteChange): boolean;
+  remove(id: string): boolean;
+
+  /**
+   * One step of the undo for all that `run` does before it returns, or none with `undo: false`. What
+   * comes after an `await` in it is not in the step.
+   */
+  edit(run: () => void, options?: { readonly undo?: boolean }): void;
+  readonly canUndo: Signal<boolean>;
+  readonly canRedo: Signal<boolean>;
+  /** Passes over what touches a layer that is not open, or something changed since in another way. */
+  undo(): boolean;
+  redo(): boolean;
+
+  /** The notes as plain data, to save. `null` without a document. */
+  export(options?: WjPdfNotesExportOptions): WjPdfNotesData | null;
+  /** Takes data from `export()`, which may come from anywhere: what is wrong in it is left out. */
+  apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
+  /** Whether there is something to save. */
+  readonly unsaved: Signal<boolean>;
+  /**
+   * Whether an `apply()` refused its data or left something out. Saving now would lose it. It ends when
+   * other data takes the place of all the notes, or with `markSaved()`.
+   */
+  readonly incomplete: Signal<boolean>;
+  /** Tells that this data is safe. `false` when it is not a whole `export()` of this document. */
+  markSaved(data: WjPdfNotesData): boolean;
+}
+
+export interface NotesOptions {
+  readonly document: Signal<PDFDocumentProxy | null>;
+  /** The name of a layer that has none, in the language of the reader. */
+  readonly layerName: () => string;
+}
+
+/** What is being done as one step. */
+interface Step {
+  readonly isKept: boolean;
+  /** The one around it. */
+  readonly outer: Step | null;
+  moves: NoteMove[];
+}
+
+/** An `export()`, which changes it had in it, and what was missing. */
+interface Exported {
+  readonly state: State;
+  readonly work: number;
+  readonly losses: number;
+}
+
+/** All that belongs to one document, and goes away with it. */
+interface State {
+  readonly mark: DocumentMark;
+  store: NoteStore;
+  history: NoteHistory;
+  step: Step | null;
+  /** Goes up when anything changes. */
+  readonly version: WritableSignal<number>;
+  /** Goes up when something to save changes. */
+  readonly work: WritableSignal<number>;
+  readonly savedWork: WritableSignal<number>;
+  /** The layer that was chosen. It may be gone, or closed. */
+  readonly chosen: WritableSignal<string | null>;
+  /** Goes up when an `apply()` does not take everything. */
+  readonly losses: WritableSignal<number>;
+  /** Those that do not matter any more. */
+  readonly pastLosses: WritableSignal<number>;
+}
+
+const NO_NAME = 'Notes';
+
+function newState({ fingerprints, numPages }: PDFDocumentProxy): State {
+  const [fingerprint, revision] = fingerprints;
+  return {
+    mark: Object.freeze({
+      fingerprint: fingerprint ?? '',
+      revision: revision ?? null,
+      pages: numPages,
+    }),
+    store: new NoteStore(),
+    history: new NoteHistory(),
+    step: null,
+    version: signal(0),
+    work: signal(0),
+    savedWork: signal(0),
+    chosen: signal<string | null>(null),
+    losses: signal(0),
+    pastLosses: signal(0),
+  };
+}
+
+/** `randomUUID()` does not exist on a page without `https`. */
+function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const isGiven = (value: unknown) => value !== undefined && value !== null;
+
+/** Without the members that are there but say nothing, which would hide what is under them. */
+function givenIn(value: object): object {
+  return Object.fromEntries(Object.entries(value).filter(([, member]) => isGiven(member)));
+}
+
+/** Whether the members that never change are left out, or the same. */
+function isOf(old: object, change: object, names: readonly string[]): boolean {
+  const [is, given] = [old, change] as Readonly<Record<string, unknown>>[];
+  return names.every((name) => !isGiven(given[name]) || given[name] === is[name]);
+}
+
+/** Whether nothing of the change was left out because it does not belong there. */
+function hasAll(result: object, change: object): boolean {
+  return Object.keys(givenIn(change)).every((name) => Object.hasOwn(result, name));
+}
+
+/** Whether the two say the same, but for the date of the last change. */
+function isSame(a: WjPdfNote, b: WjPdfNote): boolean {
+  const [first, second] = [a, b] as unknown as Readonly<Record<string, unknown>>[];
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  names.delete('changed');
+  return [...names].every((name) => {
+    const [one, other] = [first[name], second[name]];
+    return one === other || (Array.isArray(one) && JSON.stringify(one) === JSON.stringify(other));
+  });
+}
+
+export class Notes implements WjPdfNotes {
+  readonly style = signal<WjPdfNoteStyle>(NOTE_STYLE);
+
+  /** Made again for each document, so that no method can meet the notes of another one. */
+  private readonly state: Signal<State | null> = computed(() => {
+    const document = this.options.document();
+    return document && newState(document);
+  });
+
+  readonly layers: Signal<readonly WjPdfNoteLayer[]> = this.read([], ({ store }) => store.layers());
+  readonly notes: Signal<readonly WjPdfNote[]> = this.read([], ({ store }) => store.notes());
+  readonly currentLayer: Signal<string | null> = this.read(null, currentIn);
+  readonly canUndo: Signal<boolean> = this.read(false, ({ history, store }) =>
+    history.canUndo(store),
+  );
+  readonly canRedo: Signal<boolean> = this.read(false, ({ history, store }) =>
+    history.canRedo(store),
+  );
+  readonly unsaved: Signal<boolean> = this.read(
+    false,
+    (state) => state.work() !== state.savedWork(),
+  );
+  readonly incomplete: Signal<boolean> = this.read(
+    false,
+    (state) => state.losses() !== state.pastLosses(),
+  );
+
+  private readonly exported = new WeakMap<object, Exported>();
+
+  constructor(private readonly options: NotesOptions) {}
+
+  setCurrentLayer(id: string | null): boolean {
+    return this.act(false, ({ store, chosen }) => {
+      if (id !== null && store.layer(id)?.access !== 'open') return false;
+      chosen.set(id);
+      return true;
+    });
+  }
+
+  addLayer(layer: WjPdfNewNoteLayer = {}): string | null {
+    return this.act(null, (state) => {
+      const good = isRecord(layer) ? this.newLayer(layer) : null;
+      if (!good || state.store.layer(good.id) || !hasRoomForLayer(state.store)) return null;
+      this.done(state, state.store.addLayer(good));
+      return good.id;
+    });
+  }
+
+  changeLayer(id: string, change: WjPdfNoteLayerChange): boolean {
+    return this.act(false, (state) => {
+      const old = state.store.layer(id);
+      const good = old && isRecord(change) ? checkLayer({ ...old, ...givenIn(change) }) : null;
+      if (!old || !good || good.id !== id || !hasAll(good, change)) return false;
+      const moves = state.store.changeLayer(good);
+      if (good.name !== old.name) {
+        this.done(state, moves);
+      } else if (good.access !== old.access) {
+        this.changed(state);
+      } else if (good.visible !== old.visible) {
+        this.shown(state);
+      }
+      if (good.access !== 'open') this.leave(state, id);
+      return true;
+    });
+  }
+
+  moveLayer(id: string, index: number): boolean {
+    return this.act(false, (state) => {
+      const layers = state.store.layers();
+      const old = layers.findIndex((layer) => layer.id === id);
+      if (old < 0 || !Number.isInteger(index) || index < 0 || index >= layers.length) return false;
+      if (index !== old) this.done(state, state.store.changeLayer(layers[old], index));
+      return true;
+    });
+  }
+
+  removeLayer(id: string): boolean {
+    return this.act(false, (state) => {
+      if (!state.store.layer(id)) return false;
+      this.done(state, state.store.removeLayer(id));
+      this.leave(state, id);
+      return true;
+    });
+  }
+
+  add(note: WjPdfNewNote): string | null {
+    return this.act(null, (state) => {
+      const { store, chosen } = state;
+      if (!isRecord(note)) return null;
+      const given = note.layer ?? untracked(this.currentLayer);
+      const layer = given === null ? this.newLayer({}) : store.layer(given);
+      const good = layer && this.newNote(note, layer.id, state.mark.pages);
+      const added = Number(given === null);
+      if (!good || store.note(good.id) || !store.hasRoom(1, weightOf(good), added)) return null;
+      const moves = given === null ? store.addLayer(layer) : [];
+      if (given === null) chosen.set(layer.id);
+      this.done(state, [...moves, ...store.add(good)]);
+      return good.id;
+    });
+  }
+
+  change(id: string, change: WjPdfNoteChange): boolean {
+    return this.act(false, (state) => {
+      const { store, mark } = state;
+      const old = store.note(id);
+      if (!old || !isRecord(change) || !isOf(old, change, ['id', 'kind', 'created'])) return false;
+      const { kind, created } = old;
+      const changed = new Date().toISOString();
+      const good = checkNote({ ...old, ...change, id, kind, created, changed }, mark.pages);
+      if (!good || !hasAll(good, change) || !store.layer(good.layer)) return false;
+      if (isSame(old, good)) return true;
+      const [before, after] = [weightOf(old), weightOf(good)];
+      const more = {
+        characters: after.characters - before.characters,
+        numbers: after.numbers - before.numbers,
+      };
+      if (!store.hasRoom(0, more)) return false;
+      this.done(state, store.change(good));
+      return true;
+    });
+  }
+
+  remove(id: string): boolean {
+    return this.act(false, (state) => {
+      if (!state.store.note(id)) return false;
+      this.done(state, state.store.remove(id));
+      return true;
+    });
+  }
+
+  edit(run: () => void, { undo = true }: { readonly undo?: boolean } = {}): void {
+    const state = untracked(this.state);
+    const outer = state?.step ?? null;
+    // Inside a step that is kept, only one that is not kept is on its own.
+    if (!state || (outer && (undo || !outer.isKept))) {
+      run();
+      return;
+    }
+    const step: Step = { isKept: undo, outer, moves: [] };
+    state.step = step;
+    try {
+      run();
+    } finally {
+      state.step = outer;
+      // An effect of the app that writes notes must not become a reader of them.
+      untracked(() => {
+        if (step.isKept) state.history.record(step.moves);
+        this.shown(state);
+      });
+    }
+  }
+
+  undo(): boolean {
+    return this.goBack((history, store) => history.undo(store));
+  }
+
+  redo(): boolean {
+    return this.goBack((history, store) => history.redo(store));
+  }
+
+  export({ layers }: WjPdfNotesExportOptions = {}): WjPdfNotesData | null {
+    return this.act(null, (state) => {
+      const { mark, store, work, losses } = state;
+      const isWanted = (id: string) => !layers || layers.includes(id);
+      const data: WjPdfNotesData = Object.freeze({
+        format: FORMAT,
+        version: VERSION,
+        document: mark,
+        layers: Object.freeze(store.layers().filter(({ id }) => isWanted(id))),
+        notes: Object.freeze(store.notes().filter(({ layer }) => isWanted(layer))),
+      });
+      if (!layers) this.exported.set(data, { state, work: work(), losses: losses() });
+      return data;
+    });
+  }
+
+  apply(
+    data: unknown,
+    { mode, anyDocument, layers: only }: WjPdfNotesApplyOptions = {},
+  ): WjPdfNotesApplied {
+    return this.act(refusal('no-document', null), (state) => {
+      const opened = openData(data, state.mark);
+      if (typeof opened === 'string') {
+        this.lost(state);
+        return refusal(opened, null);
+      }
+      const { document } = opened;
+      if (document === 'other' && !anyDocument) {
+        this.lost(state);
+        return refusal('other-document', document);
+      }
+      const isWhole = mode !== 'layers';
+      const before = isWhole ? new NoteStore() : state.store;
+      const { store, layers, notes, skipped } = fill(opened, before, state.mark.pages, newId, only);
+      state.store = store;
+      for (let step = state.step; step; step = step.outer) {
+        if (isWhole || touches(step.moves, layers)) step.moves = [];
+      }
+      if (isWhole) {
+        state.history = new NoteHistory();
+      } else {
+        state.history.forget(layers);
+      }
+      state.chosen.set(null);
+      if (isWhole) state.pastLosses.set(state.losses());
+      if (skipped > 0) this.lost(state);
+      if (isWhole || layers.size > 0) this.changed(state);
+      if (isWhole) state.savedWork.set(state.work());
+      return { status: 'applied', document, layers: layers.size, notes, skipped };
+    });
+  }
+
+  markSaved(data: WjPdfNotesData): boolean {
+    return this.act(false, (state) => {
+      const exported = isRecord(data) ? this.exported.get(data) : undefined;
+      if (exported?.state !== state) return false;
+      // An older one may be told after a newer one.
+      state.savedWork.set(Math.max(state.savedWork(), exported.work));
+      state.pastLosses.set(Math.max(state.pastLosses(), exported.losses));
+      return true;
+    });
+  }
+
+  private goBack(go: (history: NoteHistory, store: NoteStore) => boolean): boolean {
+    return this.act(false, (state) => {
+      // What is being done is not in the history yet.
+      if (state.step || !go(state.history, state.store)) return false;
+      this.changed(state);
+      return true;
+    });
+  }
+
+  private newLayer(layer: WjPdfNewNoteLayer): WjPdfNoteLayer | null {
+    const word = this.options.layerName();
+    const name = isName(word) ? word : NO_NAME;
+    const good = checkLayer({
+      id: newId(),
+      name,
+      visible: true,
+      access: 'open',
+      ...givenIn(layer),
+    });
+    return good && hasAll(good, layer) ? good : null;
+  }
+
+  private newNote(note: WjPdfNewNote, layer: string, pages: number): WjPdfNote | null {
+    const now = new Date().toISOString();
+    const start = { id: newId(), ...startOf(note.kind, untracked(this.style)) };
+    const own = { ...start, ...givenIn(note), layer, created: now, changed: now };
+    const good = checkNote(own, pages);
+    return good && hasAll(good, note) ? good : null;
+  }
+
+  /** The reader does not write in this layer any more, also when it is back. */
+  private leave({ chosen }: State, layer: string): void {
+    if (chosen() === layer) chosen.set(null);
+  }
+
+  /** Data that is not here, or not all of it. */
+  private lost({ losses }: State): void {
+    losses.set(losses() + 1);
+  }
+
+  /** Something that can be undone. */
+  private done(state: State, moves: NoteMove[]): void {
+    if (state.step) {
+      state.step.moves.push(...moves);
+    } else {
+      state.history.record(moves);
+    }
+    this.changed(state);
+  }
+
+  /** Something that is worth saving. */
+  private changed(state: State): void {
+    state.work.set(state.work() + 1);
+    this.shown(state);
+  }
+
+  private shown(state: State): void {
+    state.version.set(state.version() + 1);
+  }
+
+  /** Does something with the notes of the document of this moment, or answers without one. */
+  private act<R>(without: R, run: (state: State) => R): R {
+    return untracked(() => {
+      const state = this.state();
+      return state ? batch(() => run(state)) : without;
+    });
+  }
+
+  private read<R>(without: R, get: (state: State) => R): Signal<R> {
+    return computed(() => {
+      const state = this.state();
+      state?.version();
+      return state ? get(state) : without;
+    });
+  }
+}
+
+function currentIn({ store, chosen }: State): string | null {
+  const id = chosen();
+  return id !== null && store.layer(id)?.access === 'open' ? id : null;
+}
+
+function hasRoomForLayer(store: NoteStore): boolean {
+  return store.hasRoom(0, { characters: 0, numbers: 0 }, 1);
+}
+
+function refusal(
+  status: WjPdfNotesStatus,
+  document: WjPdfNotesApplied['document'],
+): WjPdfNotesApplied {
+  return { status, document, layers: 0, notes: 0, skipped: 0 };
+}
