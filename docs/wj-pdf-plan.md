@@ -4,7 +4,7 @@ Status: draft, revised after [the egm review](reviews/wj-pdf-plan-review.md) of 
 
 ## Terms
 
-- **pdf.js**: Mozilla's library that reads and draws PDFs. The version tried is 6.5.438.
+- **pdf.js**: the library that reads and draws PDFs. The version tried is 6.5.438.
 - **Parsing worker**: the web worker of pdf.js that reads the file. It is always used.
 - **Render worker**: a second, optional worker of pdf.js that draws the pages away from the main thread.
 - **First ink**: the first visible drawing of a page. **Finished page**: the page drawn completely.
@@ -19,7 +19,7 @@ Status: draft, revised after [the egm review](reviews/wj-pdf-plan-review.md) of 
 An Angular app that shows a PDF inside its own page has these options today:
 
 - An iframe, or the browser's own viewer: the app cannot style it, follow its page or react to it.
-- `ng2-pdf-viewer`: an Angular component around Mozilla's `PDFViewer` class. That class owns the DOM and
+- `ng2-pdf-viewer`: an Angular component around the `PDFViewer` class of pdf.js. That class owns the DOM and
   the state, and the component copies values in and out.
 - `ngx-extended-pdf-viewer`: a whole application with toolbar and editor. Version 32.1.6 is about 58 MB unpacked.
 
@@ -35,7 +35,7 @@ We want a component to embed, whose state is signals and whose DOM is ours.
 - 1.0: works in an app with server-side rendering; right-to-left documents are selected and searched correctly.
 - After 0.2: the same engine under a React and a Vue component.
 - 0.3: notes of the reader over the pages, in more than one layer, that can be exported, saved and applied again.
-- 0.4: the rest of what the viewer of Mozilla offers, as in [the comparison](analysis/mozilla-viewer.md): printing, forms, reading modes, details of the file.
+- 0.4: the rest of [the functions](analysis/functions.md): printing, forms, reading modes, details of the file.
 - Everything can be driven by the app from outside (D18).
 - Browsers: the last two versions of Chrome, Edge, Firefox and Safari, iOS included.
 
@@ -222,7 +222,7 @@ Rules:
 
 | Alternative                                          | Why not                                                                                                                                                                                                                              |
 | :--------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use ng2-pdf-viewer, with the render worker turned on | **The strongest alternative**: it exists and is as fast. It is right if Angular alone is needed and its behaviour is enough. The state stays in Mozilla's `PDFViewer`, the bundle is larger, and it gives nothing for React and Vue. |
+| Use ng2-pdf-viewer, with the render worker turned on | **The strongest alternative**: it exists and is as fast. It is right if Angular alone is needed and its behaviour is enough. The state stays in its `PDFViewer`, the bundle is larger, and it gives nothing for React and Vue. |
 | Wrap `pdf_viewer.mjs` ourselves                      | Less code, but the same two sources of truth and 169 kB of CSS.                                                                                                                                                                      |
 | PDFium in WebAssembly, as EmbedPDF does              | Not evaluated: building on pdf.js is a condition of the project.                                                                                                                                                                     |
 | A second project inside the wj-grid repository       | Possible: the rule on dependencies there is about the library. It would share CI and tooling, and mix the releases, issues and CI time of two products.                                                                              |
@@ -279,7 +279,7 @@ e2e/contract/  e2e/hosts/  e2e/bench/  e2e/fixtures/
 | M1 Angular 0.1   | 3 to 11, #49 | read, scroll, zoom, rotate, select, follow links, toolbar; the site |
 | M2 Angular 0.2   | 12 to 15 | search, outline, thumbnails, accessibility                      |
 | Angular 0.3      | after its analysis | notes in layers                                         |
-| Angular 0.4      | after its analysis | the rest of the viewer of Mozilla                       |
+| Angular 0.4      | after its analysis | printing, forms, layouts, the file, pages               |
 | M3 Angular 1.0   | 16 to 18 | SSR, right-to-left, stable API                                  |
 | M4 React and Vue | 19 to 21 | the two other packages                                          |
 
@@ -580,9 +580,9 @@ layer; they can be exported, saved, and applied again to the document later. The
 | D2   | The panel: layers, list, comments                                                | C1         |
 | E    | Pictures and signatures chosen by the reader                                     | B, D1      |
 
-### Milestone 0.4: the rest of the viewer of Mozilla
+### Milestone 0.4: printing, forms, layouts, and the rest
 
-After 0.3 and before step 18. The list is in [the comparison](analysis/mozilla-viewer.md). Each group gets its issue and its analysis.
+After 0.3 and before step 18. The list is in [the functions](analysis/functions.md). Each group gets its issue and its analysis.
 One of them is to change the notes that the file already has, which 0.3 leaves out. Printing takes the notes of the visible layers.
 
 One more group, asked by the owner on 2026-12-30: **what makes copying harder**. Each is an option of the app (D18), for all its viewers or for one, and off by

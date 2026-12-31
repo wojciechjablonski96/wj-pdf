@@ -1,7 +1,7 @@
 # Notes in layers
 
 Status: reviewed with egm on 2026-12-31, and corrected. Issue #50, milestone 0.3 of [the plan](../wj-pdf-plan.md). D1 to D19 are decisions of the plan, W1 to W13 those of this document.
-What Mozilla's viewer does, and the first trial, are in [the comparison](mozilla-viewer.md).
+The list of functions, and the first trial, are [here](functions.md).
 
 In this document the **reader** is the person, a **program** is another PDF viewer, the **canvas** is the page as pdf.js draws it, and a **drawing** is one kind of note.
 
@@ -333,7 +333,7 @@ the notes there. One save at a time for each document. It gives `null` when the 
 - The original bytes stay as they are, and the notes come after. A file with a digital signature keeps it, but a program that checks signatures says that the file was changed after. The guide says so.
 - The names in the storage and the shape of its objects are not documented by pdf.js. They are in one file, and a contract test reads the result again, so the pull request of Dependabot for a new pdf.js shows a change.
 - `getData()` and `viewer.download()` stay as they are: the file as it was opened. `download(fileName, { notes: true })` saves the copy with the notes; it is not the same running download as the one without. The button of the toolbar does that when there are
-  notes to write, as in Mozilla's viewer, unless its input `downloadNotes` is `false`.
+  notes to write, unless its input `downloadNotes` is `false`.
 
 ### W7. Notes that the file already has
 
@@ -366,7 +366,7 @@ never be deleted when its replacement is not written.
 - Another document, or `apply()`, throws away what is in progress.
 - **Pictures and signatures are not tools.** The components of the library choose a file, or open a small window where the reader draws, types or loads a signature, and then call `add()` with a place in the middle of what is seen; the reader moves it from there. An app can do the same.
   A picture larger than 2,000 pixels is made smaller. The signatures already made are a model of the component, `[(signatures)]`: they belong to the person, not to the document, and the library stores nothing in the browser.
-- Not in this version: an eraser, which Mozilla's viewer does not have either: `Delete` and the undo do its work; a marker where there is no text: a drawing with opacity does it.
+- Not in this version: an eraser: `Delete` and the undo do its work; a marker where there is no text: a drawing with opacity does it.
 
 ### W10. Undo
 

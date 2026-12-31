@@ -79,7 +79,7 @@ After the text, each page gets one `div.wj-pdf-links`, as large as the page, wit
 - A link is in % of the page, an area in % of its link. Both are computed once from the viewport at zoom 1, which includes the rotation written in the page. A zoom runs nothing.
 - An area is cut at the edges of the page. A link with nothing left in the page is not shown: the keyboard would stop on something that is not seen.
 - The layer is above the text (`z-index: 1`), also when the text arrives later.
-- The borders that a file asks for its links, such as the red boxes of LaTeX, are not drawn. Mozilla's viewer draws them.
+- The borders that a file asks for its links, such as the red boxes of LaTeX, are not drawn.
 
 **The name** of the link is the text under it, which pdf.js gives as `overlaidText`. If that is empty or only spaces, it is the description written in the file (`contentsObj`), then the
 address, or the number of the page. No word of ours is in it: step 15 brings texts that the app can translate.
@@ -114,7 +114,7 @@ page, the left on a page rotated by a quarter.
 The number goes through the viewport of the page, and is limited to 0–1. When it is missing, the position is 0. Tried: on a page cut from 100 to 742, the height 421 is
 exactly the middle.
 
-**The zoom of a destination is ignored**, and so is the place across the page: the reader keeps their own zoom. Mozilla's viewer changes it, and has an option not to. For `page-width`,
+**The zoom of a destination is ignored**, and so is the place across the page: the reader keeps their own zoom. For `page-width`,
 the default, a change would also turn the word into a number.
 
 ### K5. When links are made and followed

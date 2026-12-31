@@ -7,7 +7,7 @@ request. Reviewed with egm, T11 too, and corrected. D1 to D18 are decisions of t
 ## Problem
 
 Every app that shows a PDF needs the same commands: change page, zoom, turn, download. Today each app writes them, and the plan has a
-non-goal, "No built-in toolbar". The owner wants one like that of the viewer of Firefox: not equal, but with similar functions.
+non-goal, "No built-in toolbar". The owner wants one that is ready to use, with the functions that readers know from their browser.
 
 ## Goals and non-goals
 

@@ -92,7 +92,7 @@ So a turn before a page has arrived, or while it arrives, needs nothing more. `'
 The anchor of D4 does not change with a turn. The page at the top edge stays the current one, and what is above the edge is the same part of its height as before.
 
 The words at the top edge do change: the top of a turned page is another side of it. No rule can keep them there, because the same line is now a column. The gain is that the page
-never changes and that four turns bring back the very same place. Mozilla's viewer goes to the start of the page instead, and loses the place.
+never changes and that four turns bring back the very same place. Going to the start of the page instead would lose the place.
 
 `goTo(page, position)` keeps its meaning: a part of the height, as the reader sees the page.
 
@@ -272,7 +272,7 @@ At the end, `npm run bench`: the extra element for each page must not cost anyth
 All six were taken as recommended. The first five are D16 of the plan.
 
 1. **R1**: the browser turns the pages. They are drawn again only when the turn also changes the zoom, as with `'page-width'`. _Recommended._
-2. **R4**: a turn keeps the page and the part of its height, not the start of the page as Mozilla's viewer does. _Recommended._
+2. **R4**: a turn keeps the page and the part of its height, not the start of the page. _Recommended._
 3. **R6**: page fit follows the current page always, so in a document of mixed sizes the zoom changes while the reader scrolls, and near its end `page` can stop before the last. _Recommended_; the other choice is the page of the last request.
 4. **R7**: choosing page fit goes to the start of the current page. _Recommended._
 5. **R8**: at 180 and 270 the target of a link goes near the bottom edge of the window. _Recommended_; the simpler choice is the start of the page.

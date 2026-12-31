@@ -148,12 +148,12 @@ finds the way from the press.
 - It goes off at `pointerup` and `pointercancel`, heard on the document, when the window loses the focus, and at each new `pointerdown`, because a menu can swallow the
   `pointerup`.
 
-A drag that starts on text, the common one, is steadier than Mozilla's. What stays wrong (Measures):
+A drag that starts on text, the common one, is steady. What stays wrong (Measures):
 
-- a drag that **starts** in a blank part of the page selects from the end of the text, backwards, as in the viewer of Mozilla;
-- a drag that starts **outside the page**, in the grey, selects from the top of the page to the pointer. Mozilla's selects from the pointer to the end of the page. Neither is
+- a drag that **starts** in a blank part of the page selects from the end of the text, backwards;
+- a drag that starts **outside the page**, in the grey, selects from the top of the page to the pointer. It is not
   what the reader meant;
-- while the pointer is in a blank part the selection does not follow it. Mozilla's selects to the end of the page there.
+- while the pointer is in a blank part the selection does not follow it.
 
 ### T7. Fixtures and tests
 

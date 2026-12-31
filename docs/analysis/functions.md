@@ -1,12 +1,11 @@
-# What the viewer of Mozilla offers, and where we have it
+# The functions of a complete viewer, and when each one comes
 
-Status: survey of 2026-12-30, asked by the owner: "we must implement everything", with the app in control (D18). Read from the sources of pdf.js
-6.5.438, `web/viewer.html` and the names in its translations. It is a list of functions, not a design: each group gets its own analysis.
+Status: survey of 2026-12-30, asked by the owner: "we must implement everything", with the app in control (D18). It is a list of functions, not a design: each group gets its own analysis.
 D1 to D18, the steps and "Risks" are in [the plan](../wj-pdf-plan.md), T1 to T11 in [the analysis of the toolbar](49-toolbar.md).
 
 ## The functions
 
-| Function in Mozilla's viewer                                                                 | With us                                        |
+| Function                                                                                     | With us                                        |
 | :------------------------------------------------------------------------------------------- | :--------------------------------------------- |
 | Pages, zoom, page width, whole page, turn                                                     | done, buttons in the toolbar (#49)             |
 | Links, text that can be selected                                                              | done                                           |
@@ -24,7 +23,7 @@ D1 to D18, the steps and "Risks" are in [the plan](../wj-pdf-plan.md), T1 to T11
 | Details of the digital signatures that a file already has                                      | 0.4. The core gives who signed, when, why, and whether the file changed after. It does not check the signature |
 | Pages copied, cut, deleted and exported from the thumbnails                                    | 0.4, `extractPages()` of the core              |
 | Address of the current view, place found again at the next visit                               | the app does it with `page`, `zoom` and `rotation`, an example in step 11. The place inside the page needs a readable position: 0.4 |
-| Automatic zoom, the default there: page width, but never more than 125 % | 0.4, a new value of `WjPdfZoom` |
+| Automatic zoom: page width, but never more than 125 % | 0.4, a new value of `WjPdfZoom` |
 | Back to where the reader was, after a link inside the document | 0.4 |
 | Web addresses written as plain text, made into links | 0.4 |
 | Colours of the page chosen by the reader | 0.4 |
@@ -36,15 +35,14 @@ Not planned, and why:
 
 - **Links that give a command to the viewer**, such as "print" or "next page". D15 leaves them out.
 - **Scripts inside a file.** They run code of a stranger; the plan excludes them (Risks).
-- **Descriptions of pictures written by a model.** Firefox does it with a model of the browser, which a web page does not have.
+- **Descriptions of pictures written by a model.** A web page has no such model of its own.
 
 Two layers must not be confused: the **layers of the file**, which its author made and which can be shown or hidden, and the **layers of
-notes** of our reader, which Mozilla's viewer does not have.
+notes** of our reader.
 
 ## Notes: what was tried
 
-The tools of pdf.js for notes (`AnnotationEditorUIManager`) are exported by the core, but they ask for the event bus and other parts of its
-viewer. So the question was whether the core alone is enough (D1). In Node, plain objects were put in `document.annotationStorage`, then
+The tools of pdf.js for notes (`AnnotationEditorUIManager`) are exported by the core, but they ask for parts that are not in the core. So the question was whether the core alone is enough (D1). In Node, plain objects were put in `document.annotationStorage`, then
 `saveDocument()` was called and the result was opened again:
 
 | Try                                                    | Result                                                                                     |

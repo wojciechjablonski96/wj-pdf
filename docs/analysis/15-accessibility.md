@@ -118,8 +118,8 @@ Today it is a white paper, for everybody. It gets a line in the middle, "This pa
 
 ### A7. The structure that the file declares
 
-`core/struct-tree.ts` makes, for each page that has one, a tree of empty elements with roles, beside the text. Each leaf takes its pieces of text with `aria-owns`, as the viewer of
-Mozilla does. **The elements of the text stay where they are**: the selection, the copy and the marks of the search work on a flat list of pieces, and go on as they are.
+`core/struct-tree.ts` makes, for each page that has one, a tree of empty elements with roles, beside the text. Each leaf takes its pieces of text with `aria-owns`.
+**The elements of the text stay where they are**: the selection, the copy and the marks of the search work on a flat list of pieces, and go on as they are.
 
 1. The text layer asks pdf.js for the text with its marks (`includeMarkedContent`), and removes the marks from the stream before the `TextLayer` of pdf.js sees them. **Every chunk is
    passed on, with its `styles` and its `lang`, also when nothing else is left in it**: a style is sent once. The search reads in the same way, so that its pieces are the same whatever the file does.
@@ -147,7 +147,7 @@ Mozilla does. **The elements of the text stay where they are**: the selection, t
 picture. A blank one is none.
 
 A role in the wrong place, such as a cell without a row, is left out and its text stays: a broken table confuses more than none. Decoration, such as a number at the foot of each page, is
-hidden from screen readers, as in the viewer of Mozilla, and only on pages whose tree owns something.
+hidden from screen readers, and only on pages whose tree owns something.
 
 **No option turns it off.** It is what the file says, it is not seen, and it costs nothing to who has no tags.
 
@@ -254,8 +254,8 @@ Each one updates the report of the API, `reference.md` and the pages of the site
 - **`StructTreeLayerBuilder` of pdf.js**: it is part of the viewer, which D1 does not use, and wants the text in nested elements.
 - **Nested elements in the text layer**, as pdf.js makes them: the selection, the copy and the marks of the search would have to be written again.
 - **`ariaOwnsElements`**, without ids: too new for the browsers that we support, and neither axe nor Playwright follows it.
-- **The `<a>` owns its text, and has no other name**, as in the viewer of Mozilla: the name of a link would depend on two layers that come and go. It comes back if the reading twice is a nuisance.
-- **All the pages in the DOM, empty**, as in the viewer of Mozilla: a screen reader would find them all, but 10,000 elements change the layout and the memory that D4 was made for.
+- **The `<a>` owns its text, and has no other name**: the name of a link would depend on two layers that come and go. It comes back if the reading twice is a nuisance.
+- **All the pages in the DOM, empty**: a screen reader would find them all, but 10,000 elements change the layout and the memory that D4 was made for.
   If the trials by hand show that the reading stops, this comes back.
 - **The arrows from one link to the next, and no `Tab`**: nobody would expect it.
 - **A message to screen readers for each page that is scrolled**: it would talk over the text being read. The field of the toolbar tells the page.
