@@ -53,7 +53,7 @@ const rounded = (value: number) => Math.round(value * 100) / 100 + 0;
 const number =
   (min: number, max: number): Check =>
   (value) => {
-    const result = typeof value === 'number' ? rounded(value) : NaN;
+    const result = typeof value === 'number' ? rounded(value) : Number.NaN;
     return result >= min && result <= max ? result : undefined;
   };
 
@@ -80,7 +80,7 @@ const picture: Check = (value) => {
 
 const date: Check = (value) => {
   const isDate = typeof value === 'string' && value.length <= MAX_ID && DATE.test(value);
-  const time = isDate ? Date.parse(value) : NaN;
+  const time = isDate ? Date.parse(value) : Number.NaN;
   const result = Number.isNaN(time) ? '' : new Date(time).toISOString();
   // The last hours of the year 9999 may be in the next one elsewhere, which is written in another way.
   return DATE.test(result) ? result : undefined;
