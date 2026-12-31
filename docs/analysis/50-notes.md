@@ -316,6 +316,8 @@ to give away.
 
 ### W6. Inside the PDF
 
+From #113 on, `toPdf()` and `download()` also have what the reader wrote in the fields of a form (D20 of the plan). `getData()` stays the opened file.
+
 `toPdf()` copies the notes at the call, imports `core/notes-pdf.ts`, waits for the file as `getData()` does, and decodes the pictures. Then, without waiting in between, it fills `annotationStorage`, calls `saveDocument()` and empties it, so nobody else sees
 the notes there. One save at a time for each document. It gives `null` when the document is closed meanwhile, rejects with the errors of `getData()`, and without notes gives the same bytes as `getData()`.
 

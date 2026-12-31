@@ -1,7 +1,7 @@
 # Printing, forms, layouts, and the rest before 1.0
 
-Status: draft of 2026-12-31, corrected after its review; the choices of the owner are at the end. Issue #51, milestone 0.4 of [the plan](../wj-pdf-plan.md). D1 to D19 are decisions of the plan, W1 to W13 those of [the notes](50-notes.md), T1 to T11 those of
-[the toolbar](49-toolbar.md), and R1 to R20 those of this document. The list of functions is [here](functions.md).
+Status: approved by the owner on 2026-12-31, with one more rule: what can be driven from outside, is (R21). Issue #51, milestone 0.4 of [the plan](../wj-pdf-plan.md). D1 to D19 are decisions of the plan, W1 to W13 those of [the notes](50-notes.md), T1 to T11 those of
+[the toolbar](49-toolbar.md), and R1 to R21 those of this document. The list of functions is [here](functions.md).
 
 In this document the **reader** is the person, the **app** is the program that uses the library, the **canvas** is the page as pdf.js draws it, a **field** is a field of a form, and a **file layer** is a layer that
 the author of the file made. The layers of the notes are always called **note layers**.
@@ -67,6 +67,28 @@ show for this document says so.
 
 **R3. What the file asks for is not obeyed.** A file can ask to open with a layout, a panel, or its print window. D15 already ignores the zoom of a link; these are ignored for the same reason: the app decides.
 
+**R21. The app has the same reach as the reader, and more.** D18 says that the app can drive everything. For each function of 0.4 that means six things, and the contract tests of its issue do each of them without our toolbar:
+
+1. **Taken away:** a command, or an input, so that the reader does not have it.
+2. **Done:** a public method, or a model, that does the same.
+3. **Read:** a signal says how things are now, so that an app shows it in its own way.
+4. **Kept:** what the reader chose can be saved by the app, and given back at the next visit.
+5. **Replaced:** our panel, window or button can give way to one of the app, which needs only public members.
+6. **Set once:** a default for all the viewers, in `provideWjPdf({ defaults })`, an object or a function that follows signals, as for `commands`. An input of one viewer wins over it.
+
+| Group         | Taken away                                   | Done                                                    | Read and kept                                             |
+| :------------ | :------------------------------------------- | :------------------------------------------------------ | :-------------------------------------------------------- |
+| Print         | `commands.print`                             | `print()`, `cancelPrint()`, the input `printOptions`      | `printing`, the output `printed`                          |
+| The file      | `commands.properties`, `tabs`                | `downloadAttachment()`, `getAttachment()`, `setFileLayer()` | `properties`, `pageLabels`, `attachments`, `fileLayers`, `fileSignatures` |
+| Small things  | `textLinks`, `pointerTool`                   | `back()`, `goTo()`, `[(pointerTool)]`, `pageColors`     | `canGoBack`, `place`                                      |
+| Layouts       | `commands.layout`, `commands.present`        | `[(scroll)]`, `[(spread)]`, `present()`, `stopPresenting()` | `scroll`, `spread`, `presenting`                          |
+| Forms         | `fillForms`, also for one field              | `forms.set()`, `reset()`, `focus()`, `fieldErrors`      | `forms.fields`, `values`, `missing`, `unsaved`            |
+| Limits        | `textSelection`, `filePermissions`, `watermark` | the same                                                | `permissions`                                             |
+| Pages         | `commands.changePages`, `actions`            | `changePages()`, `[(changes)]`                          | `changes`, the output `pagesChanged`                      |
+| Notes of the file | nothing happens without the call         | `notes.adopt()`                                         | the notes, as in 0.3                                      |
+
+**An option limits the reader, never the app.** So `forms.set()` writes in a field that `fillForms` closed, and `print()` works without the command.
+
 ## Print
 
 **R4. `viewer.print(options?)` prints pictures of the pages.** The browser cannot print pages that are not in the DOM, and an `<iframe>` with the PDF is excluded (D1). So the pages are drawn one after the other, on one
@@ -87,6 +109,8 @@ readonly printing: Signal<{ done: number; total: number } | null>;
 cancelPrint(): void;
 ```
 
+- The input `printOptions` has the same members, and holds for each print that does not say otherwise, also from our button. The output `printed` tells the pages, whoever started the print, once the window of the browser was asked for.
+
 - The drawings go through the queue of the viewer (D5), after the pages in view, so that the reader can go on.
 - Notes and fields are drawn by pdf.js: the notes are put in the storage as for `toPdf()`, the storage is copied with `print`, and they are taken out at once. The same lock as `toPdf()` is used, so that a save and a print
   never mix.
@@ -103,7 +127,7 @@ All off by default, for all the viewers of the app in `provideWjPdf()`, or for o
 **R5. `textSelection: false` takes away selection and copy, not the text.** The text layer stays in the DOM with `user-select: none`, and `copy`, `cut` and the drag of the text are stopped. So a screen reader reads as
 before, and the search works. The highlighter needs a selection: it is not offered. Hiding the text from the DOM would stop screen readers and nobody else, because the bytes are in the browser anyway.
 
-**R6. `filePermissions: 'follow'` obeys the file.** The default is `'ignore'`. `viewer.permissions` is a signal with what the file allows, so that an app with buttons of its own can follow it too.
+**R6. `filePermissions: 'follow'` obeys the file.** The default is `'ignore'`. `viewer.permissions` is a signal with what the file allows, so that an app with buttons of its own can follow it too, or can obey only some of the flags: it leaves `'ignore'`, reads the signal, and sets its own inputs and commands.
 
 | Flag of pdf.js that is missing                       | Then the reader                                              |
 | :--------------------------------------------------- | :----------------------------------------------------------- |
@@ -117,22 +141,22 @@ before, and the search works. The highlighter needs a selection: it is not offer
 
 No flag is about the download, which has its own command. pdf.js does not say which password opened the file, so the limits are also for who opened it with the password of the author.
 
-**R7. `watermark` is drawn over each page.** `{ text, color?, size?, angle?, opacity? }`, or a function that gives it, so that it can follow a signal, such as the name of who is reading. On the screen it is an element over
+**R7. `watermark` is drawn over each page.** `{ text, color?, size?, angle?, opacity? }`, or a function `(page) => watermark | null`, so that it can follow a signal, such as the name of who is reading, and differ from page to page. On the screen it is an element over
 the page, hidden from screen readers and from the pointer. In print it is drawn in the picture. The text is written as text, never as HTML, and the colour is `#rrggbb` and nothing else, as in W4. The thumbnails and `download()` do not have it: a watermark in the file is the work of a server.
 
 ## The file
 
 **R8. `viewer.properties` is a signal** with title, author, subject, keywords, dates, program, version, number and size of the pages, size of the file, and whether the file has a form, a signature, or tags. The
-component `<wj-pdf-properties>` shows them, and the toolbar opens it in a window. The app can put it elsewhere.
+component `<wj-pdf-properties>` shows them, and the toolbar opens it in a window, with the model `propertiesOpen`, as for the search. The app can put it elsewhere.
 
 **R9. The names of the pages are shown, and numbers stay the API.** `viewer.pageLabels` is a signal. With names, the field of the toolbar shows "iv" and "(4 of 120)", and accepts both: first a name, then a number.
 `page` is always a number.
 
 **R10. Attachments can only be downloaded.** The panel lists name, description and size when known. The name follows the rule of our download (no folders, no letters that are not seen or that change the order of the others), the
-type is always `application/octet-stream`, and nothing is opened. From outside: `viewer.attachments` and `viewer.downloadAttachment(id)`. The files attached to a point of a page are not in the list that pdf.js gives, and stay out: the
+type is always `application/octet-stream`, and nothing is opened. From outside: `viewer.attachments`, `viewer.downloadAttachment(id)`, and `viewer.getAttachment(id)`, which gives the bytes to an app that wants to store them or show them itself. The files attached to a point of a page are not in the list that pdf.js gives, and stay out: the
 documentation says so.
 
-**R11. File layers are state of the viewer.** `viewer.fileLayers` is a signal with the tree, `setFileLayer(id, visible)` changes one, and the pages and thumbnails in view are drawn again. In a group where only one can be shown, showing one
+**R11. File layers are state of the viewer.** `viewer.fileLayers` is a signal with the tree, `setFileLayer(id, visible)` changes one, which is also how an app gives back what the reader chose, and the pages and thumbnails in view are drawn again. In a group where only one can be shown, showing one
 hides the others. Print uses what is on the screen once the reader has changed something, and before that what the file says for print. **Only the drawing changes.** pdf.js gives the text without its layer, so the text of a hidden layer can
 still be found, selected, copied and read by a screen reader. The documentation says it, because a hidden layer is not a way to hide a secret.
 
@@ -160,7 +184,7 @@ window of the properties shows them with the words "not verified by this viewer"
 - **The part of a page** is always of its height, also in `viewer.place` (R15), so a saved place is good in every layout. The part of the width that the horizontal scroll needs stays inside.
 
 **R14. `viewer.present()` shows one row at a time on the whole screen**, with the scroll `page` and the zoom `page-fit`, on black. A click, the space bar, the arrows and the wheel move by one row, `Escape` goes out, and
-the place from before comes back. `scroll` and `zoom` are models that an app may save: the presentation does not write them, it has a state of its own. A click on a link or a field, and the space bar in a field, stay theirs. Without the full screen of the browser, as on an iPhone, it does not start and says `false`.
+the place from before comes back. `scroll` and `zoom` are models that an app may save: the presentation does not write them, it has a state of its own. A click on a link or a field, and the space bar in a field, stay theirs. Without the full screen of the browser, as on an iPhone, it does not start and says `false`. `viewer.presenting` says whether it is on, `stopPresenting()` ends it, and `goTo()` moves it: an app can drive a presentation from another window.
 
 **R15. Four small things, on their own, before the layouts:**
 
@@ -170,7 +194,7 @@ the place from before comes back. `scroll` and `zoom` are models that an app may
 - Web addresses in the text become links with `textLinks: true`, off by default: they are guesses of ours, not links of the author. Only `http`, `https`, `mailto` and `www.`, with the checks of D15; `www.` gets `https://`, and the title shows the whole address, as for the other links. The rule of pdf.js is not
   exported, so it is ours.
 
-**R16. The hand tool and the colours of the page.** `pointerTool`: `'text'`, the default, or `'hand'`, which drags the document with the mouse. A tool for notes in hand (W1) wins over both. With `textSelection: false`, `'text'` selects nothing. `pageColors`: `{ background, foreground }` or `null`, an input that
+**R16. The hand tool and the colours of the page.** `pointerTool`, a model: `'text'`, the default, or `'hand'`, which drags the document with the mouse. A tool for notes in hand (W1) wins over both. With `textSelection: false`, `'text'` selects nothing. `pageColors`: `{ background, foreground }` or `null`, an input that
 only the app sets, because it changes the pictures too. The documentation gives an example with a button for the reader.
 
 ## Forms
@@ -186,13 +210,18 @@ readonly forms: WjPdfForms;
 interface WjPdfForms {
   /** Empty when the document has no form. */
   readonly fields: Signal<readonly WjPdfField[]>;   // name, label, type, page, value, options, required, readOnly
+  /** What the fields hold now, by name. An app that computes a total, or saves while the reader writes, follows it. */
+  readonly values: Signal<WjPdfFormValues>;
+  /** The names of the required fields that are still empty. */
+  readonly missing: Signal<readonly string[]>;
   readonly unsaved: Signal<boolean>;
-  /** What the fields hold now, by name. */
-  values(): WjPdfFormValues;
   /** Fills in, and returns the names that were left out: unknown, read only, or with a value that is not good. */
   set(values: WjPdfFormValues): readonly string[];
-  reset(): void;
-  /** Takes what `values()` gave. What was written meanwhile stays unsaved, as in W5. */
+  /** Only these, or all of them. */
+  reset(names?: readonly string[]): void;
+  /** Goes to the page of a field, and puts the focus in it. False when there is none. */
+  focus(name: string): Promise<boolean>;
+  /** Takes what `values` held. What was written meanwhile stays unsaved, as in W5. */
   markSaved(values: WjPdfFormValues): void;
 }
 ```
@@ -204,7 +233,20 @@ interface WjPdfForms {
 - **Keyboard:** from the last field of a page, `Tab` goes to the next field of the document, also when its page is not in the DOM yet; `fields` has the order.
 - **The canvas** is drawn with `ENABLE_FORMS` and always with `annotationCanvasMap`. The thumbnails show the file as it was opened.
 
-**R18. The fields can be filled in by default, and `download()` gives what was written.** The input `fillForms` is `true`; with `false` they are drawn in the canvas, as now. Unlike the notes, a field is part of the document, and a reader
+**R18. The fields can be filled in by default, the app decides each one, and `download()` gives what was written.**
+
+```ts
+readonly fillForms: InputSignal<boolean | ((field: WjPdfField) => boolean)>;
+/** Messages by the name of the field. Shown next to it, and read by screen readers. */
+readonly fieldErrors: InputSignal<Readonly<Record<string, string>>>;
+```
+
+- `true` is the default. With `false` there is no element over the page: the canvas draws the fields, as now, with what the app wrote with `forms.set()`.
+- With a function, a field that gets `false` shows its value without the look of a field, and cannot be changed. The function can follow signals: a customer code stays closed, and a part of the form opens after a choice.
+- A field that is read only in the file stays closed, whatever the function says. `forms.set()` leaves it out as well.
+- The library checks no value: the app follows `forms.values`, and gives `fieldErrors`. This also takes the place of the scripts of the file, which do not run.
+
+Unlike the notes, a field is part of the document, and a reader
 who filled it in expects to find it. This changes W6, where `download()` gives the opened file:
 
 | Call                          | Fields as written | Notes          |
@@ -223,7 +265,7 @@ When nothing was written and no note is asked for, the bytes are the original on
 outline, links, selection. The other way keeps a draft of the order in the panel, and when the reader has finished calls `extractPages()` once. The second one is chosen: the engine does not change, undoing is
 changing a list, and a mistake cannot damage the open document.
 
-- `<wj-pdf-pages>` is the panel with the thumbnails in a grid: choose, move, turn, copy, delete, add a file, export the chosen ones. Everything with the keyboard too.
+- `<wj-pdf-pages>` is the panel with the thumbnails in a grid: choose, move, turn, copy, delete, add a file, export the chosen ones. Everything with the keyboard too. `actions` takes away each of them, and `[(changes)]` is the draft: the app can show it, save it, start from one of its own, or add a file that comes from its server.
 - "Done" gives `(pagesChanged)` with `{ data, notes }`: the bytes, and the notes with their new pages. **The app** puts the bytes in `src`, because the document is of the app (D17), and the notes in `apply()`.
 - From outside, `viewer.changePages(changes, options?)` gives the same result. `changes` is a list of `{ page, rotation? }` and `{ file, pages?, password? }`.
 - **What was written in the fields is kept:** when there is something, the pages are taken from the bytes of `saveDocument()`.
@@ -231,8 +273,8 @@ changing a list, and a mistake cannot damage the open document.
   says to replace the stored notes together with the bytes: the old ones would land on the wrong pages.
 - **Each added file is opened first, on its own.** A file that is damaged, made only with XFA, or without its password is an error that says which one: pdf.js would leave it out in silence.
 - **A password never disappears in silence.** With more than one file the result has none, whichever of them had it. The call is refused, unless the option `dropPassword` is `true`; the panel asks the reader.
-- **Hidden file layers would appear.** When the file, or an added one, hides a layer when it opens, the call is refused, with the reason.
-- A signed document asks the reader first: the signature is no longer valid. With `filePermissions: 'follow'`, an added file that does not allow it is refused.
+- **Hidden file layers would appear.** When the file, or an added one, hides a layer when it opens, the call is refused, with the reason, unless the option `showHiddenLayers` is `true`; the panel asks the reader.
+- With a signed document the panel asks the reader first: the signature is no longer valid. An app that calls `changePages()` knows it from `fileSignatures`. With `filePermissions: 'follow'`, an added file that does not allow it is refused.
 - The errors are `WjPdfPagesError`, with `reason: 'damaged' | 'password' | 'unprotected' | 'hiddenLayers' | 'notAllowed'` and which file.
 - The look is chosen by the owner from pictures, before the code.
 
@@ -250,20 +292,20 @@ take: those stay as they are. Without the call, nothing changes (W7).
 
 | Issue | Group                        | Pull requests                                                                                         | After |
 | :---- | :--------------------------- | :---------------------------------------------------------------------------------------------------- | :---- |
-| 1     | Print                        | Engine; button, keys and progress                                                                     | 0.3   |
-| 2     | The file                     | Properties, names of the pages, signatures; attachments and file layers                               | 0.3   |
-| 3     | Small things of reading      | R15; the hand tool and the colours of the page                                                         | 0.3   |
-| 4     | Layouts                      | Rows, with the vertical one only and the bench; the other scrolls and the spreads; the presentation      | 3     |
-| 5     | Forms                        | Fields, keyboard, names; `forms` from outside, save and print                                         | 1     |
-| 6     | What makes copying harder    | Selection and permissions; watermark                                                                  | 1, 5  |
-| 7     | Pages                        | `changePages()`; the panel                                                                            | 2, 5  |
-| 8     | Notes that the file has      | A trial; `adopt()`                                                                                     | 7     |
+| #109  | Print                        | Engine; button, keys and progress                                                                     | 0.3   |
+| #110  | The file                     | Properties, names of the pages, signatures; attachments and file layers                               | 0.3   |
+| #111  | Small things of reading      | R15; the hand tool and the colours of the page                                                         | 0.3   |
+| #112  | Layouts                      | Rows, with the vertical one only and the bench; the other scrolls and the spreads; the presentation      | #111     |
+| #113  | Forms                        | Fields, keyboard, names; `forms` from outside, save and print                                         | #109     |
+| #114  | What makes copying harder    | Selection and permissions; watermark                                                                  | #109, #113  |
+| #115  | Pages                        | `changePages()`; the panel                                                                            | #110, #113  |
+| #116  | Notes that the file has      | A trial; `adopt()`                                                                                     | #115     |
 
 Print and file layers do not wait for each other: the one that is merged second makes the print follow the layers.
 
 **Each issue begins with a page of its own in `docs/analysis/`**, with parts, files, types and tests, and with the trials that this document leaves open. Here is only what the groups share, and what would be hard to change after 1.0.
 
-Groups 1, 5 and 7 are the ones that people ask for most in a viewer; 8 is the one with the least certain result, and after its trial it can move after 1.0.
+#109, #113 and #115 are the ones that people ask for most in a viewer; #116 is the one with the least certain result, and after its trial it can move after 1.0.
 
 ## Risks
 
@@ -277,14 +319,18 @@ Groups 1, 5 and 7 are the ones that people ask for most in a viewer; 8 is the on
 - D1 gets `AnnotationLayer`, for the fields only, next to `TextLayer`.
 - D15 is also for buttons in a form, addresses found in the text, and what a file asks for when it opens.
 - D16 is about rows, not only pages.
+- D18 says what "drive" means, as in R21.
+- D20 to D23 are the choices below.
 - W6 changes for `download()` and `toPdf()`: they have what was written in the fields.
 - The milestone 0.4 gets the table of "Order".
 
-## What the owner chooses
+## What the owner chose
 
-| Question                                                       | Recommended                                                                           |
+On 2026-12-31, together with R21: each default is a start, and the app can change it.
+
+| Question                                                       | Answer                                                                                |
 | :------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
-| Can fields be filled in without the app asking (R18)?          | Yes: a form is there to be filled in                                                  |
+| Can fields be filled in without the app asking (R18)?          | Yes. The app can close the whole form, or one field                                   |
 | Do the permissions of the file count by default (R6)?          | No: the app turns them on. They also limit the author                                 |
 | Changing the pages: on the open document, or as a draft (R19)? | A draft, that gives a new document when it is finished                                |
 | Does a change that would take the password away go on (R19)?   | Only after the reader, or the app, says yes                                           |

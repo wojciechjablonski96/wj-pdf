@@ -85,8 +85,8 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 
 ## Architecture
 
-- **D1. pdf.js is used through its core API only.** `getDocument`, page rendering and `TextLayer`. Links are
-  our own anchors. The viewer of pdf.js, its CSS and its event bus are not used.
+- **D1. pdf.js is used through its core API only.** `getDocument`, page rendering, `TextLayer`, and `AnnotationLayer` for the
+  fields of forms only. Links are our own anchors. The viewer of pdf.js, its CSS and its event bus are not used.
 - **D2. One engine, thin components.** `core/` holds loading, layout, render queue, search and state, and imports no
   framework, except through `core/signals.ts` (D3). `core/engine.ts` joins the parts. It offers a component:
   `attach(scroller)`, `update(inputs)` with all the inputs together, `paint(index, host)`, `goTo(page, position?)`, `keepPlace()`,
@@ -152,10 +152,20 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D18. The app can drive everything from outside.** What a command of ours does, the app can do too: with a public member of the viewer, with a state of a component that it can
   bind, or with the browser, as for full screen. Each group of commands can be hidden, for the whole app in `provideWjPdf({ commands })` or for one toolbar. Each
   colour but the white of the paper is a `--wj-pdf-*` property, and each text can be replaced. Each new step follows this rule. An app does not download the
-  components, the sets of texts and the themes that it does not use, and a heavy part of the viewer is imported when it is needed, as in D7.
+  components, the sets of texts and the themes that it does not use, and a heavy part of the viewer is imported when it is needed, as in D7. From 0.4 on, each function
+  can be taken away, done, read, kept for the next visit, replaced by one of the app, and set once for all the viewers (R21 in [the analysis of 0.4](analysis/51-print-forms-layouts.md)).
+  An option limits the reader, never the app.
 - **D19. The notes are data of ours, and the PDF is a copy to give away.** They are drawn by us over the canvas, with places in the units of the PDF. A JSON of ours keeps the
   layers and is applied again to the original file; the app saves it, and the library stores nothing. `toPdf()` writes the notes of the visible layers in the file, for
   other programs, without the layers. The tools are off by default. The reasons are in [the analysis](analysis/50-notes.md).
+- **D20. A form can be filled in, and the app decides each field.** `fillForms` is `true` by default; the app can close the whole form or one field, read and write the values by name,
+  and show its own errors. Scripts of the file never run. `download()` and `toPdf()` have what was written; `getData()` stays the opened file.
+- **D21. What makes copying harder is off by default, and is not a protection.** No selection, the permissions of the file, and a watermark are options of the app. Screen readers always read.
+- **D22. Changing the pages makes a new document.** The open one never changes, and the app decides what to do with the new bytes. A password that would disappear, or a hidden layer that would
+  appear, stops the change until the reader or the app says yes.
+- **D23. A layout is rows of pages.** The scrolls and the spreads are models of the viewer. A place is always a page and a part of its height, so it is good in every layout.
+
+The reasons for D20 to D23 are in [the analysis of 0.4](analysis/51-print-forms-layouts.md).
 
 ### Public API of 0.1
 
@@ -582,8 +592,9 @@ layer; they can be exported, saved, and applied again to the document later. The
 
 ### Milestone 0.4: printing, forms, layouts, and the rest
 
-After 0.3 and before step 18. The list is in [the functions](analysis/functions.md). Each group gets its issue and its analysis.
-One of them is to change the notes that the file already has, which 0.3 leaves out. Printing takes the notes of the visible layers.
+After 0.3 and before step 18. The list is in [the functions](analysis/functions.md), the decisions are D18 and D20 to D23, and the design is in
+[the analysis](analysis/51-print-forms-layouts.md), with the order of its eight groups. Each group gets its issue, which begins with an analysis of its own.
+The last one is to change the notes that the file already has: before 1.0 only a trial, because it decides the form of the saved data. Printing takes the notes of the visible layers.
 
 One more group, asked by the owner on 2026-12-30: **what makes copying harder**. Each is an option of the app (D18), for all its viewers or for one, and off by
 default:
