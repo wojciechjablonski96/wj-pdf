@@ -211,12 +211,13 @@ describe('WjPdfToolbar', () => {
   });
 
   it('shows the page that the reader went to', async () => {
-    const { fixture, bar } = await opened();
-    // Every other time the page arrives together with the end of the writing.
+    const { app, bar } = await opened();
+    // The page may change before the toolbar is checked again: its binding then sees the text that
+    // was typed, and writes nothing. It does not happen at each page, so more than one is tried.
     for (const page of ['7', '3', '12', '1']) {
       await bar.write(page);
-      await fixture.whenStable();
       await bar.key('Enter');
+      await vi.waitFor(() => expect(app.page()).toBe(Number(page)));
       await vi.waitFor(() => expect(bar.field.value).toBe(page));
     }
   });
