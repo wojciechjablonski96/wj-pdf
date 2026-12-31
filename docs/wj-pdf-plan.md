@@ -123,7 +123,7 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D10. A selection may keep pages mounted.** Visible pages and one on each side are mounted. Pages between the two ends of
   a selection also stay, with the text layer and without canvas, up to 50, counted from where the reader began. The page of a click
   stays too, for a later `Shift` and click. The viewer writes the copied text itself, plain, with a new line between pages; from a longer selection it
-  ends at the 50th page, and the docs say so.
+  ends at the 50th page, and the docs say so. A selection of the whole document, made by the viewer, keeps no page, and its copy has the text of all of them.
 - **D11. Search keeps the text by page in the engine.** Hits are page and character range, so they exist for pages that are
   not mounted. A mounted page paints its own hits with the CSS Custom Highlight API. The highlight is one for the whole
   browser page, and each viewer adds and removes its own ranges. The search reads the text out of the queue of the drawings, but waits for them, at most half a second
@@ -137,8 +137,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
 - **D14. Angular 22.2 is the minimum**, the same as wj-grid, so that one app can use both.
 - **D15. A link moves the reader, and changes nothing else.** It ignores the zoom that the file asks for, and an internal one never opens
   a new tab nor changes the address of the app. Named actions, such as "next page", are not shown, and the borders that a file asks for are not
-  drawn. There is no output for external links: the app can stop them with `preventDefault()`. When what has the focus leaves the DOM with its page, the scroller
-  gets the focus. The reasons are in [the analysis](analysis/9-links.md).
+  drawn. There is no output for external links: the app can stop them with `preventDefault()`. The focus goes to the page where
+  the link leads, and to the scroller when what has it leaves the DOM with its page. The reasons are in the analyses of [the links](analysis/9-links.md) and of
+  [accessibility](analysis/15-accessibility.md).
 - **D16. The browser turns the pages, and page fit follows the current page.** A turn draws nothing by itself: the pages are drawn again
   only when it also changes the zoom (D6). It keeps the page and the part of its height. With `'page-fit'` the zoom always follows the current page, also while
   the reader scrolls, so near the end of a document of mixed sizes `page` can stop before the last one. Choosing `'page-fit'` goes to the start of the page. At
@@ -494,19 +495,19 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 ### Step 15: Accessibility, texts and release 0.2
 
 - **Depends on:** 12, 13, 14.
-- **Files:** `core/struct-tree.ts`, `core/texts.ts`, `core/texts-it.ts`, `ng/**`, `public-api.ts`, `docs/accessibility.md`, `e2e/contract/a11y.spec.ts`.
-- **Do:** a label for the document and for each page; keyboard scrolling; the order of `Tab` between far links, after a link is followed (D15), and from the outline to the document; `Ctrl+A` when the viewer has the focus; the structure tree of tagged
-  PDFs, with marked content in the text layer; the keys of these parts in the texts, which exist since the toolbar.
-- **Fixtures:** a tagged document with headings, a list and a picture with a description.
+- **Files:** in [the analysis](analysis/15-accessibility.md).
+- **Do:** three pull requests. The names of the document and of its pages, the input `label`, the focus after a link (D15), `Tab` between far links, a page that says that it cannot be shown, edges and rings with
+  enough contrast. Then the structure that a tagged file declares, beside the text. Then `Ctrl+A` and `selectAll()`, with the copy of the whole document (D10). A page on the site.
+- **Fixtures:** a tagged document with headings, lists, tables, and a picture with a description.
 - **Test:** axe finds no violation; document, links, outline and thumbnails are used with the keyboard alone; every text can be replaced.
 - **Done when:** the contract tests pass, and NVDA and VoiceOver, tried by hand, read the list of the thumbnails, the page number, the headings, the text in order and
-  the description of the picture. The release needs the owner's go.
+  the description of the picture. The release waits for the finished viewer, and needs the owner's go.
 
 ### Step 16: Server-side rendering
 
 - **Depends on:** 15.
 - **Files:** `ng/viewer.ts`, `ng/provide.ts`, `e2e/hosts/angular-ssr/**`, `e2e/contract/ssr.spec.ts`.
-- **Do:** the server renders the empty container with the label. pdf.js is already imported on demand (step 4).
+- **Do:** the server renders the empty scroller, with its role and its name. pdf.js is already imported on demand (step 4).
 - **Test:** the SSR host builds, renders and hydrates.
 - **Done when:** the server does not load pdf.js, and there is no warning on the server or in the console.
 
