@@ -24,6 +24,7 @@ test('the toolbar and the app have the same page, zoom and turn', async ({ page,
   await field(page).fill('40');
   await field(page).press('Enter');
   await expect.poll(async () => (await viewer.get()).page).toBe(40);
+  await expect(field(page)).toHaveValue('40');
   await list(page).selectOption('150%');
   expect((await viewer.get()).zoom).toBe(1.5);
   await button(page, 'More commands').click();
@@ -117,6 +118,7 @@ test('a click in the page field selects it, to write over it', async ({ page, vi
   await expect(field(page)).toHaveValue('12');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await viewer.get()).page).toBe(12);
+  await expect(field(page)).toHaveValue('12');
 });
 
 test('the app decides the texts and the commands', async ({ page, viewer }) => {

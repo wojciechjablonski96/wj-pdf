@@ -210,6 +210,17 @@ describe('WjPdfToolbar', () => {
     await vi.waitFor(() => expect(app.page()).toBe(9));
   });
 
+  it('shows the page that the reader went to', async () => {
+    const { fixture, bar } = await opened();
+    // Every other time the page arrives together with the end of the writing.
+    for (const page of ['7', '3', '12', '1']) {
+      await bar.write(page);
+      await fixture.whenStable();
+      await bar.key('Enter');
+      await vi.waitFor(() => expect(bar.field.value).toBe(page));
+    }
+  });
+
   it('puts back the page when there is no such page, or with Esc', async () => {
     const { app, bar } = await opened();
     await bar.write('99');

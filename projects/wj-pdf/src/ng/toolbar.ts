@@ -235,8 +235,13 @@ export class WjPdfToolbar {
     }
   }
 
-  /** The template does not write again a text that it did not see change, as with two fast keys. */
+  /**
+   * The template does not write again a text that it did not see change: as with two fast keys, or when the
+   * viewer gets to the page that was written before the next drawing.
+   */
   private showPage(field: HTMLInputElement): void {
-    field.value = this.rules.pageText();
+    const show = () => (field.value = this.rules.pageText());
+    show();
+    afterNextRender({ write: show }, { injector: this.injector });
   }
 }
