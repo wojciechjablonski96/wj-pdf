@@ -204,6 +204,23 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* Over the links, and the pointer does not see it: the note is found by its place. */
+.wj-pdf-note-frame {
+  position: absolute;
+  z-index: 3;
+
+  /* On paper, which is white in any scheme. */
+  color-scheme: light;
+  outline: var(--focus-ring);
+  outline-style: dashed;
+  outline-offset: 2px;
+  pointer-events: none;
+}
+
+.wj-pdf-note-frame:focus {
+  outline-style: solid;
+}
+
 /* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
 .wj-pdf-page-message {
   position: absolute;
@@ -448,7 +465,8 @@
     text-decoration-color: Highlight;
   }
 
-  .wj-pdf-links > a:focus-visible > span {
+  .wj-pdf-links > a:focus-visible > span,
+  .wj-pdf-note-frame {
     outline-color: Highlight;
   }
 }

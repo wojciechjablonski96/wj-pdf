@@ -10,7 +10,7 @@ import Example from '../../../components/Example.astro';
 The notes are yours to save. The library gives them as plain data, and stores nothing by itself.
 
 :::caution
-In this version your app writes the notes. The reader sees them, and has no tools to write them yet.
+In this version your app writes the notes. The reader selects, moves and deletes them, and has no tools to write them yet.
 :::
 
 <Example name="notes" title="Notes that are saved a moment after each change, and come back at the next visit" />
@@ -115,7 +115,32 @@ protected put(event: MouseEvent): void {
 }
 ```
 
-`placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
+`goTo()` also selects the note. `placeAt()` gives also how far the page is turned, so a text is upright for who writes it. Give also a way without the pointer, as the button of the example does.
+
+## The selected note
+
+A click on a note selects it, and a frame shows it. `notes.selected()` is its id, or `null`, and `notes.select(id)` does the same from your app, without moving the page or the focus.
+
+```ts
+// The comment of the selected note, beside the viewer.
+protected readonly comment = computed(() => {
+  const { notes, selected } = this.viewer().notes;
+  return notes().find(({ id }) => id === selected())?.comment;
+});
+```
+
+| Key | What it does |
+| :-- | :-- |
+| Arrows | Move the selected note by 1 point, or by 10 with `Shift`. A highlight stays on its words |
+| `Delete`, `Backspace` | Deletes it |
+| `Escape` | Leaves it |
+| `Ctrl+Z`; `Ctrl+Y` or `Ctrl+Shift+Z` | Undo and redo, when the focus is in the pages. `Cmd` on Apple, where `Cmd+Y` is of the browser |
+
+- The reader can select any note, and change only those of an `'open'` layer. To only show notes, give them in a `'fixed'` layer.
+- A click on a link follows the link, also with a note over it. A click that ends a selection of text leaves the note.
+- A note that is deleted, or whose layer is hidden, is not selected any more, also when it comes back.
+- That a note was deleted, and each undo and redo, is said to screen readers.
+- To keep a key for your app, call `preventDefault()` on it before the viewer hears it.
 
 ## A PDF with the notes
 

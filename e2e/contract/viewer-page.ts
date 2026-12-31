@@ -229,6 +229,11 @@ export class ViewerPage {
     expect(id).not.toBeNull();
   }
 
+  /** The frame of the note that is selected, which has the focus of the keyboard. */
+  get selectedNote(): Locator {
+    return this.page.locator('.wj-pdf-note-frame');
+  }
+
   /** The notes over the pages, by their name for screen readers. */
   note(name: string): Locator {
     return this.page.locator('.wj-pdf-notes').getByRole('img', { name, exact: true });

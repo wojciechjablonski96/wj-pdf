@@ -387,6 +387,17 @@ never be deleted when its replacement is not written.
 - What was done is said: highlighted, deleted, undone. The viewer has no `role="status"` of its own today: step C1 adds it.
 - With the forced colours of the system the notes keep their colours, as the page does, and the frame takes those of the system.
 
+**As built in the first part of C1:**
+
+- `notes.selected` and `notes.select()` are public, for an app with its own panel. `goTo()` selects too. Neither moves the focus: only a click of the reader does.
+- The selection ends when its note is deleted or hidden, and does not come back with the undo. It stays after `apply()` when the same id is still shown.
+- The reader moves and deletes only in an `'open'` layer, and can select a note of any layer that is seen.
+- A note moves as far as its middle is on the page, so it cannot be lost outside. A highlight does not move: it is of its words.
+- A key that is held is one step of the undo. The arrows go where the reader sees them go, on a page that is turned too.
+- `Escape` leaves the note also when the focus is on the pages. `Delete` needs the focus on the note.
+- The frame lets the pointer through, so the text and the links under it still work. The handles of the second part take it.
+- The undo keys work in the pages. The toolbar and the panel get them with their own controls (D1, D2).
+
 ### W12. Commands and components
 
 - The toolbar gets a group `notes`: a button for each tool, for pictures and for signatures, and undo and redo. `WjPdfCommands.notes` is `boolean`, as the others: which tools are there is an input of the toolbar, `noteTools`. **Off by default**: an app that has not thought of saving would
@@ -401,7 +412,7 @@ never be deleted when its replacement is not written.
 ### W13. What is downloaded
 
 The state, the check of the data, the undo and `export()` are in the engine, because the methods answer at once. What paints the notes, moves the tools and writes the PDF is imported at the first note, tool or `toPdf()`. The components come only with those who use them. The first
-part is 5.7 kB compressed at the end of step A1, and `scripts/note-size.test.mjs` holds it there.
+part is 5.7 kB compressed at the end of step A1, and `scripts/note-size.test.mjs` holds it there. The selected note takes it to 6.1 kB in C1, and the limit from 6,000 to 6,200 bytes.
 
 ## Alternatives considered
 

@@ -3,9 +3,10 @@ import type { PDFPageProxy } from 'pdfjs-dist';
 import { deferred } from '../../testing/deferred';
 import { savedNote } from '../../testing/note-samples';
 import type { WjPdfNote } from './note-types';
+import type { NotesView } from './notes-view';
 import { NO_NOTES, showNotes, type NotesPart } from './page-notes';
 import { Part } from './part';
-import type { Signal } from './signals';
+import { signal, type Signal } from './signals';
 
 /** Stands for `NotesView`: only what it is told. */
 const told: string[] = [];
@@ -15,6 +16,9 @@ class View {
   }
   update(notes: readonly WjPdfNote[]): void {
     told.push(notes.map(({ id }) => id).join());
+  }
+  showFrame(): void {
+    told.push('frame');
   }
   remove(): void {
     told.push('removed');
@@ -26,21 +30,33 @@ function shownPage() {
   const code = deferred<{ NotesView: typeof View }>();
   const load = vi.fn(() => code.promise);
   let give!: (notes: readonly WjPdfNote[]) => void;
-  const stop = showNotes(document.createElement('div'), {} as PDFPageProxy, {
-    notes: (() => NO_NOTES) as Signal<readonly WjPdfNote[]>,
+  let pick!: () => void;
+  const views = new Map<number, NotesView>();
+  const notes = (() => NO_NOTES) as Signal<readonly WjPdfNote[]>;
+  const stop = showNotes(document.createElement('div'), { pageNumber: 3 } as PDFPageProxy, {
+    notes,
+    picked: signal(null),
     part: new Part(load, () => undefined) as unknown as NotesPart,
-    watch: (_: unknown, act: unknown) => {
-      give = act as typeof give;
+    watch: (read: unknown, act: unknown) => {
+      if (read === notes) {
+        give = act as typeof give;
+      } else {
+        pick = act as typeof pick;
+      }
       return () => told.push('unwatched');
     },
+    views,
     kindName: String,
+    turn: () => 0,
+    actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
+    frameRemoved: vi.fn(),
   });
   const arrive = async () => {
     code.resolve({ NotesView: View });
     await code.promise;
     await new Promise((done) => setTimeout(done));
   };
-  return { load, give, stop, arrive };
+  return { load, give, pick, stop, arrive, views };
 }
 
 const note = (id: string) => savedNote('text', { id }) as WjPdfNote;
@@ -77,6 +93,20 @@ describe('the notes of a page, while their code arrives', () => {
     give([note('a')]);
     stop();
     await arrive();
-    expect(told).toEqual(['unwatched']);
+    expect(told).toEqual(['unwatched', 'unwatched']);
+  });
+
+  it('is told of a note that is selected, and is found by its page', async () => {
+    const { give, pick, stop, arrive, views } = shownPage();
+    give([note('a')]);
+    pick();
+    expect(views.size).toBe(0);
+    await arrive();
+    pick();
+    expect(told).toEqual(['new', 'a', 'frame']);
+    expect([...views.keys()]).toEqual([3]);
+    stop();
+    expect(told.at(-1)).toBe('removed');
+    expect(views.size).toBe(0);
   });
 });

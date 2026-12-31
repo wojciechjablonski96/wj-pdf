@@ -32,7 +32,7 @@ function isOnText(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${TEXT_CLASS} > span`);
 }
 
-function isOnLink(target: EventTarget | null): boolean {
+export function isOnLink(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${LINKS_CLASS}`);
 }
 

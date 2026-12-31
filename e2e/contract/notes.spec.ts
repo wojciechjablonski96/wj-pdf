@@ -96,6 +96,7 @@ test('the words under a highlight are selected and copied', async ({ viewer }) =
   await viewer.clickTitle(1, 'end', true);
   // The clicks are 1 px inside: the last letter may be left out, as without notes.
   expect((await viewer.copied()).trim()).toMatch(/^Page/);
+  await expect(viewer.selectedNote).toHaveCount(0);
 });
 
 test('a link under a drawing goes to its place', async ({ viewer }) => {
@@ -148,4 +149,49 @@ test('placeAt tells what is under the pointer', async ({ viewer }) => {
       return box ? Math.max(Math.abs(box.x - 500), Math.abs(box.y - 300)) : Infinity;
     })
     .toBeLessThan(6);
+});
+
+test('a click selects a note, and the keys move it, delete it and bring it back', async ({
+  page,
+  viewer,
+}) => {
+  await viewer.read({ src: SMALL, zoom: 1 });
+  await viewer.addNote({ kind: 'text', page: 1, x: 60, y: 500, text: 'Hello' });
+  const note = viewer.note('Text note, Hello');
+  await expect(note).toBeAttached();
+  const before = (await note.boundingBox())!;
+  await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+  await expect(viewer.selectedNote).toBeFocused();
+  await expect(viewer.selectedNote).toHaveAccessibleName('Text note, Hello');
+  // Its outline is around it, and no other note has one.
+  expect(distance(await viewer.selectedNote.boundingBox(), before)).toBeLessThan(3);
+
+  await page.keyboard.press('Shift+ArrowRight');
+  // 10 points of the file, in CSS pixels.
+  const moved = { ...before, x: before.x + (10 * 96) / 72 };
+  await expect.poll(async () => distance(await note.boundingBox(), moved)).toBeLessThan(1);
+  await expect(viewer.selectedNote).toBeFocused();
+
+  await page.keyboard.press('Delete');
+  await expect(note).toHaveCount(0);
+  await expect(page.getByText('Note deleted')).toBeAttached();
+  // The keys go on: the focus is on the pages.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(note).toBeAttached();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => distance(await note.boundingBox(), before)).toBeLessThan(1);
+});
+
+test('Escape and a click elsewhere leave the note', async ({ page, viewer }) => {
+  await highlighted(viewer);
+  const box = (await viewer.note('Highlight, Page 1').boundingBox())!;
+  const click = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await click();
+  await expect(viewer.selectedNote).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(viewer.selectedNote).toHaveCount(0);
+  await click();
+  await expect(viewer.selectedNote).toBeFocused();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height + 150);
+  await expect(viewer.selectedNote).toHaveCount(0);
 });

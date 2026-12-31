@@ -48,9 +48,11 @@ async function opened() {
   });
   const fixture = TestBed.createComponent(App);
   const app = fixture.componentInstance;
-  const shown = () => (fixture.nativeElement as HTMLElement).querySelector('p')?.textContent;
+  const root = fixture.nativeElement as HTMLElement;
+  const shown = () => root.querySelector('p')?.textContent;
+  const said = () => [...root.querySelectorAll('[role=status]')].at(-1)!.textContent;
   await until(() => expect(app.answers).toEqual(['nothing']));
-  return { app, notes: app.viewer().notes, shown };
+  return { app, notes: app.viewer().notes, shown, said, root };
 }
 
 describe('WjPdfViewer, its notes', () => {
@@ -66,6 +68,22 @@ describe('WjPdfViewer, its notes', () => {
     await until(() => expect(shown()).toBe('0'));
     app.src.set(null);
     await until(() => expect(notes.export()).toBeNull());
+  });
+
+  it('says what the keys did, also when it is the same again', async () => {
+    const { notes, said, root } = await opened();
+    const undo = () =>
+      root
+        .querySelector('.wj-pdf-scroller')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    expect(said()).toBe('');
+    notes.add(NEW.text);
+    notes.add(NEW.text);
+    undo();
+    await until(() => expect(said()).toBe('Annullato'));
+    undo();
+    // Not the same words for a screen reader, that says only what changes.
+    await until(() => expect(said()).toBe('Annullato\u00a0'));
   });
 
   it('applies what was saved as soon as the document is loaded', async () => {

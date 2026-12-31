@@ -39,6 +39,18 @@ export class NoteHistory {
     }
   }
 
+  /** As a part of the last step, if that is a change of the same note, which nothing has touched since. */
+  recordMore(step: Step): void {
+    const last = this.back.at(-1) ?? [];
+    const [[undo], [move]] = [last, step];
+    if (last.length === 1 && undo.to && undo.from?.value === move.from?.value) {
+      this.back.pop();
+      this.record([{ ...move, from: undo.to } as NoteMove]);
+    } else {
+      this.record(step);
+    }
+  }
+
   canUndo(store: NoteStore): boolean {
     return lastPossible(this.back, store) >= 0;
   }

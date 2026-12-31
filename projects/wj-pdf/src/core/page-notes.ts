@@ -1,7 +1,7 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
 import type { WjPdfNote, WjPdfNoteLayer } from './note-types';
-import type { NotesView } from './notes-view';
+import type { NotesView, NotesViewOptions } from './notes-view';
 import type { Part } from './part';
 import type { Signal } from './signals';
 import type { Watch } from './watch';
@@ -11,13 +11,13 @@ export type NotesPart = Part<typeof import('./notes-view')>;
 
 export const NO_NOTES: readonly WjPdfNote[] = [];
 
-export interface PageNotesOptions {
+export interface PageNotesOptions extends NotesViewOptions {
   /** Those of the page, from the lowest. None while the page is far. */
   readonly notes: Signal<readonly WjPdfNote[]>;
   readonly part: NotesPart;
   readonly watch: Watch;
-  /** The name of a kind of note, for screen readers. */
-  readonly kindName: (kind: WjPdfNote['kind']) => string;
+  /** Those of all the pages, from 1: this page adds its own. */
+  readonly views: Map<number, NotesView>;
 }
 
 /** The notes that the reader sees, for each page, from the lowest. */
@@ -49,27 +49,39 @@ export function isSameNotes(a: readonly WjPdfNote[], b: readonly WjPdfNote[]): b
 export function showNotes(
   sheet: HTMLElement,
   page: PDFPageProxy,
-  { notes, part, watch, kindName }: PageNotesOptions,
+  { notes, part, watch, views, ...options }: PageNotesOptions,
 ): () => void {
+  const { pageNumber } = page;
   let view: NotesView | null = null;
   let wanted = NO_NOTES;
   let isStopped = false;
-  const stopWatch = watch(notes, (now) => {
+  const show = ({ NotesView: View }: typeof import('./notes-view')) => {
+    if (!view) {
+      view = new View(sheet, page, options);
+      views.set(pageNumber, view);
+    }
+    view.update(wanted);
+  };
+  const stopNotes = watch(notes, (now) => {
     wanted = now;
     if (view) {
       view.update(now);
     } else if (now.length) {
       void part.get().then((module) => {
         if (module && !isStopped) {
-          view ??= new module.NotesView(sheet, page, kindName);
-          view.update(wanted);
+          show(module);
         }
       });
     }
   });
+  const stopPicked = watch(options.picked, () => view?.showFrame());
   return () => {
     isStopped = true;
-    stopWatch();
+    stopNotes();
+    stopPicked();
     view?.remove();
+    if (view && views.get(pageNumber) === view) {
+      views.delete(pageNumber);
+    }
   };
 }

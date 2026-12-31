@@ -5,8 +5,11 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
-/** In bytes, compressed. It was 5,666 when it was written: raise it only for something worth it. */
-const LIMIT = 6_000;
+/**
+ * In bytes, compressed. Raise it only for something worth it: it was 5,666 when it was written, and
+ * 6,089 with the selected note and the steps of a key that is held.
+ */
+const LIMIT = 6_200;
 
 test('the notes in the engine stay small', async () => {
   const { outputFiles } = await build({

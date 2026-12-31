@@ -1,5 +1,5 @@
 import { frames } from '../../testing/engine-host';
-import { followTab } from './tab-order';
+import { FRAME_CLASS, followTab } from './tab-order';
 
 let scroller: HTMLElement;
 let hosts: Map<HTMLElement, number>;
@@ -55,6 +55,18 @@ describe('followTab', () => {
     scroller.focus();
     // The first of the second page is cut by the edge: the reader sees a part of it.
     expect(press(scroller).defaultPrevented).toBe(false);
+    expect(skipped()).toEqual(['0 up', '0 down']);
+  });
+
+  it('begins from the window also when it comes from the selected note', () => {
+    addPages(3);
+    const frame = [...hosts.keys()][1].appendChild(document.createElement('div'));
+    frame.className = FRAME_CLASS;
+    frame.tabIndex = -1;
+    scroller.scrollTop = 410;
+    frame.focus({ preventScroll: true });
+    press(frame);
+    expect(document.activeElement).toBe(scroller);
     expect(skipped()).toEqual(['0 up', '0 down']);
   });
 

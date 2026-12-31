@@ -1,5 +1,5 @@
 import { NEW, savedNote } from '../../testing/note-samples';
-import { boxOf, cornersOf, partOfNote } from './note-shapes';
+import { boxOf, cornersOf, isNoteAt, movedBy, partOfNote } from './note-shapes';
 import type { WjPdfNote } from './note-types';
 
 const note = (kind: keyof typeof NEW, members: object = {}) =>
@@ -95,5 +95,75 @@ describe('partOfNote', () => {
   it('says nothing for a page whose places are not numbers', () => {
     const viewport = { ...VIEWPORT, convertToViewportPoint: () => [Number.NaN, 0] };
     expect(partOfNote(note('text'), viewport)).toBeNull();
+  });
+});
+
+describe('isNoteAt', () => {
+  it('a highlight is only in its areas, whatever their turn', () => {
+    const upright = [10, 720, 110, 720, 10, 700, 110, 700];
+    const slanted = [200, 100, 300, 200, 220, 80, 320, 180];
+    const both = note('highlight', { quads: [upright, slanted] });
+    expect(isNoteAt(both, 50, 710, 5)).toBe(true);
+    expect(isNoteAt(both, 50, 698, 5)).toBe(false);
+    expect(isNoteAt(both, 260, 140, 5)).toBe(true);
+    expect(isNoteAt(both, 300, 100, 5)).toBe(false);
+  });
+
+  it('a drawing is where its pen went, and near it', () => {
+    const lines = [
+      [0, 0, 100, 0, 100, 100],
+      [200, 200],
+    ];
+    const drawing = note('drawing', { lines, thickness: 4 });
+    expect(isNoteAt(drawing, 50, 5, 4)).toBe(true);
+    expect(isNoteAt(drawing, 50, 7, 4)).toBe(false);
+    expect(isNoteAt(drawing, 50, 50, 4)).toBe(false);
+    expect(isNoteAt(drawing, 103, 60, 4)).toBe(true);
+    expect(isNoteAt(drawing, 204, 204, 4)).toBe(true);
+    expect(isNoteAt(drawing, 206, 206, 4)).toBe(false);
+  });
+
+  it('a text and a picture are in their box, and near it', () => {
+    const picture = note('picture', { x: 10, y: 20, width: 30, height: 40 });
+    expect(isNoteAt(picture, 43, 30, 4)).toBe(true);
+    expect(isNoteAt(picture, 45, 30, 4)).toBe(false);
+    const text = note('text', { x: 10, y: 100, size: 10, text: 'Hello', rotation: 0 });
+    expect(isNoteAt(text, 80, 95, 4)).toBe(false);
+    expect(isNoteAt(text, 80, 95, 4, 70)).toBe(true);
+  });
+});
+
+describe('movedBy', () => {
+  const PAGE = [0, 0, 600, 800];
+
+  it('moves all of a note, with short numbers', () => {
+    expect(movedBy(note('picture', { x: 10.1, y: 20 }), 0.2, -1, PAGE)).toEqual({ x: 10.3, y: 19 });
+    const lines = [
+      [10, 20, 30, 40],
+      [5, 6],
+    ];
+    expect(movedBy(note('drawing', { lines }), 1, 2, PAGE)).toEqual({
+      lines: [
+        [11, 22, 31, 42],
+        [6, 8],
+      ],
+    });
+  });
+
+  it('keeps its middle on the page', () => {
+    const picture = note('picture', { x: 500, y: 0, width: 100, height: 100 });
+    expect(movedBy(picture, 900, -900, PAGE)).toEqual({ x: 550, y: -50 });
+    expect(movedBy(note('picture', { x: 550, y: 9, width: 100 }), 5, 0, PAGE)).toBeNull();
+  });
+
+  it('only comes back, one step at a time, when it is outside', () => {
+    const outside = note('picture', { x: 640, y: 10, width: 100, height: 100 });
+    expect(movedBy(outside, 0, 1, PAGE)).toEqual({ x: 640, y: 11 });
+    expect(movedBy(outside, 1, 0, PAGE)).toBeNull();
+    expect(movedBy(outside, -1, 0, PAGE)).toEqual({ x: 639, y: 10 });
+  });
+
+  it('leaves a highlight on its words', () => {
+    expect(movedBy(note('highlight'), 5, 5, PAGE)).toBeNull();
   });
 });

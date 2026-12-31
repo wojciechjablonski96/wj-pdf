@@ -118,7 +118,7 @@ test.describe('the whole document', () => {
     const first = same(await viewer.copied());
     expect(first).toContain(same(textOfPage(60)));
     expect(first).not.toContain('Page 5\n');
-    const status = page.locator('.wj-pdf-viewer [role=status]');
+    const status = page.locator('.wj-pdf-viewer [role=status]').first();
     await expect(status).toHaveText('Copied', { timeout: 30_000 });
     expect((await copies()).map(same)).toEqual([whole]);
   });

@@ -206,6 +206,7 @@ All are `boolean`, and can be missing.
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
 | `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text note`, `Drawing` and `Picture`: what a note is, for screen readers |
+| `noteDeleted`, `undone`, `redone` | `Note deleted`, `Undone` and `Redone`: what a key did, for screen readers |
 | `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
 | `copied`                 | `Copied`, for screen readers, after it        |
 | `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |
@@ -391,7 +392,9 @@ A signal to write:
 | `add(note)` | `string \| null` | Adds a note over the others of its layer, or of the current one, and gives its `id` |
 | `change(id, change)` | `boolean` | Makes all of the change, or nothing. With `layer` the note goes to another one |
 | `remove(id)` | `boolean` | Takes a note away |
-| `goTo(id)` | `boolean` | Brings the reader to a note. `false` when its layer is hidden |
+| `selected()` | `string \| null` | The id of the selected note, the one with the frame |
+| `select(id)` | `boolean` | Selects a note, or none with `null`. `false` when there is no such note, or its layer is hidden |
+| `goTo(id)` | `boolean` | Brings the reader to a note, and selects it. `false` when there is no such note, or its layer is hidden |
 | `placeAt(clientX, clientY)` | `WjPdfNotePlace \| null` | The place in the document under a point of the window, as an event gives it. `null` when the reader sees no page there |
 | `edit(run, options?)` | Nothing | Makes one step of the undo of all that `run` does, or none with `{ undo: false }` |
 | `undo()` | `boolean` | Undoes the last step that can be undone |

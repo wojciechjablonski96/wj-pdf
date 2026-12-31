@@ -178,6 +178,8 @@ export interface WjPdfNotes {
     // (undocumented)
     remove(id: string): boolean;
     removeLayer(id: string): boolean;
+    select(id: string | null): boolean;
+    readonly selected: Signal<string | null>;
     setCurrentLayer(id: string | null): boolean;
     readonly style: WritableSignal<WjPdfNoteStyle>;
     toPdf(options?: {
@@ -453,6 +455,7 @@ export interface WjPdfTexts {
     readonly noOutline: string;
     // (undocumented)
     readonly noResults: string;
+    readonly noteDeleted: string;
     readonly noteLayer: string;
     // (undocumented)
     readonly openFile: string;
@@ -473,6 +476,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly previousResult: string;
     // (undocumented)
+    readonly redone: string;
+    // (undocumented)
     readonly rotateClockwise: string;
     // (undocumented)
     readonly rotateCounterclockwise: string;
@@ -488,6 +493,8 @@ export interface WjPdfTexts {
     readonly thumbnail: (page: string) => string;
     readonly thumbnails: string;
     readonly toolbar: string;
+    // (undocumented)
+    readonly undone: string;
     // (undocumented)
     readonly wholeWord: string;
     readonly zoom: string;

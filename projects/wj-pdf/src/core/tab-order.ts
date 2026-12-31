@@ -1,11 +1,14 @@
 import { LINKS_CLASS } from './links';
 import type { PageHosts } from './selected-pages';
 
+/** The frame of the selected note, which is over the links of its page, and after them. */
+export const FRAME_CLASS = 'wj-pdf-note-frame';
+
 /** In milliseconds: longer than a browser takes to move the focus after the key. */
 const MOVED = 100;
 
 /**
- * From the scroller, or from a page, `Tab` goes to the first link that is in the window or after it: the
+ * From the scroller, a page or the selected note, `Tab` goes to the first link that is in the window or after it: the
  * links above are out of the order for that one key. From a link the browser decides (D15). Returns what
  * stops it.
  */
@@ -31,7 +34,9 @@ export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
 
   const pressed = (event: KeyboardEvent) => {
     const { target } = event;
-    const isPage = target instanceof HTMLElement && hosts.has(target);
+    const isPage =
+      target instanceof HTMLElement &&
+      (hosts.has(target) || target.classList.contains(FRAME_CLASS));
     if (!isPlainTab(event) || (target !== scroller && !isPage)) {
       return;
     }

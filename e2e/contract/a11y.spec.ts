@@ -65,6 +65,11 @@ for (const scheme of ['light', 'dark']) {
       }
       await expect(page.locator('.wj-pdf-notes').getByRole('img')).toHaveCount(NOTES.length);
       expect(await problemsOf(page)).toEqual([]);
+      // One of them with its frame.
+      const { x, y, width, height } = (await viewer.note('Text note, Hello').boundingBox())!;
+      await page.mouse.click(x + width / 2, y + height / 2);
+      await expect(viewer.selectedNote).toBeFocused();
+      expect(await problemsOf(page)).toEqual([]);
     });
 
     test('in a page that cannot be shown', async ({ page, viewer }) => {

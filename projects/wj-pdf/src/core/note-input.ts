@@ -1,0 +1,65 @@
+import type { WjPdfNotePlace } from './note-types';
+import type { NoteDeed, PickedNote } from './notes';
+import type { NotesView } from './notes-view';
+import { isOnLink } from './selection';
+import { undoKey } from './undo-keys';
+
+/** What the pointer and the keys of the reader need of the notes. */
+export interface NoteInput {
+  /** The pages with notes that are drawn, from 1. */
+  readonly views: ReadonlyMap<number, NotesView>;
+  readonly notes: {
+    readonly placeAt: (x: number, y: number) => WjPdfNotePlace | null;
+    readonly picked: () => PickedNote | null;
+    readonly select: (id: string | null) => boolean;
+    readonly undo: () => boolean;
+    readonly redo: () => boolean;
+    readonly say: (what: NoteDeed) => void;
+  };
+}
+
+/** Selects the note that the reader clicks, and undoes with the keys. Returns what stops it. */
+export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput): () => void {
+  const stop = new AbortController();
+  const { signal } = stop;
+
+  const select = (id: string | null) => {
+    notes.select(id);
+    // Now: the next key may come before who watches the notes.
+    views.forEach((view) => view.showFrame());
+  };
+  const clicked = (event: MouseEvent) => {
+    // In a shadow root, the `target` is only its host.
+    const [target] = event.composedPath();
+    if (event.defaultPrevented || event.button !== 0 || isOnLink(target)) {
+      return;
+    }
+    // A click that ends a selection of text is on no note.
+    const isText = document.getSelection()?.isCollapsed === false;
+    const isAny = views.size > 0 && !isText;
+    const place = isAny ? notes.placeAt(event.clientX, event.clientY) : null;
+    const view = place && views.get(place.page);
+    const id = view ? view.noteAt(place.x, place.y) : null;
+    select(id);
+    if (id !== null) {
+      view?.focus();
+    }
+  };
+  const pressed = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && notes.picked()) {
+      event.preventDefault();
+      select(null);
+      return;
+    }
+    const key = undoKey(event);
+    // With nothing to undo, the key is of the browser and of the app.
+    if (key && notes[key]()) {
+      event.preventDefault();
+      notes.say(key === 'undo' ? 'undone' : 'redone');
+    }
+  };
+
+  scroller.addEventListener('click', clicked, { signal });
+  scroller.addEventListener('keydown', pressed, { signal });
+  return () => stop.abort();
+}

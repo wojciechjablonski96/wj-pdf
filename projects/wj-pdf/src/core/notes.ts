@@ -52,7 +52,14 @@ export interface WjPdfNotes {
   change(id: string, change: WjPdfNoteChange): boolean;
   remove(id: string): boolean;
 
-  /** Brings the reader to a note. `false` when its layer is hidden. */
+  /**
+   * The note that the reader has chosen, which has a frame. `null` when there is none, and as soon as it is
+   * deleted or hidden.
+   */
+  readonly selected: Signal<string | null>;
+  /** Also one of a layer that is not open. `null` for none. It does not bring the reader there. */
+  select(id: string | null): boolean;
+  /** Selects a note and brings the reader to it. `false` when its layer is hidden. */
   goTo(id: string): boolean;
   /**
    * The place in the document under a point of the window, as in `clientX` and `clientY` of an event.
@@ -103,6 +110,21 @@ export interface NotesOptions {
   readonly write: (notes: readonly WjPdfNote[]) => Promise<Uint8Array | null>;
 }
 
+/** What the reader has just done, for who does not see it. */
+export type NoteDeed = 'noteDeleted' | 'undone' | 'redone';
+
+/** The selected note, and whether the reader can change it: the app always can. */
+export interface PickedNote {
+  readonly note: WjPdfNote;
+  readonly isOpen: boolean;
+}
+
+/** `count` tells two that are the same apart. */
+export interface NoteSaid {
+  readonly what: NoteDeed;
+  readonly count: number;
+}
+
 /** What is being done as one step. */
 interface Step {
   readonly isKept: boolean;
@@ -131,6 +153,9 @@ interface State {
   readonly savedWork: WritableSignal<number>;
   /** The layer that was chosen. It may be gone, or closed. */
   readonly chosen: WritableSignal<string | null>;
+  /** The note that was selected. */
+  readonly picked: WritableSignal<string | null>;
+  readonly said: WritableSignal<NoteSaid | null>;
   /** Goes up when an `apply()` does not take everything. */
   readonly losses: WritableSignal<number>;
   /** Those that do not matter any more. */
@@ -154,6 +179,8 @@ function newState({ fingerprints, numPages }: PDFDocumentProxy): State {
     work: signal(0),
     savedWork: signal(0),
     chosen: signal<string | null>(null),
+    picked: signal<string | null>(null),
+    said: signal<NoteSaid | null>(null),
     losses: signal(0),
     pastLosses: signal(0),
   };
@@ -217,6 +244,15 @@ export class Notes implements WjPdfNotes {
   readonly layers: Signal<readonly WjPdfNoteLayer[]> = this.read([], ({ store }) => store.layers());
   readonly notes: Signal<readonly WjPdfNote[]> = this.read([], ({ store }) => store.notes());
   readonly currentLayer: Signal<string | null> = this.read(null, currentIn);
+  readonly selected: Signal<string | null> = this.read(null, ({ picked }) => picked());
+  /** The same, for who draws its frame and moves it. */
+  readonly picked: Signal<PickedNote | null> = this.read(null, ({ store, picked }) => {
+    const id = picked();
+    const note = id === null ? null : store.note(id);
+    return note && { note, isOpen: store.layer(note.layer)?.access === 'open' };
+  });
+  /** What to say to the reader. */
+  readonly said: Signal<NoteSaid | null> = this.read(null, ({ said }) => said());
   readonly canUndo: Signal<boolean> = this.read(false, ({ history, store }) =>
     history.canUndo(store),
   );
@@ -307,6 +343,15 @@ export class Notes implements WjPdfNotes {
   }
 
   change(id: string, change: WjPdfNoteChange): boolean {
+    return this.replace(id, change, false);
+  }
+
+  /** As `change()`, in the same step of the undo as the last change, if that was of this note. */
+  changeMore(id: string, change: WjPdfNoteChange): boolean {
+    return this.replace(id, change, true);
+  }
+
+  private replace(id: string, change: WjPdfNoteChange, isMore: boolean): boolean {
     return this.act(false, (state) => {
       const { store, mark } = state;
       const old = store.note(id);
@@ -322,7 +367,7 @@ export class Notes implements WjPdfNotes {
         numbers: after.numbers - before.numbers,
       };
       if (!store.hasRoom(0, more)) return false;
-      this.done(state, store.change(good));
+      this.done(state, store.change(good), isMore);
       return true;
     });
   }
@@ -335,13 +380,24 @@ export class Notes implements WjPdfNotes {
     });
   }
 
-  goTo(id: string): boolean {
-    return this.act(false, ({ store }) => {
-      const note = store.note(id);
-      if (!note || !store.layer(note.layer)?.visible) return false;
-      this.options.show(note);
+  select(id: string | null): boolean {
+    return this.act(false, ({ store, picked }) => {
+      if (id !== null && !seenIn(store, id)) return false;
+      picked.set(id);
       return true;
     });
+  }
+
+  goTo(id: string): boolean {
+    return this.act(false, ({ store }) => {
+      const note = this.select(id) && store.note(id);
+      if (note) this.options.show(note);
+      return !!note;
+    });
+  }
+
+  say(what: NoteDeed): void {
+    this.act(undefined, ({ said }) => said.set({ what, count: (said()?.count ?? 0) + 1 }));
   }
 
   placeAt(clientX: number, clientY: number): WjPdfNotePlace | null {
@@ -498,9 +554,11 @@ export class Notes implements WjPdfNotes {
   }
 
   /** Something that can be undone. */
-  private done(state: State, moves: NoteMove[]): void {
+  private done(state: State, moves: NoteMove[], isMore = false): void {
     if (state.step) {
       state.step.moves.push(...moves);
+    } else if (isMore) {
+      state.history.recordMore(moves);
     } else {
       state.history.record(moves);
     }
@@ -514,6 +572,8 @@ export class Notes implements WjPdfNotes {
   }
 
   private shown(state: State): void {
+    const id = state.picked();
+    if (id !== null && !seenIn(state.store, id)) state.picked.set(null);
     state.version.set(state.version() + 1);
   }
 
@@ -537,6 +597,12 @@ export class Notes implements WjPdfNotes {
 function currentIn({ store, chosen }: State): string | null {
   const id = chosen();
   return id !== null && store.layer(id)?.access === 'open' ? id : null;
+}
+
+/** A note whose layer is shown. */
+function seenIn(store: NoteStore, id: string): WjPdfNote | null {
+  const note = store.note(id);
+  return note && store.layer(note.layer)?.visible ? note : null;
 }
 
 function hasRoomForLayer(store: NoteStore): boolean {

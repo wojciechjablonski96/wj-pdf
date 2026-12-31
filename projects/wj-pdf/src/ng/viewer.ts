@@ -118,6 +118,13 @@ export class WjPdfViewer {
     return copy.missing ? copiedPart(this.format(copy.missing)) : copied;
   });
 
+  /** @internal */
+  protected readonly noteText = computed(() => {
+    const said = this.engine.notes.said();
+    // A screen reader says only what is new: a space that is not seen makes the same words new.
+    return said ? this.texts()[said.what] + (said.count % 2 ? '' : '\u00a0') : '';
+  });
+
   readonly status: Signal<WjPdfStatus> = this.engine.status;
   /** Why the document could not be opened. */
   readonly error: Signal<WjPdfError | null> = this.engine.error;

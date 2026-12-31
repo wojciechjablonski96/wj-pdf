@@ -4,9 +4,18 @@ import { NEW, savedNote } from '../../testing/note-samples';
 import { openPage } from '../../testing/open-page';
 import { emptyPages } from '../../testing/raw-pdf';
 import type { WjPdfNote } from './note-types';
-import { MAX_PAGE_LINES, MAX_PAGE_PIXELS, NotesView } from './notes-view';
+import { MAX_PAGE_LINES, MAX_PAGE_PIXELS, NotesView, type NotesViewOptions } from './notes-view';
 import { pageSize, pageViewport } from './page-viewport';
+import { signal } from './signals';
 
+/** Nobody selects a note here. */
+const OPTIONS: NotesViewOptions = {
+  kindName: (kind) => `A ${kind}`,
+  turn: () => 0,
+  picked: signal(null),
+  actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
+  frameRemoved: vi.fn(),
+};
 const closes: (() => void)[] = [];
 let sheet: HTMLElement;
 
@@ -27,7 +36,7 @@ async function viewOn(more = ''): Promise<{ view: NotesView; page: PDFPageProxy 
   const { width, height } = pageSize(page);
   sheet.style.width = `${width}px`;
   sheet.style.height = `${height}px`;
-  const view = new NotesView(sheet, page, (kind) => `A ${kind}`);
+  const view = new NotesView(sheet, page, OPTIONS);
   return { view, page };
 }
 
@@ -81,7 +90,7 @@ describe('the places', () => {
     const broken = {
       getViewport: () => ({ ...viewport, transform: [1, 0, 0, 1, Number.NaN, 0] }),
     } as unknown as PDFPageProxy;
-    const view = new NotesView(sheet, broken, String);
+    const view = new NotesView(sheet, broken, OPTIONS);
     view.update([note('text')]);
     expect(sheet.children).toHaveLength(0);
     view.remove();

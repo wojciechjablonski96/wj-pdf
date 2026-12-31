@@ -19,13 +19,13 @@ export function isAllSelected(selection: Selection | null, scroller: HTMLElement
   );
 }
 
-/** The key of the letter A, also where the keyboard has other letters there. */
-function isKeyA({ key, code }: KeyboardEvent): boolean {
-  return key.toLowerCase() === 'a' || (code === 'KeyA' && key > '\x7f');
+/** The key of a letter, such as `A`, also where the keyboard has other letters there. */
+export function isKeyOf(letter: string, { key, code }: KeyboardEvent): boolean {
+  return key.toUpperCase() === letter || (code === `Key${letter}` && key > '\x7f');
 }
 
 /** Whether the key writes there, or selects what is written. */
-function isField(target: EventTarget | undefined): boolean {
+export function isField(target: EventTarget | undefined): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || target.matches('input, select, textarea'))
@@ -38,7 +38,7 @@ export function isSelectAllKey(event: KeyboardEvent): boolean {
   return (
     (ctrlKey || metaKey) &&
     !(altKey || shiftKey || defaultPrevented) &&
-    isKeyA(event) &&
+    isKeyOf('A', event) &&
     // In a shadow root of the app, the `target` is only its host.
     !isField(event.composedPath()[0])
   );

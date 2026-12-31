@@ -71,6 +71,10 @@ export interface WjPdfTexts {
   readonly textNote: string;
   readonly drawingNote: string;
   readonly pictureNote: string;
+  /** For screen readers, after what the reader has done to the notes with the keys. */
+  readonly noteDeleted: string;
+  readonly undone: string;
+  readonly redone: string;
   /** For screen readers, while the text of the whole document is read for a copy. */
   readonly copying: string;
   /** For screen readers, after a copy of the whole document. */
@@ -91,6 +95,9 @@ export type ViewerTexts = Pick<
   | 'textNote'
   | 'drawingNote'
   | 'pictureNote'
+  | 'noteDeleted'
+  | 'undone'
+  | 'redone'
   | 'copying'
   | 'copied'
   | 'copiedPart'
@@ -106,6 +113,9 @@ const VIEWER: ViewerTexts = {
   textNote: 'Text note',
   drawingNote: 'Drawing',
   pictureNote: 'Picture',
+  noteDeleted: 'Note deleted',
+  undone: 'Undone',
+  redone: 'Redone',
   copying: 'Copying',
   copied: 'Copied',
   copiedPart: (missing) => `Copied. Pages without their text: ${missing}`,

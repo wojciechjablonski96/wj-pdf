@@ -34,7 +34,9 @@ import {
 import { mountPage } from './mounted-page';
 import { partOfNote } from './note-shapes';
 import type { WjPdfNote, WjPdfNotePlace } from './note-types';
+import { followNotes } from './note-input';
 import { Notes } from './notes';
+import type { NotesView } from './notes-view';
 import { PageExchange } from './page-exchange';
 import { isSameNotes, NO_NOTES, notesByPage, showNotes, type NotesPart } from './page-notes';
 import { isInside, placeIn, windowOf } from './page-point';
@@ -302,6 +304,8 @@ export class Engine {
   private readonly shownNotes = computed(() =>
     notesByPage(this.notes.layers(), this.notes.notes()),
   );
+  /** Those that are drawn, for each page, from 1. */
+  private readonly noteViews = new Map<number, NotesView>();
   private readonly notesPart: NotesPart = new Part(
     () => import('./notes-view'),
     (cause) => this.config.warn?.(`The notes cannot be shown: ${String(cause)}`),
@@ -380,6 +384,7 @@ export class Engine {
         this.followWheel(scroller),
         this.followSelection(scroller),
         followTab(scroller, this.hosts),
+        followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         ...this.startWatches(drawScale),
       ];
       let isAttached = true;
@@ -870,9 +875,14 @@ export class Engine {
       showNotes: (sheet, page) =>
         showNotes(sheet, page, {
           notes,
+          picked: this.notes.picked,
           part: this.notesPart,
           watch: this.watch,
+          views: this.noteViews,
           kindName: (kind) => this.inputs?.noteKind(kind) ?? kind,
+          turn: () => untracked(this.turn),
+          actions: this.notes,
+          frameRemoved: () => this.focus?.check(),
         }),
       failed: (cause) => this.events.pageFailed({ page: index + 1, cause: withoutSecrets(cause) }),
       TextLayer,
