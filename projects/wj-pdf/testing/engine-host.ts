@@ -43,6 +43,8 @@ export class EngineHost {
     rotation: 0,
     wheelZoom: true,
     textLinks: false,
+    pointerTool: 'text',
+    pageColors: null,
     linkToPage: (page) => `Page ${page}`,
     noteLayer: () => 'Notes',
     noteKind: (kind) => kind,

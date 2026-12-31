@@ -26,7 +26,21 @@
     </label>
   }
 </fieldset>
+<fieldset class="example-bar">
+  <legend>Pages</legend>
+  @for (choice of pages; track choice.name) {
+    <label>
+      <input
+        name="pages"
+        type="radio"
+        [checked]="pageColors() === choice.colors"
+        (change)="pageColors.set(choice.colors)"
+      />
+      {{ choice.name }}
+    </label>
+  }
+</fieldset>
 <div class="frame {{ look() }}" [style.color-scheme]="scheme() || null">
   <wj-pdf-toolbar [viewer]="viewer" />
-  <wj-pdf-viewer #viewer src="sample.pdf" />
+  <wj-pdf-viewer #viewer src="sample.pdf" [pageColors]="pageColors()" />
 </div>

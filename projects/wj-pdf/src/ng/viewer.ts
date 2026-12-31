@@ -34,9 +34,11 @@ import type { WjPdfAttachment } from '../core/attachments';
 import type { WjPdfFileLayerEntry } from '../core/file-layers';
 import type { WjPdfFileProperties } from '../core/file-properties';
 import type { WjPdfFileSignature } from '../core/file-signatures';
+import type { WjPdfPointerTool } from '../core/hand-tool';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
 import type { WjPdfNotes } from '../core/notes';
 import type { WjPdfDocumentOutline } from '../core/outline';
+import type { WjPdfPageColors } from '../core/page-colors';
 import { labelOf } from '../core/page-labels';
 import type { WjPdfPrinted, WjPdfPrintOptions, WjPdfPrintProgress } from '../core/print';
 import type { WjPdfRotation } from '../core/rotation';
@@ -90,6 +92,17 @@ export class WjPdfViewer {
    * here comes from `defaults` of `provideWjPdf()`, and they are not links without it.
    */
   readonly textLinks = input<boolean | undefined>();
+  /**
+   * What the main button of the mouse does on the pages: selects the text, or moves the document as a
+   * hand does. A finger always moves it. The toolbar changes it.
+   */
+  readonly pointerTool = model<WjPdfPointerTool>(this.defaults().pointerTool ?? 'text');
+  /**
+   * The colours of the pages on the screen, such as light letters on a dark paper. With `null` they are
+   * those of the file. What is absent here comes from `defaults` of `provideWjPdf()`. The prints and the
+   * saved files keep the colours of the file.
+   */
+  readonly pageColors = input<WjPdfPageColors | null | undefined>();
   /** The name of the document for screen readers, such as its title. Without one it is "PDF document". */
   readonly label = input<string | null>(null);
 
@@ -195,6 +208,11 @@ export class WjPdfViewer {
   /** The notes over the document, in layers: how to add, change, save and apply them. */
   readonly notes: WjPdfNotes = this.engine.notes;
 
+  private readonly colors = computed(() => {
+    const colors = this.pageColors();
+    return colors === undefined ? (this.defaults().pageColors ?? null) : colors;
+  });
+
   constructor() {
     const { engine } = this;
     const destroyRef = inject(DestroyRef);
@@ -207,6 +225,8 @@ export class WjPdfViewer {
         rotation: this.rotation(),
         wheelZoom: this.wheelZoom(),
         textLinks: this.textLinks() ?? this.defaults().textLinks ?? false,
+        pointerTool: this.pointerTool(),
+        pageColors: this.colors(),
         // Read when a page gets its links.
         linkToPage: (page) => this.texts().linkToPage(this.format(page)),
         noteLayer: () => this.texts().noteLayer,

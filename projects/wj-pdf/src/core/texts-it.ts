@@ -75,6 +75,7 @@ export const WJ_PDF_IT: WjPdfTexts = {
   cancel: 'Annulla',
   properties: 'Proprietà del documento',
   goBack: 'Torna indietro',
+  handTool: 'Strumento mano',
   closeProperties: 'Chiudi',
   fileTitle: 'Titolo',
   fileAuthor: 'Autore',

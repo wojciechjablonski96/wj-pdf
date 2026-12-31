@@ -27,6 +27,7 @@ beforeEach(() => {
     pageCount: () => pageCount,
     changed,
     missing,
+    canDrag: () => true,
     allCopied,
   });
 });

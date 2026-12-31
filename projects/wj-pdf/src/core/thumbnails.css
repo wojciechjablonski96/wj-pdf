@@ -114,6 +114,11 @@
   forced-color-adjust: none;
 }
 
+/* The engine gives the class and the colour, with the drawing. */
+.wj-pdf-thumbnails-paper.wj-pdf-coloured {
+  background: var(--global--wj-pdf-paper);
+}
+
 /* The background alone would not be enough for everyone. */
 .wj-pdf-thumbnails-row[aria-current] .wj-pdf-thumbnails-paper {
   outline: var(--current-edge);

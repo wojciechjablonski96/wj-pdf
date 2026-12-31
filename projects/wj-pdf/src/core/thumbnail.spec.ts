@@ -24,6 +24,7 @@ describe('Thumbnail', () => {
     const thumbnail = new Thumbnail(0, host, {
       document: () => file,
       rotation: () => 0,
+      colors: () => null,
       layers: () => layers,
       queue,
       isRead: () => false,

@@ -12,6 +12,7 @@ import { FileLayers } from './file-layers';
 import { FocusKeeper } from './focus-keeper';
 import { FocusWithin } from './focus-within';
 import { Follower } from './follower';
+import { followHand, type WjPdfPointerTool } from './hand-tool';
 import { HitMarks } from './hit-marks';
 import {
   clampScale,
@@ -41,10 +42,18 @@ import type { NewPicture, View } from './new-picture';
 import type { WjPdfNote, WjPdfNotePlace } from './note-types';
 import { NoteFocus } from './note-focus';
 import { followNotes } from './note-input';
-import { followTools } from './note-tools';
+import { followTools, isTool } from './note-tools';
 import { Notes } from './notes';
 import type { NotesView } from './notes-view';
 import { PageExchange } from './page-exchange';
+import {
+  ColorFilter,
+  dressPages,
+  isSamePageColors,
+  readPageColors,
+  type PageColors,
+  type WjPdfPageColors,
+} from './page-colors';
 import { isSameNotes, NO_NOTES, notesByPage, showNotes, type NotesPart } from './page-notes';
 import { isInside, placeIn, windowOf } from './page-point';
 import { placeOf, readPage, type PagePart, type ReadPage } from './page-text';
@@ -127,6 +136,9 @@ export interface EngineInputs {
   readonly wheelZoom: boolean;
   /** Whether the addresses written in the text are links. */
   readonly textLinks: boolean;
+  readonly pointerTool: WjPdfPointerTool;
+  /** `null` for the colours of the file. */
+  readonly pageColors: WjPdfPageColors | null;
   /** The name of a link to a page, from 1, when the file gives none. */
   readonly linkToPage: (page: number) => string;
   /** The name of a layer of notes that has none. */
@@ -208,6 +220,7 @@ export class Engine {
   /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
   private readonly fullHeight = signal(0);
   private readonly turn = signal<WjPdfRotation>(0);
+  private readonly pageColors = signal<PageColors | null>(null);
   /** The sizes that differ from that of page 1, known when each page arrives. */
   private readonly lateSizes = signal(NO_LATE_SIZES);
   private readonly drawScale = signal<DrawScale | null>(null);
@@ -399,6 +412,12 @@ export class Engine {
   /** The zoom to draw for, or 0 for a viewer that was never seen. */
   private readonly zoomToDraw = computed(() => (this.windowWidth() > 0 ? this.effectiveZoom() : 0));
 
+  private readonly isHand = signal(false);
+  /** The document, while the hand can move it: a tool of the notes comes first. */
+  private readonly inHand = computed(() =>
+    this.isHand() && !isTool(this.notes.tool()) ? this.document() : null,
+  );
+
   /** Starts nothing: a component may be created and thrown away without a word. */
   constructor(
     private readonly config: LoaderConfig,
@@ -442,6 +461,7 @@ export class Engine {
       document: () => untracked(this.document),
       rotation: () => untracked(this.turn),
       layers: () => untracked(this.layers.look),
+      colors: () => untracked(this.pageColors),
       queue: this.queue,
       isRead: (index) => this.isRead(index),
       sized: (index, size) => this.keepSize(index, size),
@@ -478,7 +498,8 @@ export class Engine {
         this.focusWithin.follow(scroller),
         followNotes(scroller, { views: this.noteViews, notes: this.notes }),
         this.followTools(scroller),
-        ...this.startWatches(drawScale),
+        followHand(scroller, this.inHand, this.watch),
+        ...this.startWatches(scroller, drawScale),
       ];
       let isAttached = true;
       return () => {
@@ -691,6 +712,10 @@ export class Engine {
     }
     this.turn.set(toRotation(inputs.rotation));
     this.areAddressesLinks.set(inputs.textLinks);
+    this.isHand.set(inputs.pointerTool === 'hand');
+    if (!isSamePageColors(inputs.pageColors, applied?.pageColors ?? null)) {
+      this.pageColors.set(readPageColors(inputs.pageColors, this.config.warn));
+    }
     const oldSource = applied?.src ?? null;
     if (!isSameSource(inputs.src, oldSource)) {
       this.open(inputs);
@@ -1028,6 +1053,8 @@ export class Engine {
         }
       },
       missing: (count) => this.warnOfCopy(count),
+      // The hand is for the mouse and the pen: a finger selects as before.
+      canDrag: ({ pointerType }) => pointerType === 'touch' || !untracked(this.inHand),
       allCopied: (first) => this.wholeCopy.start(first),
     });
   }
@@ -1070,7 +1097,7 @@ export class Engine {
     );
   }
 
-  private startWatches(drawScale: DrawScale): (() => void)[] {
+  private startWatches(scroller: HTMLElement, drawScale: DrawScale): (() => void)[] {
     let drawn: PDFDocumentProxy | null = null;
     return [
       this.watch(this.loader.state, (state) => this.tell(state)),
@@ -1094,9 +1121,12 @@ export class Engine {
           rotation: this.turn(),
           ratio: drawScale.ratio(),
           layers: this.layers.look(),
+          colors: this.pageColors(),
         })),
         () => this.thumbnails.update(),
       ),
+      this.watch(this.pageColors, (colors) => dressPages(scroller, colors)),
+      () => dressPages(scroller, null),
       // A new object each time: the app may give twice the same wrong page.
       this.watch(
         () => ({ known: this.exchange.known(), page: this.place.page() }),
@@ -1139,7 +1169,9 @@ export class Engine {
       () => (isNear() ? (this.shownNotes().get(index + 1) ?? NO_NOTES) : NO_NOTES),
       { equal: isSameNotes },
     );
-    return mountPage(document, index, host, {
+    const filter = new ColorFilter(host);
+    const stopColors = this.watch(this.pageColors, (colors) => filter.set(colors));
+    const unmount = mountPage(document, index, host, {
       queue: this.queue,
       scale: this.scale,
       layers: this.layers.look,
@@ -1185,6 +1217,11 @@ export class Engine {
       focusLost: () => this.focus?.give(index),
       ended: () => this.details.read(),
     });
+    return () => {
+      stopColors();
+      filter.set(null);
+      unmount();
+    };
   }
 
   /** Whether a page, from 0, is in the DOM to be drawn. */

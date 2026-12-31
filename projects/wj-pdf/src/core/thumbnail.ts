@@ -3,6 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { LayersLook } from './file-layers';
 import { turned, type Size } from './layout';
 import { PageCanvas } from './page-canvas';
+import { ColorFilter, dressPages, type PageColors } from './page-colors';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { WjPdfRotation } from './rotation';
@@ -28,6 +29,8 @@ export interface ThumbnailOptions {
   readonly rotation: () => WjPdfRotation;
   /** What to show of the layers of the file. `null` while it is not known. */
   readonly layers: () => LayersLook | null;
+  /** `null` for the colours of the file. */
+  readonly colors: () => PageColors | null;
   readonly queue: RenderQueue;
   /** Whether the viewer has the page too, and then pdf.js must keep what it knows of it. */
   readonly isRead: (index: number) => boolean;
@@ -59,6 +62,8 @@ export class Thumbnail {
   });
   private size = NO_SIZE;
   private open: PDFDocumentProxy | null = null;
+  private colors: PageColors | null = null;
+  private readonly filter: ColorFilter;
   private shown: Shown | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Stops waiting for a page that was asked for. */
@@ -69,12 +74,14 @@ export class Thumbnail {
     private readonly host: HTMLElement,
     private readonly options: ThumbnailOptions,
   ) {
+    this.filter = new ColorFilter(host);
     host.classList.add(HOST);
     this.observer.observe(host);
   }
 
-  /** The document, the rotation, the layers, the screen or the size of the host may be another. */
+  /** The document, the rotation, the layers, the colours, the screen or the size may be another. */
   update(): void {
+    this.color(this.options.colors());
     const document = this.options.document();
     if (document !== this.open) {
       this.clear();
@@ -87,7 +94,16 @@ export class Thumbnail {
   stop(): void {
     this.observer.disconnect();
     this.clear();
+    this.color(null);
     this.host.classList.remove(HOST);
+  }
+
+  private color(colors: PageColors | null): void {
+    if (colors !== this.colors) {
+      this.colors = colors;
+      dressPages(this.host, colors);
+      this.filter.set(colors);
+    }
   }
 
   private clear(): void {

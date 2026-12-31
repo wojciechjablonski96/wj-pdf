@@ -31,6 +31,16 @@ viewer.goTo(7, 0.5);
 - To begin all the viewers of your app with another one: `provideWjPdf({ assets: '/pdfjs/', defaults: { zoom: 'auto' } })`. It is only the start, and `[zoom]` wins over it.
 - The reader zooms with Ctrl and the wheel, or with a pinch on a trackpad. `[wheelZoom]="false"` leaves both to the browser, which then zooms the whole page.
 
+## The hand
+
+With `[(pointerTool)]="tool"` the pointer of a mouse moves the document instead of selecting its text, when the tool is `'hand'`. The reader can choose it in the menu of the toolbar; `commands: { pointerTool: false }` takes it away from there.
+
+- The links, the notes and the fields work as before. Only a press that moves is a drag.
+- A text that is selected stays selected during a drag, and a click clears it.
+- While a tool for the notes is in use, the hand waits.
+- A finger already moves the document, so nothing changes for it, and where there is only a finger the menu does not show the command.
+- To begin with it in the whole app: `provideWjPdf({ assets: '/pdfjs/', defaults: { pointerTool: 'hand' } })`. It is only the start.
+
 ## The rotation
 
 `[(rotation)]` is 0, 90, 180 or 270 degrees clockwise, for every page, on top of the rotation that is in the file. A turn keeps the page and the place of the reader, and the rotation stays when `src` changes.

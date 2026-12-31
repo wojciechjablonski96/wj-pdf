@@ -28,12 +28,14 @@
     }
     <wj-pdf-viewer
       #viewer
+      [pageColors]="pageColors()"
       [password]="password()"
       [printOptions]="printOptions()"
       [src]="src()"
       [textLinks]="textLinks()"
       [wheelZoom]="wheelZoom()"
       [(page)]="page"
+      [(pointerTool)]="pointerTool"
       [(rotation)]="rotation"
       [(zoom)]="zoom"
       (failed)="told('failed', plain($event))"

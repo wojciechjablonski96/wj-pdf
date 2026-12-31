@@ -1,5 +1,7 @@
 import type { WjPdfCommands } from './commands';
 import type { WjPdfZoom } from './engine';
+import type { WjPdfPointerTool } from './hand-tool';
+import type { WjPdfPageColors } from './page-colors';
 import type { WjPdfPrintOptions } from './print';
 import type { WjPdfTexts } from './texts';
 
@@ -14,6 +16,10 @@ export interface WjPdfDefaults {
    * viewer is made, and not again.
    */
   readonly zoom?: WjPdfZoom;
+  /** The tool of the pointer at the start, `text` when it is absent. It is read as `zoom`. */
+  readonly pointerTool?: WjPdfPointerTool;
+  /** The colours of the pages, those of the file when it is absent. */
+  readonly pageColors?: WjPdfPageColors | null;
 }
 
 /** What the app decides once for all its viewers. */

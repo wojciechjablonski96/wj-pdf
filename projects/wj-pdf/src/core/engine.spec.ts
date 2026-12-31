@@ -231,6 +231,8 @@ describe('Engine, life', () => {
           rotation: 0,
           wheelZoom: true,
           textLinks: false,
+          pointerTool: 'text',
+          pageColors: null,
           linkToPage: String,
           noteLayer: () => 'Notes',
           noteKind: (kind) => kind,

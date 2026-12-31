@@ -22,8 +22,10 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(page)]`       | `number`              | `1`            | The page at the top of the window, from 1                                                  |
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
+| `[(pointerTool)]` | `WjPdfPointerTool`   | `'text'`       | What the pointer does on the pages: it selects the text, or it moves the document. See [The hand](../reading/page-and-zoom/#the-hand) |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
 | `[textLinks]`    | `boolean \| undefined` | `undefined`  | The addresses that are written in the text are links. When it is `undefined`, `defaults` decide, and without them it is off. See [Addresses in the text](../reading/links-and-text/#addresses-in-the-text) |
+| `[pageColors]`   | `WjPdfPageColors \| null \| undefined` | `undefined` | Two colours for the pages on the screen. `null` is for the colours of the file. When it is `undefined`, `defaults` decide, and without them it is `null`. See [The colours of the pages](../look/colours/#the-colours-of-the-pages) |
 | `[printOptions]` | `WjPdfPrintOptions \| null` | `null`    | What to print, and how, when `print()` does not say it. See [Print](../document/print/) |
 | `[label]`        | `string \| null`      | `null`         | The name of the document for screen readers. Without one it is the text `document`. See [Accessibility](../reading/accessibility/) |
 
@@ -209,7 +211,9 @@ The functions run where `inject()` works, and the components follow the signals 
 | :------------- | :------------------ | :------------------------------------------------------------------- |
 | `printOptions` | `WjPdfPrintOptions` | What to print, and how. Each option counts alone                     |
 | `textLinks`    | `boolean`           | The addresses that are written in the text are links                 |
+| `pageColors`   | `WjPdfPageColors \| null` | Two colours for the pages on the screen                        |
 | `zoom`         | `WjPdfZoom`         | The zoom that a viewer begins with. A later change does not move a reader |
+| `pointerTool`  | `WjPdfPointerTool`  | What the pointer does when a viewer begins. A later change does not move a reader |
 
 ### `WjPdfCommands`
 
@@ -223,6 +227,7 @@ All are `boolean`, and can be missing.
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
 | `rotation`   | The two turns, in the menu                           | Shown                              |
+| `pointerTool` | "Hand tool", in the menu, where there is a mouse or a trackpad | Shown                  |
 | `notes`      | The tools for the notes, the undo and the redo       | Hidden                             |
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
 | `print`      | The print, with its key `Ctrl+P` or `⌘P`             | Shown                              |
@@ -252,6 +257,7 @@ All are `boolean`, and can be missing.
 | `pageFit`                | `Whole page`                                  |
 | `rotateClockwise`        | `Rotate clockwise`                            |
 | `rotateCounterclockwise` | `Rotate counterclockwise`                     |
+| `handTool`               | `Hand tool`                                   |
 | `enterFullscreen`        | `Full screen`                                 |
 | `exitFullscreen`         | `Exit full screen`                            |
 | `print`                  | `Print`                                       |
@@ -483,6 +489,22 @@ A number, where 1 is 100 %, or one of these:
 `0 | 90 | 180 | 270`: degrees, clockwise.
 
 ## Search
+
+### `WjPdfPointerTool`
+
+| Value    | What the pointer does on the pages                                  |
+| :------- | :------------------------------------------------------------------ |
+| `'text'` | It selects the text                                                 |
+| `'hand'` | It moves the document. The links and the notes work as before       |
+
+### `WjPdfPageColors`
+
+Any colour of CSS. One that is partly transparent is taken over white.
+
+| Property     | Type     | What it is                                  |
+| :----------- | :------- | :------------------------------------------ |
+| `background` | `string` | What becomes of white: the paper            |
+| `foreground` | `string` | What becomes of black: the letters          |
 
 ### `WjPdfSearch`
 

@@ -39,6 +39,8 @@ export interface WjPdfTexts {
   readonly properties: string;
   /** To the place before a jump. */
   readonly goBack: string;
+  /** Moves the document with the mouse, in place of selecting its text. */
+  readonly handTool: string;
   readonly closeProperties: string;
   readonly fileTitle: string;
   readonly fileAuthor: string;
@@ -394,6 +396,7 @@ const english = (): WjPdfTexts => ({
   cancel: 'Cancel',
   properties: 'Document properties',
   goBack: 'Go back',
+  handTool: 'Hand tool',
   closeProperties: 'Close',
   fileTitle: 'Title',
   fileAuthor: 'Author',

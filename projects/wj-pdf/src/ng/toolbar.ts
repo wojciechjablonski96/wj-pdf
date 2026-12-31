@@ -19,6 +19,7 @@ import {
 
 import { shownCommands, type WjPdfCommands } from '../core/commands';
 import type { WjPdfError } from '../core/errors';
+import { FinePointer } from '../core/fine-pointer';
 import { FullScreen } from '../core/full-screen';
 import { NoteCommands } from '../core/note-commands';
 import type { WjPdfNoteButton } from '../core/note-types';
@@ -133,12 +134,17 @@ export class WjPdfToolbar {
   protected readonly percentText = (percent: number) => this.percentages.format(percent / 100);
   /** @internal */
   protected readonly fullScreen = new FullScreen(this.fullscreenElement);
+  private readonly finePointer = new FinePointer();
   /** @internal */
   protected readonly texts = injectTexts();
   /** @internal */
   protected readonly shown = computed(() => {
     const shown = shownCommands(this.commands(), readIn(this.injector, this.config?.commands));
-    return { ...shown, fullscreen: shown.fullscreen && this.fullScreen.isPossible() };
+    return {
+      ...shown,
+      fullscreen: shown.fullscreen && this.fullScreen.isPossible(),
+      pointerTool: shown.pointerTool && this.finePointer.isThere(),
+    };
   });
   /** @internal */
   protected readonly hasFileCommands = computed(() => {
@@ -147,6 +153,10 @@ export class WjPdfToolbar {
   });
   /** @internal */
   protected readonly hasPlaceCommands = computed(() => this.shown().back || this.shown().page);
+  /** @internal */
+  protected readonly hasViewCommands = computed(
+    () => this.shown().rotation || this.shown().pointerTool,
+  );
   /** @internal */
   protected readonly hasFileButtons = computed(() => {
     const { print, download, fullscreen } = this.shown();
@@ -223,6 +233,7 @@ export class WjPdfToolbar {
     // Not on the server.
     afterNextRender(() => {
       this.destroyRef.onDestroy(this.fullScreen.attach());
+      this.destroyRef.onDestroy(this.finePointer.attach());
       this.destroyRef.onDestroy(this.search.attach(watchIn(this.injector)));
       this.destroyRef.onDestroy(followPrintKey((event) => this.pressPrint(event)));
     });

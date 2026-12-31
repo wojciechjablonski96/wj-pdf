@@ -1,5 +1,6 @@
 import type { WjPdfZoom } from './engine';
 import { WjPdfError } from './errors';
+import type { WjPdfPointerTool } from './hand-tool';
 import type { WjPdfStatus } from './loader';
 import type { WjPdfRotation } from './rotation';
 import { computed, signal } from './signals';
@@ -20,6 +21,7 @@ class FakeViewer {
     return typeof zoom === 'number' ? zoom : this.fitting();
   });
   readonly rotation = signal<WjPdfRotation>(0);
+  readonly pointerTool = signal<WjPdfPointerTool>('text');
   readonly downloading = signal(false);
   readonly canGoBack = signal(false);
   readonly back = vi.fn(() => true);
@@ -44,6 +46,17 @@ function toolbarOf(page = 1) {
   viewer.page.set(page);
   return { viewer, toolbar: new Toolbar(signal(viewer)) };
 }
+
+it('takes the hand and leaves it, also without a document', () => {
+  const { viewer, toolbar } = toolbarOf();
+  viewer.status.set('idle');
+  expect(toolbar.isHand()).toBe(false);
+  expect(toolbar.toggleHand()).toBe(true);
+  expect(viewer.pointerTool()).toBe('hand');
+  expect(toolbar.isHand()).toBe(true);
+  toolbar.toggleHand();
+  expect(viewer.pointerTool()).toBe('text');
+});
 
 describe('Toolbar, the names of the pages', () => {
   function named(page = 1) {

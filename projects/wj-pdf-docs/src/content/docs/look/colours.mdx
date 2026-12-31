@@ -5,7 +5,7 @@ description: The CSS properties of the viewer, of its toolbar and of its side pa
 
 import Example from '../../../components/Example.astro';
 
-The look is light or dark as the `color-scheme` of the app; without one it is light. The paper is always white. The app changes the rest with CSS properties, on the viewer, on the toolbar, on the side panel, or on any parent of them.
+The look is light or dark as the `color-scheme` of the app; without one it is light. The pages keep the colours of the file, unless the app asks for [others](#the-colours-of-the-pages). The app changes the rest with CSS properties, on the viewer, on the toolbar, on the side panel, or on any parent of them.
 
 <Example name="look" title="A document in three looks, light and dark" />
 
@@ -18,6 +18,31 @@ wj-pdf-viewer {
 
 A colour can have two values, for light and for dark: `light-dark(#dfe8df, #16211a)`.
 
+## The colours of the pages
+
+`pageColors` gives two colours to the pages, one for what is white and one for what is black. All the others go between them, as light or as dark as they were:
+
+```html
+<wj-pdf-viewer src="/report.pdf" [pageColors]="{ background: '#101828', foreground: '#e0d0b0' }" />
+```
+
+With `null` the pages have the colours of the file. For all the viewers of the app: `provideWjPdf({ assets: '/pdfjs/', defaults: { pageColors: … } })`, or a function there, when the colours follow the scheme or a choice of the reader.
+
+These pairs were checked. The text can be read also when it is selected, found by the search, or highlighted:
+
+| Name  | `background` | `foreground` |
+| :---- | :----------- | :----------- |
+| Dark  | `#1e1e1e`    | `#e0e0e0`    |
+| Night | `#101828`    | `#e0d0b0`    |
+| Sepia | `#f4ecd8`    | `#433422`    |
+
+- **Only the screen changes.** The print, the download and the bytes keep the colours of the file.
+- The pictures and the notes on the pages change too: a page in two colours has no red. The highlights keep their colours.
+- The thumbnails follow.
+- The contrast is up to the app: with other pairs, check it also under a selection. A page that is not in black and white can have less of it than its two colours.
+- Two colours that are the same, or one that the browser does not know, leave the colours of the file, and the console says why.
+- On a dark page, give `--wj-pdf-selection-background` and the colours of the hits some transparency: they are under the letters, which are light there.
+
 ## The viewer
 
 | Property                               | What it changes                                                             | Default, light and dark                              |
@@ -26,14 +51,14 @@ A colour can have two values, for light and for dark: `light-dark(#dfe8df, #1621
 | `--wj-pdf-page-border-color`           | The edge of a page                                                          | `#0000001a`, `#ffffff1f`                             |
 | `--wj-pdf-page-shadow`                 | The shadow of a page, a `box-shadow`                                        | Two soft shadows, stronger in dark                   |
 | `--wj-pdf-page-border-radius`          | The corners of a page                                                       | `2px`                                                |
-| `--wj-pdf-page-waiting-color`          | The light on a page that waits for its drawing                              | `#e4e4ea`                                            |
-| `--wj-pdf-selection-background`        | The selected text. The letters stay dark under any colour                   | `rgb(59 91 169 / 30%)`                               |
-| `--wj-pdf-hit-background`              | What the search finds                                                       | `rgb(255 205 60 / 65%)`                              |
-| `--wj-pdf-current-hit-background`      | The current hit of the search                                               | `rgb(255 140 0 / 80%)`                               |
-| `--wj-pdf-current-hit-underline-color` | The line under the current hit                                              | `rgb(140 50 0)`                                      |
+| `--wj-pdf-page-waiting-color`          | The light on a page that waits for its drawing                              | `#e4e4ea`. With `pageColors`, between the two        |
+| `--wj-pdf-selection-background`        | The selected text. The letters stay readable under it if it is partly transparent | `rgb(59 91 169 / 30%)`. On dark pages `rgb(120 150 230 / 35%)` |
+| `--wj-pdf-hit-background`              | What the search finds                                                       | `rgb(255 205 60 / 65%)`. On dark pages 35 %          |
+| `--wj-pdf-current-hit-background`      | The current hit of the search                                               | `rgb(255 140 0 / 80%)`. On dark pages 35 %           |
+| `--wj-pdf-current-hit-underline-color` | The line under the current hit                                              | `rgb(140 50 0)`. On dark pages the colour of the text |
 | `--wj-pdf-scrollbar-color`             | The scrollbar, a `scrollbar-color`: thumb, then track                       | `#80808a`, `#70707a`, on a transparent track         |
-| `--wj-pdf-link-hover-background`       | A link under the pointer                                                    | `rgb(59 91 169 / 12%)`                               |
-| `--wj-pdf-focus-ring-color`            | The ring around the viewer, a link, a command or a row, when the keyboard is there. That of the viewer has a line inside, in the colour of the background | `#3b5ba9`, `#a9c0f5`. Around a link always the first |
+| `--wj-pdf-link-hover-background`       | A link under the pointer                                                    | `rgb(59 91 169 / 12%)`. On dark pages `rgb(169 192 245 / 20%)` |
+| `--wj-pdf-focus-ring-color`            | The ring around the viewer, a link, a command or a row, when the keyboard is there. That of the viewer has a line inside, in the colour of the background | `#3b5ba9`, `#a9c0f5`. Around a link the first, and on dark pages the second |
 
 ## The toolbar
 
