@@ -25,7 +25,7 @@ const STROKE_OF = new Map(
 );
 
 function escaped(letter: string): string {
-  return letter.replace(/[\\^$.*+?()[\]{}|/]/u, String.raw`\$&`);
+  return letter.replace(/[\\^$.*+?()[\]{}|/]/gu, String.raw`\$&`);
 }
 
 function letterPattern(letter: string, matchAccents: boolean): string {

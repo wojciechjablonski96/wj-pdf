@@ -70,7 +70,7 @@ test('the site has all the properties, and no other', () => {
 test('the package gives the theme file to Sass', () => {
   // Angular finds the file also without this entry; other tools do not.
   const { sass } = JSON.parse(read('package.json')).exports['./theme/*'];
-  assert.ok(existsSync(`projects/wj-pdf/${sass.replace('*', 'material')}`));
+  assert.ok(existsSync(`projects/wj-pdf/${sass.replaceAll('*', 'material')}`));
 });
 
 test('the Material theme gives its colours to all components', () => {
