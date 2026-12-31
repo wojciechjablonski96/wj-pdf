@@ -24,8 +24,11 @@ export class ExamplePage {
       }
     });
     page.on('pageerror', (error) => {
-      // pdf.js can also leave the answer of the server unhandled, when its worker is late (#76).
-      if (!/^Unexpected server response .*\/missing\.pdf"/.test(error.message)) {
+      // pdf.js can also leave the answer of the server unhandled, when its worker is late (#76). WebKit
+      // writes the name of the error first.
+      if (
+        !/^(ResponseException: )?Unexpected server response .*\/missing\.pdf"/.test(error.message)
+      ) {
         this.problems.push(error.message);
       }
     });
