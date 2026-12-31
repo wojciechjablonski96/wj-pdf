@@ -195,3 +195,36 @@ test('Escape and a click elsewhere leave the note', async ({ page, viewer }) => 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height + 150);
   await expect(viewer.selectedNote).toHaveCount(0);
 });
+
+test('a drag moves a note, and a drag of its corner makes it larger', async ({ page, viewer }) => {
+  await viewer.read({ src: SMALL, zoom: 1 });
+  await viewer.addNote({ ...NOTES[3], page: 1, x: 100, y: 400, width: 90, height: 60 });
+  const note = viewer.note('Picture, A stamp');
+  await expect(note).toBeAttached();
+  const before = (await note.boundingBox())!;
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.click(x, y);
+  await expect(viewer.selectedNote).toBeFocused();
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 4 });
+  await page.mouse.up();
+  const moved = { ...before, x: before.x + 60, y: before.y + 40 };
+  await expect.poll(async () => distance(await note.boundingBox(), moved)).toBeLessThan(1);
+  await expect(viewer.selectedNote).toBeFocused();
+
+  const [right, bottom] = [moved.x + moved.width, moved.y + moved.height];
+  await page.mouse.move(right, bottom);
+  await page.mouse.down();
+  await page.mouse.move(right + moved.width / 2, bottom + moved.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const larger = { ...moved, width: moved.width * 1.5, height: moved.height * 1.5 };
+  await expect.poll(async () => distance(await note.boundingBox(), larger)).toBeLessThan(1);
+
+  // Each one is a step of the undo.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => distance(await note.boundingBox(), moved)).toBeLessThan(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => distance(await note.boundingBox(), before)).toBeLessThan(1);
+});

@@ -1,10 +1,4 @@
-import type {
-  WjPdfDrawing,
-  WjPdfHighlight,
-  WjPdfNote,
-  WjPdfNoteChange,
-  WjPdfTextNote,
-} from './note-types';
+import type { WjPdfDrawing, WjPdfHighlight, WjPdfNote, WjPdfTextNote } from './note-types';
 import type { PagePart } from './page-text';
 
 /** A box in the units of the file, upwards. */
@@ -156,37 +150,4 @@ export function isNoteAt(
   const isInBox = x >= left - near && x <= right + near && y >= bottom - near && y <= top + near;
   if (note.kind !== 'drawing' || !isInBox) return isInBox;
   return note.lines.some((line) => isOnLine(line, x, y, note.thickness / 2 + near));
-}
-
-/** Enough for any screen, and short in the data of the app. */
-const rounded = (value: number) => Math.round(value * 100) / 100;
-
-/** How far to go from here to stay between the two, or not to go farther out of them. */
-function stepIn(here: number, step: number, from: number, to: number): number {
-  const there = Math.min(Math.max(to, here), Math.max(Math.min(from, here), here + step));
-  return rounded(there - here);
-}
-
-/**
- * A note moved by this much. Its middle stays on the page, `[left, bottom, right, top]`: out of it nobody
- * could take it back. `null` when it does not move, as a highlight, which belongs to its words.
- */
-export function movedBy(
-  note: WjPdfNote,
-  right: number,
-  up: number,
-  page: readonly number[],
-  textWidth?: number,
-): WjPdfNoteChange | null {
-  if (note.kind === 'highlight') return null;
-  const box = boxOf(note, textWidth);
-  const [x, y] = [(box.left + box.right) / 2, (box.bottom + box.top) / 2];
-  const across = stepIn(x, right, page[0], page[2]);
-  const upwards = stepIn(y, up, page[1], page[3]);
-  if (!across && !upwards) return null;
-  if (note.kind !== 'drawing') {
-    return { x: rounded(note.x + across), y: rounded(note.y + upwards) };
-  }
-  const moved = (value: number, at: number) => rounded(value + (at % 2 ? upwards : across));
-  return { lines: note.lines.map((line) => line.map((value, at) => moved(value, at))) };
 }

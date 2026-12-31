@@ -1,5 +1,5 @@
 import { NEW, savedNote } from '../../testing/note-samples';
-import { boxOf, cornersOf, isNoteAt, movedBy, partOfNote } from './note-shapes';
+import { boxOf, cornersOf, isNoteAt, partOfNote } from './note-shapes';
 import type { WjPdfNote } from './note-types';
 
 const note = (kind: keyof typeof NEW, members: object = {}) =>
@@ -130,40 +130,5 @@ describe('isNoteAt', () => {
     const text = note('text', { x: 10, y: 100, size: 10, text: 'Hello', rotation: 0 });
     expect(isNoteAt(text, 80, 95, 4)).toBe(false);
     expect(isNoteAt(text, 80, 95, 4, 70)).toBe(true);
-  });
-});
-
-describe('movedBy', () => {
-  const PAGE = [0, 0, 600, 800];
-
-  it('moves all of a note, with short numbers', () => {
-    expect(movedBy(note('picture', { x: 10.1, y: 20 }), 0.2, -1, PAGE)).toEqual({ x: 10.3, y: 19 });
-    const lines = [
-      [10, 20, 30, 40],
-      [5, 6],
-    ];
-    expect(movedBy(note('drawing', { lines }), 1, 2, PAGE)).toEqual({
-      lines: [
-        [11, 22, 31, 42],
-        [6, 8],
-      ],
-    });
-  });
-
-  it('keeps its middle on the page', () => {
-    const picture = note('picture', { x: 500, y: 0, width: 100, height: 100 });
-    expect(movedBy(picture, 900, -900, PAGE)).toEqual({ x: 550, y: -50 });
-    expect(movedBy(note('picture', { x: 550, y: 9, width: 100 }), 5, 0, PAGE)).toBeNull();
-  });
-
-  it('only comes back, one step at a time, when it is outside', () => {
-    const outside = note('picture', { x: 640, y: 10, width: 100, height: 100 });
-    expect(movedBy(outside, 0, 1, PAGE)).toEqual({ x: 640, y: 11 });
-    expect(movedBy(outside, 1, 0, PAGE)).toBeNull();
-    expect(movedBy(outside, -1, 0, PAGE)).toEqual({ x: 639, y: 10 });
-  });
-
-  it('leaves a highlight on its words', () => {
-    expect(movedBy(note('highlight'), 5, 5, PAGE)).toBeNull();
   });
 });

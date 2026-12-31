@@ -9,6 +9,7 @@ import {
   type PageHosts,
   type SelectedText,
 } from './selected-pages';
+import { FRAME_CLASS } from './tab-order';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
@@ -36,6 +37,11 @@ export function isOnLink(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${LINKS_CLASS}`);
 }
 
+/** A drag from there is of the note. */
+function isOnFrame(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest(`.${FRAME_CLASS}`);
+}
+
 /**
  * Without the class, the browser selects up to the end of the page over each blank, and back at the
  * next line: the selection flashes.
@@ -61,7 +67,12 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
     const [target] = event.composedPath();
     // A menu can swallow the end of the last one.
     end();
-    isDown = isPrimary && button === 0 && target instanceof Node && scroller.contains(target);
+    isDown =
+      isPrimary &&
+      button === 0 &&
+      target instanceof Node &&
+      scroller.contains(target) &&
+      !isOnFrame(target);
     // Not on a link: the browser would find no link to click at the end.
     if (isDown && !isOnLink(target)) {
       scroller.classList.add(DRAGGING_CLASS);

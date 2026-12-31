@@ -398,6 +398,16 @@ never be deleted when its replacement is not written.
 - The frame lets the pointer through, so the text and the links under it still work. The handles of the second part take it.
 - The undo keys work in the pages. The toolbar and the panel get them with their own controls (D1, D2).
 
+**As built in the second part of C1**, the drag and the handles. The small bar is the third:
+
+- The frame takes the pointer only when the note can move. Then the text and the links under it wait until the reader leaves the note.
+- Only the drawing of the note moves during a drag, with an SVG `transform`. The note changes once, when the pointer is let go: one step of the undo, and one change for an app that saves.
+- `Escape`, a second finger, a pointer that the browser takes away, and a change of that note or of its layer throw the drag away. A change of another note does not.
+- A handle keeps the corner on the other side where it is, and the proportions. The size stays in what the data allows, the longest side does not go under 8 points, and the middle stays on the page.
+- A note under 48 pixels on both sides has one handle: four would leave nothing to move it by.
+- A note is dragged after it is selected, not with the same press: a finger that scrolls would move the notes it meets.
+- The buttons for the size, for who cannot drag (WCAG 2.5.7), come with the bar. #69 is not finished without them.
+
 ### W12. Commands and components
 
 - The toolbar gets a group `notes`: a button for each tool, for pictures and for signatures, and undo and redo. `WjPdfCommands.notes` is `boolean`, as the others: which tools are there is an input of the toolbar, `noteTools`. **Off by default**: an app that has not thought of saving would

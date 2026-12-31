@@ -16,7 +16,8 @@
 /* For two rings, around the window and around a link, and for what is behind the pages. */
 .wj-pdf-viewer {
   --window: var(--global--wj-pdf-background, light-dark(#e9e9ee, #1b1b1f));
-  --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  --focus-color: var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
+  --focus-ring: 2px solid var(--focus-color);
 }
 
 /* Even the weakest rule wins over the one of the browser for `hidden`. */
@@ -204,7 +205,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* Over the links, and the pointer does not see it: the note is found by its place. */
+/* Over the links. The pointer sees only that of a note that can move: the others are found by their place. */
 .wj-pdf-note-frame {
   position: absolute;
   z-index: 3;
@@ -219,6 +220,52 @@
 
 .wj-pdf-note-frame:focus {
   outline-style: solid;
+}
+
+.wj-pdf-note-movable {
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  container-type: size;
+}
+
+/* What the pointer finds is larger than what is seen. */
+.wj-pdf-note-handle {
+  position: absolute;
+  display: none;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+}
+
+.wj-pdf-note-movable > .wj-pdf-note-handle {
+  display: block;
+}
+
+.wj-pdf-note-handle::before {
+  position: absolute;
+  inset: 7px;
+  box-sizing: border-box;
+  border: 2px solid var(--focus-color);
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+
+/* On a small note, four of them would leave nothing to move it by. */
+@container (width < 48px) and (height < 48px) {
+  .wj-pdf-note-movable > .wj-pdf-note-handle:not(:last-child) {
+    display: none;
+  }
+
+  .wj-pdf-note-movable > .wj-pdf-note-handle:last-child {
+    margin: -6px 0 0 -6px;
+  }
+
+  .wj-pdf-note-movable > .wj-pdf-note-handle:last-child::before {
+    inset: 1px 13px 13px 1px;
+  }
 }
 
 /* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
@@ -468,6 +515,10 @@
   .wj-pdf-links > a:focus-visible > span,
   .wj-pdf-note-frame {
     outline-color: Highlight;
+  }
+
+  .wj-pdf-note-handle::before {
+    border-color: Highlight;
   }
 }
 

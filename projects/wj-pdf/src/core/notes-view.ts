@@ -1,8 +1,7 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
 import { shortText } from './addresses';
-import { NoteFrame } from './note-frame';
-import { boxOf, isNoteAt, LINE_HEIGHT, linesOf, movedBy, rightOf } from './note-shapes';
+import { isNoteAt, LINE_HEIGHT, linesOf, rightOf } from './note-shapes';
 import type {
   WjPdfDrawing,
   WjPdfHighlight,
@@ -14,6 +13,7 @@ import type { Notes, PickedNote } from './notes';
 import { pageSize, pageViewport } from './page-viewport';
 import { pictureSize } from './picture-size';
 import type { WjPdfRotation } from './rotation';
+import { SelectedNote } from './selected-note';
 import type { Signal } from './signals';
 
 /** In characters, for each part of the name of a note. */
@@ -90,7 +90,7 @@ export class NotesView {
   private readonly others: SVGSVGElement;
   /** In the order of the screen, from the lowest. */
   private inOrder: readonly WjPdfNote[] = [];
-  private frame: NoteFrame | null = null;
+  private readonly selected: SelectedNote;
   /** `false` for a file whose numbers are not places. */
   private readonly isPossible: boolean;
 
@@ -113,6 +113,12 @@ export class NotesView {
     this.highlights = newRoot();
     this.highlights.classList.add('wj-pdf-highlights');
     this.others = newRoot();
+    this.selected = new SelectedNote(sheet, page, options, {
+      drawn: (id) => this.shown.get(id) ?? null,
+      nameOf: (note) => this.nameOf(note),
+      textWidth: (note) => this.textWidth(note),
+      redraw: (now) => this.update(this.inOrder.map((note) => (note.id === now.id ? now : note))),
+    });
   }
 
   /** In this order. A note that is the same object keeps its element. */
@@ -137,26 +143,12 @@ export class NotesView {
 
   /** Puts the frame around the selected note, if it is on this page. */
   showFrame(): void {
-    const picked = this.options.picked();
-    const note = picked && this.shown.get(picked.note.id)?.note;
-    if (!note) {
-      this.removeFrame();
-      return;
-    }
-    this.frame ??= new NoteFrame(this.sheet, {
-      move: (right, up, isMore) => this.move(right, up, isMore),
-      remove: () => this.delete(),
-    });
-    this.frame.update({
-      name: this.nameOf(note),
-      box: this.placeOf(note),
-      isMovable: picked.isOpen && note.kind !== 'highlight',
-    });
+    this.selected.show();
   }
 
   /** Gives the focus to the selected note. */
   focus(): void {
-    this.frame?.focus();
+    this.selected.focus();
   }
 
   /** The id of the highest note at a place of the page, or near it. */
@@ -176,54 +168,10 @@ export class NotesView {
 
   /** For good. */
   remove(): void {
-    this.removeFrame();
+    this.selected.remove();
     this.highlights.remove();
     this.others.remove();
     this.shown.clear();
-  }
-
-  private removeFrame(): void {
-    if (this.frame) {
-      this.frame.remove();
-      this.frame = null;
-      this.options.frameRemoved();
-    }
-  }
-
-  /** The note that the reader may change now. Another key may have changed it since it was drawn. */
-  private changeable(): WjPdfNote | null {
-    const picked = this.options.picked();
-    return picked?.isOpen && this.shown.has(picked.note.id) ? picked.note : null;
-  }
-
-  private move(right: number, up: number, isMore: boolean): boolean {
-    const note = this.changeable();
-    if (!note || note.kind === 'highlight') {
-      return false;
-    }
-    const [across, along] = rightOf(pageViewport(this.page, 1, this.options.turn()).rotation);
-    const change = movedBy(
-      note,
-      right * across - up * along,
-      right * along + up * across,
-      this.page.view,
-      this.textWidth(note),
-    );
-    if (change) {
-      const { actions } = this.options;
-      return isMore ? actions.changeMore(note.id, change) : actions.change(note.id, change);
-    }
-    // At the edge of the page the arrows do not begin to scroll.
-    return true;
-  }
-
-  private delete(): boolean {
-    const note = this.changeable();
-    if (!note || !this.options.actions.remove(note.id)) {
-      return false;
-    }
-    this.options.actions.say('noteDeleted');
-    return true;
   }
 
   /** In points, as the browser has written it. */
@@ -234,21 +182,6 @@ export class NotesView {
     }
     const { x, width } = element.getBBox();
     return x + width || undefined;
-  }
-
-  /** From the top left corner of the sheet, as a part of its sides. */
-  private placeOf(note: WjPdfNote) {
-    const { left, bottom, right, top } = boxOf(note, this.textWidth(note));
-    const viewport = pageViewport(this.page, 1);
-    const { width, height } = pageSize(this.page);
-    const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as number[];
-    const [x2, y2] = viewport.convertToViewportPoint(right, top) as number[];
-    return {
-      left: Math.min(x1, x2) / width,
-      right: Math.max(x1, x2) / width,
-      top: Math.min(y1, y2) / height,
-      bottom: Math.max(y1, y2) / height,
-    };
   }
 
   /** Takes away what has changed too, and what may find some room now. */
