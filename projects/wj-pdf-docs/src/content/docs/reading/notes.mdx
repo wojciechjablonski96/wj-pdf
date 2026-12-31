@@ -10,7 +10,7 @@ import Example from '../../../components/Example.astro';
 The notes are yours to save. The library gives them as plain data, and stores nothing by itself.
 
 :::caution
-In this version the reader highlights text and draws, and selects, changes and deletes any note. The texts and the pictures come from your app: the reader has no tools for them yet.
+In this version the reader highlights text, writes and draws, and selects, changes and deletes any note. The pictures come from your app: the reader has no tool for them yet.
 :::
 
 <Example name="notes" title="Notes that are saved a moment after each change, and come back at the next visit" />
@@ -124,6 +124,19 @@ notes.undo();
 - Inside a shadow root, such as that of a component with `ViewEncapsulation.ShadowDom`, it does not see the selection, and highlights nothing.
 - The notes go in the current layer, which is shown if it was hidden. Without one, a new layer is made.
 
+## The text
+
+With `viewer.notes.tool.set('text')` a click on a page opens a field there, and the reader writes on the page.
+
+- The text ends with a click elsewhere, or with `Escape`, which selects its note. The next click opens another field: the tool stays on. A field with nothing in it leaves no note.
+- A double click on a text opens it again, also without the tool, and so does `Enter` when it is selected. Without any words left, the note is deleted. Only a text of an `'open'` layer opens.
+- From the opening of the field to its end there is one step of the undo. In the field, `Ctrl+Z` is that of the browser.
+- When the reader takes the tool with the keyboard, on a button of your app, the field opens in the middle of the page that they see. This works when the click of the button sets the tool within a second.
+- The lines break only where the reader breaks them. A field that would go out of the page moves back, while there is room.
+- The text is upright as the reader sees the page, also when it is turned. The colour and the size are those of `notes.style`. The author and the layer are as for the highlighter.
+- What is being written is kept when the reader scrolls away or when the tool changes. It is thrown away with another document, by `apply()` and when the app closes its layer. It is also lost when the notes have no room for more: the viewer then says so to screen readers.
+- While the tool is on, the pointer does not find the text of the page and the links.
+
 ## The pen
 
 With `viewer.notes.tool.set('drawing')` the reader draws on the pages, with a pen, a finger or the mouse.
@@ -171,7 +184,8 @@ Beside the note there is a small bar: the colour, smaller and larger, the commen
 | :-- | :-- |
 | Arrows | Move the selected note by 1 point, or by 10 with `Shift`. A highlight stays on its words |
 | `Delete`, `Backspace` | Deletes it |
-| `Escape` | Throws away the line that is being drawn. Without one, leaves the note. With no note selected, puts down the tool |
+| `Enter` | Opens a text again |
+| `Escape` | Ends the text that is being written, and keeps it, or throws away the line that is being drawn. Without one, leaves the note. With no note selected, puts down the tool |
 | `Ctrl+Z`; `Ctrl+Y` or `Ctrl+Shift+Z` | Undo and redo, when the focus is in the pages. `Cmd` on Apple, where `Cmd+Y` is of the browser |
 
 - The reader drags the selected note to move it, and one of its corners to make it larger or smaller: a picture keeps its shape, a text gets larger letters, a drawing a thicker pen. Each drag is one step of the undo, and `Escape` throws it away. A small note has only one handle: a larger zoom shows the four.

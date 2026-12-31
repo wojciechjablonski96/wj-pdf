@@ -208,6 +208,8 @@ All are `boolean`, and can be missing.
 | `highlightNote`, `textNote`, `drawingNote`, `pictureNote` | `Highlight`, `Text note`, `Drawing` and `Picture`: what a note is, for screen readers |
 | `highlighted`, `noteDeleted`, `undone`, `redone` | `Highlighted`, `Note deleted`, `Undone` and `Redone`: what was done, for screen readers |
 | `notHighlighted` | `Not highlighted: select less text`, for screen readers, when some selected pages are not ready |
+| `written` | `Written`, for screen readers, when a text of the reader is on the page |
+| `notWritten` | `Not written: there is no room for more`, for screen readers, when a text has no room |
 | `notDrawn` | `Not drawn: there is no room for more`, for screen readers, when a line has no room |
 | `noteTools` | `Selected note`, the name of its bar for screen readers |
 | `smallerNote`, `largerNote`, `noteComment`, `deleteNote` | `Smaller`, `Larger`, `Comment` and `Delete the note`, its buttons |
@@ -561,6 +563,7 @@ A `WjPdfNoteLayer` where each member is optional, without its `id`. What is left
 | Value | What the reader does with it |
 | :- | :- |
 | `'highlight'` | Selects text, which is highlighted |
+| `'text'` | Writes where they click |
 | `'drawing'` | Draws on the pages, with a pen, a finger or the mouse |
 
 ### `WjPdfNotesData`

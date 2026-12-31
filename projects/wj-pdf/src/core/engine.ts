@@ -312,6 +312,8 @@ export class Engine {
   private readonly noteViews = new Map<number, NotesView>();
   /** Who wants to know that the notes of a page, from 1, are drawn. */
   private readonly notesDrawn = new Set<(page: number) => void>();
+  /** Who wants to know that a page, from 1, is about to leave the DOM. */
+  private readonly pagesLeft = new Set<(page: number) => void>();
   private readonly notesPart: NotesPart = new Part(
     () => import('./notes-view'),
     (cause) => this.config.warn?.(`The notes cannot be shown: ${String(cause)}`),
@@ -419,15 +421,19 @@ export class Engine {
   /** Draws a page, from 0, in its host, for each document. Returns what stops it. */
   paint(index: number, host: HTMLElement): () => void {
     let unmount: () => void = () => undefined;
+    const leave = () => {
+      this.pagesLeft.forEach((told) => told(index + 1));
+      unmount();
+    };
     this.hosts.set(host, index);
     const stopWatch = this.watch(this.ready, (ready) => {
-      unmount();
+      leave();
       unmount =
         ready && index < ready.document.numPages ? this.mount(ready, index, host) : () => undefined;
     });
     return () => {
       stopWatch();
-      unmount();
+      leave();
       this.hosts.delete(host);
     };
   }
@@ -809,6 +815,10 @@ export class Engine {
     });
   }
 
+  private noteKind(kind: WjPdfNote['kind']): string {
+    return this.inputs?.noteKind(kind) ?? kind;
+  }
+
   private followTools(scroller: HTMLElement): () => void {
     const { hosts, notes, arrivedPages: pages } = this;
     return followTools(
@@ -816,7 +826,11 @@ export class Engine {
         scroller,
         hosts,
         notes,
+        views: this.noteViews,
         drawn: this.notesDrawn,
+        left: this.pagesLeft,
+        kindName: (kind) => this.noteKind(kind),
+        pageOf: (index) => pages.get(index) ?? null,
         watch: this.watch,
         pageCount: () => untracked(this.pageCount),
         turnOf: (index) => {
@@ -916,7 +930,7 @@ export class Engine {
           watch: this.watch,
           views: this.noteViews,
           drawn: () => this.notesDrawn.forEach((told) => told(index + 1)),
-          kindName: (kind) => this.inputs?.noteKind(kind) ?? kind,
+          kindName: (kind) => this.noteKind(kind),
           // The pages are of a document that the inputs gave.
           texts: () => this.inputs!.noteTexts(),
           turn: this.turn,

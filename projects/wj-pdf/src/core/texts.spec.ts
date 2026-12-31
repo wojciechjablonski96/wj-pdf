@@ -42,6 +42,8 @@ describe('resolveTexts', () => {
       'pictureNote',
       'highlighted',
       'notHighlighted',
+      'written',
+      'notWritten',
       'notDrawn',
       'noteDeleted',
       'undone',

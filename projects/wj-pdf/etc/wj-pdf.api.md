@@ -252,7 +252,7 @@ export interface WjPdfNoteStyle {
 }
 
 // @public
-export type WjPdfNoteTool = 'highlight' | 'drawing';
+export type WjPdfNoteTool = 'highlight' | 'text' | 'drawing';
 
 // @public
 export class WjPdfOutline {
@@ -480,6 +480,7 @@ export interface WjPdfTexts {
     readonly noteLayer: string;
     readonly noteTools: string;
     readonly notHighlighted: string;
+    readonly notWritten: string;
     // (undocumented)
     readonly openFile: string;
     readonly otherColor: string;
@@ -527,6 +528,8 @@ export interface WjPdfTexts {
     readonly undone: string;
     // (undocumented)
     readonly wholeWord: string;
+    // (undocumented)
+    readonly written: string;
     readonly yellow: string;
     readonly zoom: string;
     // (undocumented)

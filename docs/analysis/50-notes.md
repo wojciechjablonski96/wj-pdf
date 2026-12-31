@@ -441,6 +441,16 @@ never be deleted when its replacement is not written.
 - When the pointer leaves the page, the line goes along the edge.
 - The next line begins a new note also when the note has 20,000 numbers: each line checks and paints the whole note again, and each step of the undo keeps the one before. When there is no room at all, the line is taken away and the reader is told.
 
+**As built in C4**, the text:
+
+- There is no surface over the page here either: while the tool is on, the text and the links let the pointer through. A click on a text that is there selects it, and a double click opens it.
+- The field is in the page, not over the viewer: it turns and grows with the page. Its size and its place on the page are made with CSS only.
+- The field stays, still, until its note is painted: there is no moment without the words.
+- The click that ends a text opens no other one. After an empty field it does.
+- When the app changes a note that is open, the words of the reader win at the end, and the rest of the change stays. A note that is gone, or whose layer has been closed, takes no words.
+- When the page goes out of the DOM, what is written is kept.
+- "With the keyboard" is a click without a pointer (`detail` 0) in the second before the tool is set: the app sets a signal, which does not say how.
+
 ### W12. Commands and components
 
 - The toolbar gets a group `notes`: a button for each tool, for pictures and for signatures, and undo and redo. `WjPdfCommands.notes` is `boolean`, as the others: which tools are there is an input of the toolbar, `noteTools`. **Off by default**: an app that has not thought of saving would

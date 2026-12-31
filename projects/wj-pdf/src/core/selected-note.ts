@@ -1,11 +1,13 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 
 import { NoteBar } from './note-bar';
+import { NoteField } from './note-field';
 import { NoteFrame } from './note-frame';
 import type { Corner } from './note-grip';
 import { boxAround, boxOf, cornersOf, rightOf, type NoteBox } from './note-shapes';
 import { changeOf, moveBy, shiftedBox, sizeBy, type NoteShift } from './note-shift';
 import type { WjPdfNote, WjPdfNoteChange } from './note-types';
+import type { PickedNote } from './notes';
 import type { NotesViewOptions } from './notes-view';
 import { pageViewport } from './page-viewport';
 import type { WjPdfRotation } from './rotation';
@@ -38,6 +40,14 @@ interface Drag extends DrawnNote {
   shift: NoteShift | null;
 }
 
+/** A text that the reader has opened again. */
+interface Rewriting {
+  readonly note: WjPdfNote;
+  readonly field: NoteField;
+  /** Of the notes: the words do not go to a note of others that has the same id. */
+  readonly origin: object | null;
+}
+
 /** How many times as large a button makes a note. */
 const LARGER = 1.1;
 
@@ -46,6 +56,7 @@ export class SelectedNote {
   private frame: NoteFrame | null = null;
   private bar: NoteBar | null = null;
   private dragged: Drag | null = null;
+  private writing: Rewriting | null = null;
 
   constructor(
     private readonly sheet: HTMLElement,
@@ -63,6 +74,7 @@ export class SelectedNote {
       return;
     }
     const { note, element } = drawn;
+    this.checkWriting(picked);
     // A note that has not changed can be drawn again, when there is more room.
     if (this.dragged && (this.dragged.element !== element || !picked.isOpen)) {
       this.drop(false);
@@ -70,6 +82,7 @@ export class SelectedNote {
     this.frame ??= new NoteFrame(this.sheet, {
       move: (right, up, isMore) => this.move(right, up, isMore),
       remove: () => this.delete(),
+      write: () => this.write(),
       next: () => {
         this.bar?.focus();
         return !!this.bar;
@@ -89,6 +102,26 @@ export class SelectedNote {
       isMovable: picked.isOpen && note.kind !== 'highlight',
     });
     this.showBar(note, picked.isOpen);
+    if (this.writing) {
+      this.hide(true, element);
+    }
+  }
+
+  /** Opens a text again, to change its words. Whether the reader may. */
+  write(): boolean {
+    this.bar?.save();
+    const note = this.changeable();
+    if (note?.kind !== 'text' || this.dragged) {
+      return false;
+    }
+    if (!this.writing) {
+      const { actions, kindName } = this.options;
+      const ended = (isEscape: boolean) => this.endWriting(isEscape);
+      const field = new NoteField(this.sheet, this.page, note, kindName('text'), ended);
+      this.writing = { note, field, origin: actions.origin() };
+      this.show();
+    }
+    return true;
   }
 
   focus(): void {
@@ -102,7 +135,61 @@ export class SelectedNote {
       this.frame.remove();
       this.frame = null;
       this.removeBar();
+      this.endWriting(false);
       this.options.frameRemoved();
+    }
+  }
+
+  /** The field stands for the note. */
+  private hide(isHidden: boolean, element: SVGElement | undefined): void {
+    this.frame?.hide(isHidden);
+    this.bar?.hide(isHidden);
+    if (element) element.style.visibility = isHidden ? 'hidden' : '';
+  }
+
+  /** Ends what is written on a note that the reader may no longer change, or that is not selected. */
+  private checkWriting({ note, isOpen }: PickedNote): void {
+    const { writing } = this;
+    const isMine = writing?.note.id === note.id && writing.origin === this.options.actions.origin();
+    if (!isMine || !isOpen) {
+      this.endWriting(false);
+    }
+  }
+
+  private endWriting(isEscape: boolean): void {
+    const { writing } = this;
+    if (!writing) {
+      return;
+    }
+    this.writing = null;
+    const { note, field, origin } = writing;
+    this.hide(false, this.drawings.drawn(note.id)?.element);
+    if (isEscape) this.focus();
+    const { text, isChanged } = field;
+    const place = field.place();
+    field.remove();
+    if (isChanged && origin === this.options.actions.origin()) {
+      this.rewrite(note, text, place);
+    }
+    this.options.frameRemoved();
+  }
+
+  /** The words of the reader win over a change of the app, which has not seen them. */
+  private rewrite(note: WjPdfNote, text: string, { x, y }: { x: number; y: number }): void {
+    const { actions } = this.options;
+    // The note may no longer be the selected one, which says whether its layer is open.
+    if (actions.layers().find(({ id }) => id === note.layer)?.access !== 'open') {
+      return;
+    }
+    if (!text) {
+      this.delete(note.id);
+      return;
+    }
+    const isMoved = note.kind === 'text' && (x !== note.x || y !== note.y);
+    if (this.change(note.id, isMoved ? { text, x, y } : { text })) {
+      actions.say('written');
+    } else if (this.changeable()?.id === note.id) {
+      actions.say('notWritten');
     }
   }
 
@@ -139,9 +226,7 @@ export class SelectedNote {
 
   /** Changes the note, and draws it now while it is the selected one. */
   private change(id: string, change: WjPdfNoteChange): boolean {
-    const picked = this.options.picked();
-    const isClosed = picked?.note.id === id && !picked.isOpen;
-    if (isClosed || !this.options.actions.change(id, change)) {
+    if (this.isClosed(id) || !this.options.actions.change(id, change)) {
       return false;
     }
     const now = this.changeable();
@@ -150,6 +235,11 @@ export class SelectedNote {
       this.drawings.redraw(now);
     }
     return true;
+  }
+
+  private isClosed(id: string): boolean {
+    const picked = this.options.picked();
+    return picked?.note.id === id && !picked.isOpen;
   }
 
   /** As a drag of the corner at the bottom right, for who cannot drag. */
@@ -202,9 +292,8 @@ export class SelectedNote {
     return isMore ? actions.changeMore(note.id, change) : actions.change(note.id, change);
   }
 
-  private delete(): boolean {
-    const note = this.changeable();
-    if (!note || !this.options.actions.remove(note.id)) {
+  private delete(id = this.changeable()?.id): boolean {
+    if (id === undefined || this.isClosed(id) || !this.options.actions.remove(id)) {
       return false;
     }
     this.options.actions.say('noteDeleted');

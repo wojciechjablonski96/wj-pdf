@@ -9,7 +9,7 @@ import {
   type PageHosts,
   type SelectedText,
 } from './selected-pages';
-import { FRAME_CLASS, NOTE_BAR_CLASS } from './tab-order';
+import { FRAME_CLASS, NOTE_BAR_CLASS, NOTE_FIELD_CLASS } from './tab-order';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
@@ -42,9 +42,9 @@ export function isOnFrame(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${FRAME_CLASS}`);
 }
 
-/** The buttons of the selected note, and the field of its comment. */
+/** The buttons of the selected note, the field of its comment, and that of a text on the page. */
 export function isOnNoteBar(target: EventTarget | null): boolean {
-  return target instanceof Element && !!target.closest(`.${NOTE_BAR_CLASS}`);
+  return target instanceof Element && !!target.closest(`.${NOTE_BAR_CLASS}, .${NOTE_FIELD_CLASS}`);
 }
 
 /**

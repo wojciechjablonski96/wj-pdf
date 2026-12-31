@@ -45,7 +45,7 @@ export interface NotesViewOptions {
   /** The selected note, on any page, as it is now. */
   readonly picked: Signal<PickedNote | null>;
   /** What the reader does to it. */
-  readonly actions: Pick<Notes, 'change' | 'changeMore' | 'remove' | 'say'>;
+  readonly actions: Pick<Notes, 'origin' | 'layers' | 'change' | 'changeMore' | 'remove' | 'say'>;
   /** Something that may have the focus has left the DOM. */
   readonly frameRemoved: () => void;
   /** A change is on the page before who watches the notes knows of it. */
@@ -157,6 +157,11 @@ export class NotesView {
   /** Gives the focus to the selected note. */
   focus(): void {
     this.selected.focus();
+  }
+
+  /** Opens the selected note again, if it is a text that the reader may change. Whether it did. */
+  write(): boolean {
+    return this.selected.write();
   }
 
   /** The id of the highest note at a place of the page, or near it. */

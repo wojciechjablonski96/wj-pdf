@@ -72,6 +72,18 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
       focusOn(view);
     }
   };
+  const clickedTwice = (event: MouseEvent) => {
+    if (event.defaultPrevented || isFromBar || isOnNoteBar(event.composedPath()[0])) {
+      return;
+    }
+    const id = notes.picked()?.note.id;
+    const place = notes.placeAt(event.clientX, event.clientY);
+    const view = place && views.get(place.page);
+    // The first of the two clicks has selected it.
+    if (view && id && view.noteAt(place.x, place.y) === id && view.write()) {
+      event.preventDefault();
+    }
+  };
   const pressed = (event: KeyboardEvent) => {
     const isLeaving = event.key === 'Escape' && !event.isComposing && !event.defaultPrevented;
     if (isLeaving && notes.picked()) {
@@ -95,6 +107,7 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
   // Before the app, which may stop it.
   scroller.addEventListener('pointerdown', down, { capture: true, signal });
   scroller.addEventListener('click', clicked, { signal });
+  scroller.addEventListener('dblclick', clickedTwice, { signal });
   scroller.addEventListener('keydown', pressed, { signal });
   return () => stop.abort();
 }

@@ -26,7 +26,7 @@ function possible(side: number): number {
 }
 
 /** The size of a page at a zoom of 1. */
-export function pageSize(page: PDFPageProxy): Size {
-  const { width, height } = pageViewport(page, 1);
+export function pageSize(page: PDFPageProxy, rotation = 0): Size {
+  const { width, height } = pageViewport(page, 1, rotation);
   return { width: possible(width), height: possible(height) };
 }

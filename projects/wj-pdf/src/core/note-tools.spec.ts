@@ -14,7 +14,7 @@ function followed(highlight: () => Promise<() => () => void>) {
   };
   const options = { notes, watch } as unknown as ToolOptions;
   const drawing = () => Promise.reject(new Error('not asked'));
-  const stop = followTools(options, warn, { highlight, drawing });
+  const stop = followTools(options, warn, { highlight, text: drawing, drawing });
   const choose = (tool: WjPdfNoteTool | null) => {
     notes.tool.set(tool);
     told(tool);
@@ -50,6 +50,29 @@ describe('followTools', () => {
     expect(end).not.toHaveBeenCalled();
     stop();
     expect(end).toHaveBeenCalledOnce();
+  });
+
+  it('tells a tool whether the reader has just pressed a button with a key', async () => {
+    const isByKey: unknown[] = [];
+    const start = (...given: unknown[]) => {
+      isByKey.push(given[1]);
+      return () => undefined;
+    };
+    const { choose, stop } = followed(() => Promise.resolve(start));
+    const now = performance.now();
+    const clock = vi.spyOn(performance, 'now');
+    const choosesAfter = async (detail: number, after: number) => {
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+      clock.mockReturnValue(now + after);
+      choose('highlight');
+      await later();
+    };
+    await choosesAfter(0, 100);
+    await choosesAfter(0, 5000);
+    await choosesAfter(1, 100);
+    expect(isByKey).toEqual([true, false, false]);
+    stop();
+    clock.mockRestore();
   });
 
   it('does not start one that comes after the viewer has gone', async () => {

@@ -7,6 +7,9 @@ export const FRAME_CLASS = 'wj-pdf-note-frame';
 /** The bar of the selected note, over its page. */
 export const NOTE_BAR_CLASS = 'wj-pdf-note-bar';
 
+/** The field of a text that the reader writes on a page. */
+export const NOTE_FIELD_CLASS = 'wj-pdf-note-field';
+
 /** In milliseconds: longer than a browser takes to move the focus after the key. */
 const MOVED = 100;
 

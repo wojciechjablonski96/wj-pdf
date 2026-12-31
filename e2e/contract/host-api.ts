@@ -65,7 +65,7 @@ export interface HostNote {
 }
 
 /** What the reader writes notes with. */
-export type HostTool = 'highlight' | 'drawing';
+export type HostTool = 'highlight' | 'text' | 'drawing';
 
 /** A place of a page, in the units of the file. */
 export interface HostPlace {

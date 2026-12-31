@@ -25,6 +25,8 @@ export interface FrameActions extends GripActions {
   /** Whether the note can move. By this much to the reader's right and up, in points. */
   readonly move: (right: number, up: number, isMore: boolean) => boolean;
   readonly remove: () => boolean;
+  /** Opens a text again. Whether the note is one. */
+  readonly write: () => boolean;
   /** Gives the focus to the bar. Whether there is one. */
   readonly next: () => boolean;
 }
@@ -79,6 +81,10 @@ export class NoteFrame {
     });
   }
 
+  hide(isHidden: boolean): void {
+    this.element.hidden = isHidden;
+  }
+
   focus(): void {
     this.element.focus({ preventScroll: true });
   }
@@ -104,7 +110,7 @@ export class NoteFrame {
 }
 
 /** Whether the key was for the note. */
-function isDone(event: KeyboardEvent, { move, remove, next }: FrameActions): boolean {
+function isDone(event: KeyboardEvent, { move, remove, write, next }: FrameActions): boolean {
   if (isPlainTab(event)) {
     return next();
   }
@@ -114,6 +120,9 @@ function isDone(event: KeyboardEvent, { move, remove, next }: FrameActions): boo
   }
   if (key === 'Delete' || key === 'Backspace') {
     return remove();
+  }
+  if (key === 'Enter') {
+    return !shiftKey && !repeat && write();
   }
   if (!Object.hasOwn(ARROWS, key)) {
     return false;

@@ -23,6 +23,14 @@
   </button>
   <button
     type="button"
+    [attr.aria-pressed]="viewer.notes.tool() === 'text'"
+    [disabled]="!ready()"
+    (click)="take('text')"
+  >
+    Write
+  </button>
+  <button
+    type="button"
     [attr.aria-pressed]="viewer.notes.tool() === 'drawing'"
     [disabled]="!ready()"
     (click)="take('drawing')"

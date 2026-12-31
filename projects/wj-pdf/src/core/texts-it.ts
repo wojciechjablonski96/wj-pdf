@@ -53,6 +53,8 @@ export const WJ_PDF_IT: WjPdfTexts = {
   pictureNote: 'Immagine',
   highlighted: 'Evidenziato',
   notHighlighted: 'Non evidenziato: seleziona meno testo',
+  written: 'Scritto',
+  notWritten: 'Non scritto: non c’è più spazio',
   notDrawn: 'Non disegnato: non c’è più spazio',
   noteDeleted: 'Nota eliminata',
   undone: 'Annullato',

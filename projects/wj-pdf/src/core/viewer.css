@@ -634,9 +634,97 @@
   user-select: none;
 }
 
+.wj-pdf-writing .wj-pdf-page {
+  cursor: text;
+  user-select: none;
+}
+
+/* The pointer finds the page. */
 .wj-pdf-drawing .wj-pdf-text,
-.wj-pdf-drawing .wj-pdf-links span {
+.wj-pdf-drawing .wj-pdf-links span,
+.wj-pdf-writing .wj-pdf-text,
+.wj-pdf-writing .wj-pdf-links span {
   pointer-events: none;
+}
+
+/*
+ * The field of a text, on a paper as large as the page and turned as the text is. The space before the
+ * field gives way when there is none after it: the field stays on the page.
+ */
+.wj-pdf-note-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--global--wj-pdf-zoom) * var(--global--wj-pdf-sheet-width) * 1px);
+  height: calc(var(--global--wj-pdf-zoom) * var(--global--wj-pdf-sheet-height) * 1px);
+  transform-origin: 0 0;
+  direction: ltr;
+  color-scheme: light;
+  pointer-events: none;
+}
+
+.wj-pdf-note-row {
+  display: flex;
+  flex: none;
+  max-height: 100%;
+}
+
+/* With the letters of the note, which has its first line at the same height. */
+.wj-pdf-note-field {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 1em;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: calc(var(--global--wj-pdf-zoom) * var(--global--wj-pdf-note-size) * 1px);
+  line-height: 1.35;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: pre;
+  pointer-events: auto;
+  forced-color-adjust: none;
+}
+
+.wj-pdf-note-field:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* As large as what is written: so is the field, over it. */
+.wj-pdf-note-field::after {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  content: attr(data-text) ' ';
+}
+
+.wj-pdf-note-field > textarea {
+  position: relative;
+  top: -0.02em;
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre;
+  resize: none;
+  user-select: text;
 }
 
 /* What the reader is drawing, until its note is there. */

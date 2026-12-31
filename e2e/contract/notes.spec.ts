@@ -367,6 +367,103 @@ test.describe('the highlighter', () => {
   });
 });
 
+test.describe('the text tool', () => {
+  const field = (page: Page) => page.locator('.wj-pdf-note-field textarea');
+
+  async function takeText(page: Page, viewer: ViewerPage): Promise<void> {
+    await viewer.takeTool('text');
+    await expect(page.locator('.wj-pdf-scroller')).toHaveClass(/wj-pdf-writing/);
+  }
+
+  test('writes where the reader clicks, also over the text', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    const { x, y } = await viewer.titleBox(1);
+    await takeText(page, viewer);
+    await page.mouse.click(x + 20, y + 10);
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.type('First');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('and second line');
+    const written = (await field(page).boundingBox())!;
+    expect(Math.abs(written.x - x - 20)).toBeLessThan(2);
+
+    // The click only ends the text.
+    await page.mouse.click(x + 20, y + 200);
+    const note = viewer.note('Text note, First and second line');
+    await expect(note).toHaveCount(1);
+    await expect(field(page)).toHaveCount(0);
+    // The note is where the field was. Its box may have less air above and below.
+    const seen = (await note.boundingBox())!;
+    expect(Math.abs(seen.x - written.x)).toBeLessThan(2);
+    const middle = (box: Box) => box.y + box.height / 2;
+    expect(Math.abs(middle(seen) - middle(written))).toBeLessThan(3);
+    expect(Math.abs(seen.width - written.width)).toBeLessThan(10);
+
+    await page.mouse.click(x + 20, y + 200);
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(field(page)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(note).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.wj-pdf-scroller')).not.toHaveClass(/wj-pdf-writing/);
+  });
+
+  test('opens a text again with the pointer and with the keys', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    const { x, y } = await viewer.titleBox(1);
+    await takeText(page, viewer);
+    await page.mouse.click(x + 20, y + 100);
+    await page.keyboard.type('One');
+    await page.keyboard.press('Escape');
+    await expect(viewer.selectedNote).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.type(' two');
+    await page.keyboard.press('Escape');
+    await expect(viewer.note('Text note, One two')).toHaveCount(1);
+    await expect(viewer.selectedNote).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(viewer.selectedNote).toHaveCount(0);
+
+    await page.mouse.dblclick(x + 30, y + 100);
+    await expect(field(page)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Three');
+    await page.mouse.click(x + 20, y + 200);
+    await expect(viewer.note('Text note, Three')).toHaveCount(1);
+    await expect(field(page)).toHaveCount(0);
+  });
+
+  test('writes upright on the pages that are turned', async ({ page, viewer }) => {
+    await viewer.read({ src: ROTATED, zoom: 0.5 });
+    await takeText(page, viewer);
+    const note = page.locator('.wj-pdf-notes [role="img"]');
+    for (const rotation of [0, 90] as const) {
+      await viewer.turn(rotation);
+      for (const number of [1, 2, 3, 4]) {
+        await viewer.goTo(number);
+        await viewer.drawnWithText(number);
+        const { x, y } = await viewer.titleBox(number);
+        await page.mouse.click(x + 5, y + 5);
+        await page.keyboard.type('Some words');
+        const written = (await field(page).boundingBox())!;
+        expect(written.width).toBeGreaterThan(written.height * 2);
+        expect(Math.abs(written.x - x - 5)).toBeLessThan(2);
+        await page.keyboard.press('Escape');
+        await expect(note).toHaveCount(1);
+        await expect(field(page)).toHaveCount(0);
+        await expect.poll(async () => distance(await note.boundingBox(), written)).toBeLessThan(6);
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(note).toHaveCount(0);
+      }
+    }
+  });
+});
+
 test.describe('the pen', () => {
   /** The tool comes from the network the first time. */
   async function takePen(page: Page, viewer: ViewerPage): Promise<void> {

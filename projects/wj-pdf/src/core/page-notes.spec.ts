@@ -55,7 +55,14 @@ function shownPage() {
     kindName: String,
     texts: resolveViewerTexts,
     turn,
-    actions: { change: vi.fn(), changeMore: vi.fn(), remove: vi.fn(), say: vi.fn() },
+    actions: {
+      origin: signal(null),
+      layers: signal([]),
+      change: vi.fn(),
+      changeMore: vi.fn(),
+      remove: vi.fn(),
+      say: vi.fn(),
+    },
     frameRemoved: vi.fn(),
   });
   const arrive = async () => {

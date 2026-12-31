@@ -149,7 +149,7 @@ export interface WjPdfNoteStyle {
 }
 
 /** What the reader writes notes with. */
-export type WjPdfNoteTool = 'highlight' | 'drawing';
+export type WjPdfNoteTool = 'highlight' | 'text' | 'drawing';
 
 /** The notes of a document as plain data, to save. */
 export interface WjPdfNotesData {

@@ -27,7 +27,7 @@ export function windowOf(element: Element) {
 }
 
 /** Enough for any screen, and short in the data of the app. */
-const rounded = (value: number) => Math.round(value * 100) / 100;
+export const rounded = (value: number) => Math.round(value * 100) / 100;
 
 /** The place in the file of a point of the window, on a page that is in this box. */
 export function placeIn(

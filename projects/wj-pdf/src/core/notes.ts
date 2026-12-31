@@ -128,7 +128,14 @@ export interface NotesOptions {
 
 /** What the reader has just done, for who does not see it. */
 export type NoteDeed =
-  'highlighted' | 'notHighlighted' | 'notDrawn' | 'noteDeleted' | 'undone' | 'redone';
+  | 'highlighted'
+  | 'notHighlighted'
+  | 'written'
+  | 'notWritten'
+  | 'notDrawn'
+  | 'noteDeleted'
+  | 'undone'
+  | 'redone';
 
 /** The selected note, and whether the reader can change it: the app always can. */
 export interface PickedNote {
