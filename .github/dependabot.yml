@@ -47,6 +47,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'ng-packagr'
         update-types: ['version-update:semver-major']
+      # The types are those of the Node that runs the scripts and CI: raised together with it.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   # The site, a package of its own.
   - package-ecosystem: npm
     directory: /projects/wj-pdf-docs
