@@ -153,6 +153,9 @@ slow networks, password, rotation, right-to-left text, selection across pages th
   bind, or with the browser, as for full screen. Each group of commands can be hidden, for the whole app in `provideWjPdf({ commands })` or for one toolbar. Each
   colour but the white of the paper is a `--wj-pdf-*` property, and each text can be replaced. Each new step follows this rule. An app does not download the
   components, the sets of texts and the themes that it does not use, and a heavy part of the viewer is imported when it is needed, as in D7.
+- **D19. The notes are data of ours, and the PDF is a copy to give away.** They are drawn by us over the canvas, with places in the units of the PDF. A JSON of ours keeps the
+  layers and is applied again to the original file; the app saves it, and the library stores nothing. `toPdf()` writes the notes of the visible layers in the file, for
+  other programs, without the layers. The tools are off by default. The reasons are in [the analysis](analysis/50-notes.md).
 
 ### Public API of 0.1
 
@@ -560,17 +563,27 @@ M4 needs M2, not M3. What is released after M4 has started comes to every packag
 
 ### Milestone 0.3: notes in layers
 
-Asked by the owner on 2026-12-30. After step 15 and before step 18, because 1.0 fixes the API. Its first issue is an analysis, reviewed with egm, that
-settles the steps. What is asked: the reader writes notes over the pages; the notes are in more than one layer; they can be exported,
-saved, and applied again to the document later.
+Asked by the owner on 2026-12-30. After step 15 and before step 18, because 1.0 fixes the API. The reader writes notes over the pages, in more than one
+layer; they can be exported, saved, and applied again to the document later. The decision is D19, and the design, the tests and the reasons are in
+[the analysis](analysis/50-notes.md). Each step is an issue and a pull request:
 
-What is known, from a trial in [the comparison](analysis/mozilla-viewer.md): the core of pdf.js writes highlights, texts and drawn lines given as plain data into the file, so
-our own drawing surface and tools are enough for these, and D1 holds. Pictures, signatures and comments were not tried. The first proposal is two forms: a JSON of ours, which keeps the layers and is applied again, and
-a PDF with the notes inside, for other programs.
+| Step | What                                                                             | Needs      |
+| :--- | :------------------------------------------------------------------------------- | :--------- |
+| A1   | The data: notes, layers, undo, check, `export()`, `apply()`                      |            |
+| A2   | The notes on the pages, `goTo()`, `placeAt()`; example, guide, bench             | A1         |
+| B    | `toPdf()` and the download with the notes                                        | A1         |
+| C1   | Select, move, size, delete, undo with the keys. The owner chooses the look first | A2         |
+| C2   | Highlight                                                                        | C1         |
+| C3   | Drawing                                                                          | C1         |
+| C4   | Text                                                                             | C1         |
+| D1   | The buttons of the toolbar                                                       | C2, C3, C4 |
+| D2   | The panel: layers, list, comments                                                | C1         |
+| E    | Pictures and signatures chosen by the reader                                     | B, D1      |
 
 ### Milestone 0.4: the rest of the viewer of Mozilla
 
 After 0.3 and before step 18. The list is in [the comparison](analysis/mozilla-viewer.md). Each group gets its issue and its analysis.
+One of them is to change the notes that the file already has, which 0.3 leaves out. Printing takes the notes of the visible layers.
 
 One more group, asked by the owner on 2026-12-30: **what makes copying harder**. Each is an option of the app (D18), for all its viewers or for one, and off by
 default:
