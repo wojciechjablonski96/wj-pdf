@@ -13,6 +13,7 @@ export const ICONS = {
   print: 'M6 7.5v-4h8v4M6 14H3.5V7.5h13V14H14M6 11.5h8v5h-8z',
   download: 'M10 3.5v9M6 9l4 4l4-4M4 16.5h12',
   open: 'M3 15.5v-11h5l1.5 2H17v9z',
+  info: 'M16.5 10a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M10 9.3v4M10 6.6v.6',
   search: 'M13.25 8.5a4.75 4.75 0 1 1-9.5 0a4.75 4.75 0 1 1 9.5 0M12 12l4.5 4.5',
   panel: 'M3.5 4.5h13v11h-13zM8 4.5v11',
   thumbnails:

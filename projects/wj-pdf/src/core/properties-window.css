@@ -1,0 +1,15 @@
+/* The properties of the document in a small window of the toolbar, with its name and its button always in sight. */
+
+.wj-pdf-properties-window {
+  padding-block-start: 0;
+}
+
+.wj-pdf-properties-top {
+  display: flex;
+  position: sticky;
+  inset-block-start: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.75rem 0.25rem;
+  background: var(--background);
+}

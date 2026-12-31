@@ -43,10 +43,11 @@
         #field
         autocomplete="off"
         class="wj-pdf-toolbar-field"
-        inputmode="numeric"
         type="text"
         [attr.aria-describedby]="countId"
         [attr.aria-label]="texts().page"
+        [attr.inputmode]="rules.hasLabels() ? null : 'numeric'"
+        [class.wj-pdf-toolbar-names]="rules.hasLabels()"
         [disabled]="!rules.isReady()"
         [value]="rules.pageText()"
         (blur)="enterPage(field)"
@@ -224,6 +225,16 @@
             }}
           </button>
         }
+        @if (shown().properties) {
+          <button
+            class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+            type="button"
+            [attr.aria-disabled]="!rules.isReady()"
+            (click)="closeAfter(rules.isReady() && openProperties())"
+          >
+            <wj-pdf-icon name="info" />{{ texts().properties }}
+          </button>
+        }
         @if (hasFileCommands() && (shown().page || shown().rotation)) {
           <hr class="wj-pdf-toolbar-rule" />
         }
@@ -282,6 +293,10 @@
       (confirmed)="confirmPrint()"
     />
   }
+}
+
+@if (hasPropertiesWindow()) {
+  <wj-pdf-properties-window [texts]="texts()" [viewer]="viewer()" [(open)]="propertiesOpen" />
 }
 
 @if (rules.isLoading()) {

@@ -6,9 +6,19 @@
 // `qpdf --encrypt sesame owner 256 -- generated/small.pdf encrypted.pdf`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, PDFName, PDFRef, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+import {
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFRef,
+  PDFString,
+  StandardFonts,
+  degrees,
+  rgb,
+} from 'pdf-lib';
 
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
+import { DETAILS } from './details-source.mjs';
 import { ENTRIES, OUTLINE_PAGES, TURNED_PAGE } from './outline-source.mjs';
 import { NEEDLES, SEARCH_LINES } from './search-source.mjs';
 
@@ -327,6 +337,62 @@ export async function outlinePages() {
   return document.save();
 }
 
+/**
+ * Four pages with names, and all that a file can say of itself: see details-source.mjs. Two places for a
+ * signature: one is empty, the other has a signature that nobody made. It covers the whole file, and proves
+ * nothing.
+ */
+export async function detailedPages() {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const { context, catalog } = document;
+  const { properties, signature } = DETAILS;
+  const font = await document.embedFont(StandardFonts.HelveticaBold);
+  DETAILS.pageLabels.forEach((name) => {
+    document.addPage(A4).drawText(name, { x: 40, y: 500, size: 48, font });
+  });
+  document.setTitle(properties.title);
+  document.setAuthor(properties.author);
+  document.setSubject(properties.subject);
+  document.setKeywords([properties.keywords]);
+  document.setCreator(properties.program);
+  document.setProducer(properties.producer);
+  document.setCreationDate(properties.created);
+  document.setModificationDate(properties.modified);
+  const Nums = [0, { S: 'r' }, 2, { S: 'D', P: PDFString.of('A-') }];
+  catalog.set(PDFName.of('PageLabels'), context.obj({ Nums }));
+
+  // The numbers of the range are written below, when the length of the file is known.
+  const slots = [1111111111, 2222222222, 3333333333];
+  const signed = context.register(
+    context.obj({
+      Type: 'Sig',
+      Filter: 'Adobe.PPKLite',
+      SubFilter: 'adbe.pkcs7.detached',
+      Name: PDFString.of(signature.name),
+      Reason: PDFString.of(signature.reason),
+      Location: PDFString.of(signature.location),
+      M: PDFString.fromDate(signature.date),
+      ByteRange: [0, ...slots],
+      Contents: PDFHexString.of('3000'),
+    }),
+  );
+  const fields = [{ T: PDFString.of('Signed'), V: signed }, { T: PDFString.of('Empty') }];
+  const Fields = fields.map((field) => context.register(context.obj({ FT: 'Sig', ...field })));
+  catalog.set(PDFName.of('AcroForm'), context.obj({ SigFlags: 3, Fields }));
+
+  const file = Buffer.from(await document.save({ useObjectStreams: false })).toString('latin1');
+  const start = file.indexOf('<3000>');
+  const end = start + '<3000>'.length;
+  const range = [start, end, file.length - end];
+  return Buffer.from(
+    slots.reduce(
+      (text, slot, index) => text.replace(String(slot), String(range[index]).padStart(10, '0')),
+      file,
+    ),
+    'latin1',
+  );
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
@@ -336,4 +402,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
   writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
   writeFileSync(new URL('outline.pdf', FOLDER), await outlinePages());
+  writeFileSync(new URL('details.pdf', FOLDER), await detailedPages());
 }

@@ -15,7 +15,7 @@
       <div
         class="wj-pdf-page"
         role="region"
-        [attr.aria-label]="texts().documentPage(format(page.index + 1), format(engine.pageCount()))"
+        [attr.aria-label]="pageName(page.index + 1)"
         [engine]="engine"
         [style.height.px]="page.height"
         [style.top.px]="page.top"

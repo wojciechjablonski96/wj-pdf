@@ -2,6 +2,8 @@ export type { WjPdfCommands } from './core/commands';
 export type { WjPdfConfig, WjPdfDefaults } from './core/config';
 export type { WjPdfLoaded, WjPdfPageFailed, WjPdfPageSize, WjPdfZoom } from './core/engine';
 export { WjPdfError, type WjPdfErrorKind } from './core/errors';
+export type { WjPdfFileProperties } from './core/file-properties';
+export type { WjPdfFileSignature } from './core/file-signatures';
 export type { WjPdfPasswordRequest, WjPdfRequest, WjPdfSource, WjPdfStatus } from './core/loader';
 export type {
   WjPdfDrawing,
@@ -40,6 +42,7 @@ export type { WjPdfTexts } from './core/texts';
 export { WJ_PDF_IT } from './core/texts-it';
 export { WjPdfNotesPanel } from './ng/notes-panel';
 export { WjPdfOutline } from './ng/outline';
+export { WjPdfProperties } from './ng/properties';
 export { provideWjPdf } from './ng/provide';
 export { WjPdfSidePanel } from './ng/side-panel';
 export { WjPdfThumbnails } from './ng/thumbnails';

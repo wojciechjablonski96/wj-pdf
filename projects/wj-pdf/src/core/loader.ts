@@ -2,6 +2,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, TextLayer } from 'pdfjs-
 
 import { assetUrls, drawsInWorker, setWorkers, type LoaderConfig } from './config';
 import { isWorkerMissing, toError, WjPdfError } from './errors';
+import type { ReadDate } from './file-properties';
 import type { Size } from './layout';
 import { pageSize } from './page-viewport';
 import { batch, signal, type Signal } from './signals';
@@ -32,6 +33,7 @@ export interface ReadyState {
   readonly firstPage: Size;
   /** Only the loader imports pdf.js, when there is a document to open. */
   readonly TextLayer: typeof TextLayer;
+  readonly readDate: ReadDate;
   /** Aborted when the document is closed. */
   readonly closed: AbortSignal;
   /** Calls `act` each time that more of the file arrives. Returns what stops it. */
@@ -191,12 +193,21 @@ function open(
     }
     const firstPage = pageSize(await pdf.getPage(1));
     if (!closed.aborted) {
-      const { TextLayer } = pdfjs;
+      const { PDFDateString, TextLayer } = pdfjs;
+      const readDate = (text: string) => PDFDateString.toDateObject(text);
       const onArrival = (act: () => void) => {
         arrivals.add(act);
         return () => arrivals.delete(act);
       };
-      listener.state({ status: 'ready', document: pdf, firstPage, TextLayer, closed, onArrival });
+      listener.state({
+        status: 'ready',
+        document: pdf,
+        firstPage,
+        TextLayer,
+        readDate,
+        closed,
+        onArrival,
+      });
     }
   };
 

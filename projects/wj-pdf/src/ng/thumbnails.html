@@ -12,7 +12,7 @@
         class="wj-pdf-thumbnails-row"
         role="option"
         [attr.aria-current]="page === list.mark() ? 'page' : null"
-        [attr.aria-label]="texts().thumbnail(format(page))"
+        [attr.aria-label]="nameOf(page)"
         [attr.aria-posinset]="page"
         [attr.aria-setsize]="list.count()"
         [style.inset-block-start.px]="list.topOf(page)"
@@ -29,7 +29,9 @@
               [wjPdfThumbnail]="page"
             ></div>
           </div>
-          <span>{{ format(page) }}</span>
+          <span class="wj-pdf-thumbnails-name" [attr.title]="list.labelOf(page)">{{
+            list.labelOf(page) ?? format(page)
+          }}</span>
         </div>
       </div>
     }

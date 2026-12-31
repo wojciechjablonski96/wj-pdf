@@ -27,6 +27,8 @@ export interface WjPdfCommands {
   readonly print?: boolean;
   /** On by default. */
   readonly download?: boolean;
+  /** The window that tells what the file says of itself, in the menu. On by default. */
+  readonly properties?: boolean;
   /** Gives a file of the reader to the app, which decides what to do with it. Off by default. */
   readonly openFile?: boolean;
 }
@@ -43,6 +45,7 @@ const DEFAULTS: ShownCommands = {
   fullscreen: true,
   print: true,
   download: true,
+  properties: true,
   openFile: false,
 };
 
@@ -62,6 +65,7 @@ export function shownCommands(
     fullscreen: isShown('fullscreen'),
     print: isShown('print'),
     download: isShown('download'),
+    properties: isShown('properties'),
     openFile: isShown('openFile'),
   };
 }

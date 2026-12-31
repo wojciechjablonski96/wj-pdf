@@ -1,0 +1,28 @@
+<dl class="wj-pdf-properties-list">
+  @for (row of list.rows(); track row.name) {
+    <div class="wj-pdf-properties-row">
+      <dt class="wj-pdf-properties-label">{{ row.name }}</dt>
+      <dd class="wj-pdf-properties-value" dir="auto">{{ row.value }}</dd>
+    </div>
+  }
+</dl>
+@if (list.isSignatureNotRead() || list.signatures().length > 0) {
+  <div class="wj-pdf-properties-signatures" role="group" [attr.aria-labelledby]="id">
+    <p class="wj-pdf-properties-title" [id]="id">{{ texts().fileSignatures }}</p>
+    @if (list.isSignatureNotRead()) {
+      <p class="wj-pdf-properties-note">{{ texts().signatureNotRead }}</p>
+    } @else {
+      <p class="wj-pdf-properties-note">{{ texts().signaturesNotVerified }}</p>
+    }
+    @for (signature of list.signatures(); track $index) {
+      <dl class="wj-pdf-properties-list">
+        @for (row of signature.rows; track row.name) {
+          <div class="wj-pdf-properties-row">
+            <dt class="wj-pdf-properties-label">{{ row.name }}</dt>
+            <dd class="wj-pdf-properties-value" dir="auto">{{ row.value }}</dd>
+          </div>
+        }
+      </dl>
+    }
+  </div>
+}

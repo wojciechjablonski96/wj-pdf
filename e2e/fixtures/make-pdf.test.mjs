@@ -4,9 +4,11 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 
 import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
 import { NEEDLES } from './search-source.mjs';
+import { DETAILS } from './details-source.mjs';
 import { ENTRIES } from './outline-source.mjs';
 import {
   brokenPages,
+  detailedPages,
   heavyPages,
   linkPages,
   mixedPages,
@@ -72,4 +74,16 @@ test('the document of the outline has its entries, one after the other', async (
     titles,
     ENTRIES.map(({ title }) => title),
   );
+});
+
+test('the detailed document has a page for each name, and a signature over the whole file', async () => {
+  const bytes = await detailedPages();
+  const document = await PDFDocument.load(bytes, { updateMetadata: false });
+  const text = bytes.toString('latin1');
+  const [, start, end, rest] = /ByteRange \[ 0 (\d+) (\d+) (\d+) \]/.exec(text).map(Number);
+
+  assert.equal(document.getPageCount(), DETAILS.pageLabels.length);
+  assert.equal(document.getTitle(), DETAILS.properties.title);
+  assert.equal(text.slice(start, end), '<3000>');
+  assert.equal(end + rest, bytes.length);
 });

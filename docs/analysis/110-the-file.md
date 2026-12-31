@@ -1,6 +1,6 @@
 # The file: properties, names of the pages, signatures, attachments, layers
 
-Status: reviewed, to be built. Issue #110, the second group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1 to R3, R8 to R12 and R21 are approved. This document says how they are built, adds when each thing is read (F1), and changes two details (F2, F9).
+Status: reviewed. Properties, names of the pages and signatures are built; attachments and layers are to be built. Issue #110, the second group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1 to R3, R8 to R12 and R21 are approved. This document says how they are built, adds when each thing is read (F1), and changes two details (F2, F9).
 D numbers are decisions of [the plan](../wj-pdf-plan.md), F1 to F15 those of this document. A **file layer** is a layer that the author of the file made. The layers of the notes are always **note layers**.
 
 ## Goals and non-goals
@@ -75,10 +75,11 @@ interface WjPdfFileSignature {
   readonly date: Date | null;
   readonly reason: string | null;
   readonly location: string | null;
-  /** Whether it covers all the file as it is now. */
-  readonly coversWholeFile: boolean;
-  /** Whether something was changed after it, a second signature included. `null` when it is unknown. */
-  readonly changedAfter: boolean | null;
+  /**
+   * Whether something was added to the file after it, a second signature included. `false` does not
+   * mean that the file is as it was signed: that takes a real check.
+   */
+  readonly changedAfter: boolean;
 }
 
 interface WjPdfAttachment {
@@ -150,6 +151,8 @@ What R21 asks:
 thing for the app to know. "After the first page" means when the first drawing of a page has ended, well or badly, or two seconds after the document is ready, for a viewer that nobody sees. The file arrives whole in any case, so the questions add no download.
 Each question is caught alone: a file with broken signatures still has its title. A failure is told to the developer, and the signal gets what an empty file gives. The file layers are the exception: they are read as soon as the document is ready (F11), and a drawing asks pdf.js for them anyway.
 
+`isTagged` comes from `getMetadata()`, which tells whether the tags are there: `getMarkInfo()` is not asked. Each value is put on one line, and cut at 10,000 letters.
+
 **F2. The number and the size of the pages are not in `properties`.** `pageCount` and `pageSize(page)` have them already, and pages differ. The window shows the size of the page in use, as the reader sees it. `pageSize()` is in CSS pixels, 96 to the inch, so millimetres are `value * 25.4 / 96`, without decimals. The name of the paper is added when both sides are
 within one millimetre of A3, A4, A5, Letter or Legal, standing or lying. *(Changes R8.)*
 
@@ -177,6 +180,8 @@ equal names it would move a reader who changed nothing. The field asks a phone f
 
 **F7. Signatures are asked for only when the file says it may have one.** That flag is also there when the place for a signature is still empty. So, with the flag and without a list, the window says "The file has a place for a signature, or a signature that cannot be read". The words "Not verified by this viewer" are over the list, always, and are read before it. The name is
 shown as "Name in the file", because anybody can write it. The order is that of pdf.js, which starts from the one that covers the most. A change after a signature is told as a fact, "Something was added after it", because a second signature is one too. When only some signatures can be read pdf.js does not say it, and neither can we.
+
+What a signature covers is not said, which the first draft of the API did: pdf.js looks only at what comes after the signed part, so a hostile file that signs one byte and leaves out the rest would be "the whole file". To know it, the whole file must be read again. Only what is sure is told: that something was added after it.
 
 **F8. The window of the properties is a `<dialog>` that does not stop the rest**, as that of the print, and closes with `Escape`, with its button, and with the model. It is opened from the menu of the toolbar and has no button in the bar. With `commands.properties` off the entry is not there, and the model still opens the window: an option limits the reader, never the app.
 `<wj-pdf-properties>` is a list of names and values (`<dl>`) without a window, so that an app can put it anywhere. A value that is missing is not shown. Everything is written as text.

@@ -38,6 +38,7 @@ export class Toolbar {
     fullscreen: true,
     print: true,
     download: true,
+    properties: true,
     openFile: true,
   });
   protected readonly choices: readonly { command: keyof WjPdfCommands; name: string }[] = [
@@ -50,6 +51,7 @@ export class Toolbar {
     { command: 'fullscreen', name: 'Full screen' },
     { command: 'print', name: 'Print' },
     { command: 'download', name: 'Download' },
+    { command: 'properties', name: 'Properties' },
     { command: 'openFile', name: 'Open a file' },
   ];
   private readonly toolbar = viewChild.required<WjPdfToolbar>('toolbar');

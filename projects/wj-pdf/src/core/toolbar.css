@@ -107,6 +107,11 @@
   text-align: end;
 }
 
+/* The pages have names, such as "A-12". */
+.wj-pdf-toolbar-field.wj-pdf-toolbar-names {
+  inline-size: 4.75rem;
+}
+
 .wj-pdf-toolbar-list {
   min-inline-size: 0;
   cursor: pointer;

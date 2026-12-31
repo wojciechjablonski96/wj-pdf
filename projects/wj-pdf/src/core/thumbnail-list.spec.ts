@@ -7,6 +7,7 @@ const A4 = { width: 600, height: 840 };
 class FakeViewer implements ListedViewer {
   readonly page = signal(1);
   readonly pageCount = signal(100);
+  readonly pageLabels = signal<readonly string[] | null>(null);
   readonly sizes = signal<Record<number, { width: number; height: number }>>({});
   readonly gone: number[] = [];
 
@@ -56,6 +57,12 @@ const keyOf = (key: string, more: Partial<ListKey> = {}): ListKey => ({
 const press = (...keys: string[]) => keys.map((key) => list.press(keyOf(key)));
 
 describe('ThumbnailList, the rows', () => {
+  it('have the names of the pages, where there are', () => {
+    expect(list.labelOf(1)).toBeNull();
+    viewer().pageLabels.set(['i', '']);
+    expect([list.labelOf(1), list.labelOf(2), list.labelOf(3)]).toEqual(['i', null, null]);
+  });
+
   it('are those of the window, and one on each side', () => {
     expect(list.rows()).toEqual([1, 2, 3, 4, 5]);
     expect(list.height()).toBe(10_000);

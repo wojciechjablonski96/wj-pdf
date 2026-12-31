@@ -48,6 +48,9 @@ Signals to read:
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 | `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
 | `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
+| `properties()`    | `WjPdfFileProperties \| null` | What the file says of itself. `null` until it is read, just after the first page, as the next two. See [Properties and signatures](../document/properties/) |
+| `pageLabels()`    | `readonly string[] \| null` | The names of the pages, such as `iv`, with an empty text where there is none. Empty when they say no more than the numbers |
+| `fileSignatures()` | `readonly WjPdfFileSignature[] \| null` | The digital signatures, as the file tells them. **Nothing of them is checked** |
 
 What is not a signal:
 
@@ -87,6 +90,7 @@ Methods:
 | `[noteTools]`         | `readonly WjPdfNoteButton[] \| null` | `null` | Which buttons for the notes it shows with the command `notes`, in this order. Without it, all |
 | `[(signatures)]` | `readonly WjPdfSignature[]` | `[]` | The [signatures](../reading/notes/#the-signatures) that the reader has kept. The app saves them |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
+| `[(propertiesOpen)]` | `boolean`              | `false`  | Whether the window with the properties of the document is open, also without the command `properties` |
 | `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
 | Output             | Gives        | When                                                                   |
@@ -131,6 +135,14 @@ Methods:
 ### `WjPdfThumbnails`
 
 `<wj-pdf-thumbnails>` shows a small drawing of each page. See [Thumbnails](../reading/thumbnails/).
+
+| Input      | Type          | Default  | What it is                 |
+| :--------- | :------------ | :------- | :------------------------- |
+| `[viewer]` | `WjPdfViewer` | Required | The viewer of the document |
+
+### `WjPdfProperties`
+
+`<wj-pdf-properties>` lists what the file says of itself, with its signatures. See [Properties and signatures](../document/properties/).
 
 | Input      | Type          | Default  | What it is                 |
 | :--------- | :------------ | :------- | :------------------------- |
@@ -184,6 +196,7 @@ All are `boolean`, and can be missing.
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
 | `print`      | The print, with its key `Ctrl+P` or `⌘P`             | Shown                              |
 | `download`   | The download                                         | Shown                              |
+| `properties` | The window with the properties of the document, in the menu | Shown                       |
 | `openFile`   | The choice of a file of the reader                   | Hidden                             |
 
 ### `WjPdfTexts`
@@ -197,6 +210,8 @@ All are `boolean`, and can be missing.
 | `lastPage`               | `Last page`                                   |
 | `page`                   | `Page`, the name of the field                 |
 | `pageCount`              | `of 120`: a function of the number, already written for the reader |
+| `namedPageCount`         | `(4 of 120)`, the same when the pages have names: a function of the two numbers |
+| `namedPage`              | `Page iv, 4 of 120`, for screen readers, a page or a thumbnail with a name: a function of the name and the two numbers |
 | `zoomOut`                | `Zoom out`                                    |
 | `zoomIn`                 | `Zoom in`                                     |
 | `zoom`                   | `Zoom`, the name of the list                  |
@@ -213,6 +228,17 @@ All are `boolean`, and can be missing.
 | `printOrDownload`        | `It is better to download the file, and to print that.`, after it, when there is the download |
 | `download`               | `Download`                                    |
 | `openFile`               | `Open a file`                                 |
+| `properties`, `closeProperties` | `Document properties` and `Close`, the window and its button |
+| `fileTitle`, `fileAuthor`, `fileSubject`, `fileKeywords` | `Title`, `Author`, `Subject` and `Keywords`, its first rows |
+| `fileProgram`, `fileProducer`, `fileCreated`, `fileModified` | `Written with`, `PDF made with`, `Created` and `Changed` |
+| `fileVersion`, `fileSize`, `filePages`, `filePageSize` | `PDF version`, `Size of the file`, `Pages` and `Size of this page` |
+| `fileForm`, `fileTags`, `yes`, `no` | `Form` and `Tags for screen readers`, with `Yes` or `No` |
+| `pageSize`               | `210 × 297 mm (A4)`: a function of the two numbers and of the paper, which can be `null` |
+| `fileSignatures`         | `Signatures`, the list of those of the file   |
+| `signaturesNotVerified`  | `Not verified by this viewer`, always above them: do not take it away |
+| `signatureNotRead`       | `The file has a place for a signature, or a signature that cannot be read.` |
+| `signerName`, `signedAt`, `signatureReason`, `signatureLocation` | `Name in the file`, `Date`, `Reason` and `Place`, the rows of a signature |
+| `changedAfter`           | `Something was added after it`, with `Yes`: without it there is no row |
 | `menu`                   | `More commands`                               |
 | `loading`                | `Loading`, the name of the line that shows how much has arrived |
 | `search`                 | `Find`, the button of the search bar, and the name of the bar |
@@ -309,6 +335,34 @@ The Italian texts: a whole `WjPdfTexts`.
 | Property    | Type     | What it is          |
 | :---------- | :------- | :------------------ |
 | `pageCount` | `number` | The number of pages |
+
+### `WjPdfFileProperties`
+
+What the file says of itself. Nobody checks it. What is not in the file is `null`.
+
+| Property        | Type             | What it is                                                         |
+| :-------------- | :--------------- | :----------------------------------------------------------------- |
+| `title`, `author`, `subject`, `keywords` | `string \| null` | As the author wrote them                  |
+| `program`       | `string \| null` | The program the document was written with                          |
+| `producer`      | `string \| null` | The one that made the PDF of it                                    |
+| `created`, `modified` | `Date \| null` | When                                                           |
+| `version`       | `string \| null` | The version of the format, such as `1.7`                           |
+| `size`          | `number \| null` | The size of the file, in bytes                                     |
+| `hasForm`       | `boolean`        | Whether it has a form. A place for a signature on a page is one    |
+| `hasSignatures` | `boolean`        | Whether it has a signature, or a place for one                     |
+| `isTagged`      | `boolean`        | Whether it tells screen readers what is a title, a list or a table |
+
+### `WjPdfFileSignature`
+
+A digital signature, as the file tells it. **Nothing of it is checked**: see [Properties and signatures](../document/properties/#the-signatures).
+
+| Property          | Type              | What it is                                                                 |
+| :---------------- | :---------------- | :------------------------------------------------------------------------- |
+| `id`              | `string`          | Different for each one, for a `track`                                      |
+| `name`            | `string \| null`  | What the file writes, which is not the name in the certificate             |
+| `date`            | `Date \| null`    | When, as the file writes it                                                |
+| `reason`, `location` | `string \| null` | Why and where, as the file writes them                                   |
+| `changedAfter`    | `boolean`         | Whether something was added to the file after it, a second signature included. **`false` does not mean that the file is as it was signed** |
 
 ### `WjPdfPasswordRequest`
 

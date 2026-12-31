@@ -11,6 +11,7 @@ const USUAL = {
   fullscreen: true,
   print: true,
   download: true,
+  properties: true,
   openFile: false,
 };
 
@@ -29,6 +30,7 @@ describe('shownCommands', () => {
         rotation: false,
         print: false,
         download: false,
+        properties: false,
         fullscreen: false,
       },
     );
@@ -42,6 +44,7 @@ describe('shownCommands', () => {
       fullscreen: false,
       print: false,
       download: false,
+      properties: false,
       openFile: true,
     });
   });

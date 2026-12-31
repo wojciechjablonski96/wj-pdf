@@ -60,6 +60,14 @@ export class WjPdfThumbnails {
   /** @internal */
   protected readonly format = (page: number) => this.numbers.format(page);
   /** @internal */
+  protected readonly nameOf = (page: number) => {
+    const label = this.list.labelOf(page);
+    const { namedPage, thumbnail } = this.texts();
+    return label === null
+      ? thumbnail(this.format(page))
+      : namedPage(label, this.format(page), this.format(this.list.count()));
+  };
+  /** @internal */
   protected isPointed = false;
   /** The pages of the rows that are in the DOM: those of the list are there only after the next render. */
   private shown: readonly number[] = [];

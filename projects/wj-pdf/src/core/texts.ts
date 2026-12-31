@@ -10,6 +10,8 @@ export interface WjPdfTexts {
   readonly page: string;
   /** What follows the field, such as "of 120". The number is already written for the reader. */
   readonly pageCount: (count: string) => string;
+  /** The same when the pages have names, and the field shows the name. */
+  readonly namedPageCount: (page: string, count: string) => string;
   readonly zoomOut: string;
   readonly zoomIn: string;
   /** The name of the list of zooms. */
@@ -31,6 +33,39 @@ export interface WjPdfTexts {
   readonly printOrDownload: string;
   readonly download: string;
   readonly openFile: string;
+  /** What the file says of itself: the entry of the menu, and the name of its window. */
+  readonly properties: string;
+  readonly closeProperties: string;
+  readonly fileTitle: string;
+  readonly fileAuthor: string;
+  readonly fileSubject: string;
+  readonly fileKeywords: string;
+  readonly fileProgram: string;
+  readonly fileProducer: string;
+  readonly fileCreated: string;
+  readonly fileModified: string;
+  readonly fileVersion: string;
+  readonly fileSize: string;
+  readonly filePages: string;
+  readonly filePageSize: string;
+  /** In millimetres. The paper is such as "A4", and `null` when it has no name. */
+  readonly pageSize: (width: string, height: string, paper: string | null) => string;
+  readonly fileForm: string;
+  /** What tells screen readers what is a title, a list or a table. */
+  readonly fileTags: string;
+  readonly yes: string;
+  readonly no: string;
+  /** The name of the list of the signatures of the file. */
+  readonly fileSignatures: string;
+  /** Always over that list: it must not be taken away. */
+  readonly signaturesNotVerified: string;
+  readonly signatureNotRead: string;
+  readonly signerName: string;
+  readonly signedAt: string;
+  readonly signatureReason: string;
+  readonly signatureLocation: string;
+  /** How much of the file the signature covers, and the two answers. */
+  readonly changedAfter: string;
   /** The button of the menu. */
   readonly menu: string;
   /** The name of the line that shows how much of the document has arrived. */
@@ -111,6 +146,8 @@ export interface WjPdfTexts {
   readonly document: string;
   /** The name of a page of the document, for screen readers. */
   readonly documentPage: (page: string, count: string) => string;
+  /** The same for a page with a name, such as "iv": also of a thumbnail. */
+  readonly namedPage: (name: string, page: string, count: string) => string;
   /** The name of a link to a page, when the file gives none. */
   readonly linkToPage: (page: string) => string;
   /** In the place of a page that cannot be drawn. With an empty text there is nothing. */
@@ -210,6 +247,7 @@ export type ViewerTexts = NoteTexts &
     WjPdfTexts,
     | 'document'
     | 'documentPage'
+    | 'namedPage'
     | 'linkToPage'
     | 'pageNotShown'
     | 'noteLayer'
@@ -233,6 +271,7 @@ export type ViewerTexts = NoteTexts &
 const VIEWER: ViewerTexts = {
   document: 'PDF document',
   documentPage: (page, count) => `Page ${page} of ${count}`,
+  namedPage: (name, page, count) => `Page ${name}, ${page} of ${count}`,
   linkToPage: (page) => `Page ${page}`,
   pageNotShown: 'This page cannot be shown',
   noteLayer: 'Notes',
@@ -276,6 +315,7 @@ const english = (): WjPdfTexts => ({
   lastPage: 'Last page',
   page: 'Page',
   pageCount: (count) => `of ${count}`,
+  namedPageCount: (page, count) => `(${page} of ${count})`,
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
   zoom: 'Zoom',
@@ -338,6 +378,33 @@ const english = (): WjPdfTexts => ({
   keepSignature: 'Keep it in the list',
   placeSignature: 'Add',
   cancel: 'Cancel',
+  properties: 'Document properties',
+  closeProperties: 'Close',
+  fileTitle: 'Title',
+  fileAuthor: 'Author',
+  fileSubject: 'Subject',
+  fileKeywords: 'Keywords',
+  fileProgram: 'Written with',
+  fileProducer: 'PDF made with',
+  fileCreated: 'Created',
+  fileModified: 'Changed',
+  fileVersion: 'PDF version',
+  fileSize: 'Size of the file',
+  filePages: 'Pages',
+  filePageSize: 'Size of this page',
+  pageSize: (width, height, paper) => `${width} × ${height} mm${paper ? ` (${paper})` : ''}`,
+  fileForm: 'Form',
+  fileTags: 'Tags for screen readers',
+  yes: 'Yes',
+  no: 'No',
+  fileSignatures: 'Signatures',
+  signaturesNotVerified: 'Not verified by this viewer',
+  signatureNotRead: 'The file has a place for a signature, or a signature that cannot be read.',
+  signerName: 'Name in the file',
+  signedAt: 'Date',
+  signatureReason: 'Reason',
+  signatureLocation: 'Place',
+  changedAfter: 'Something was added after it',
   noteColor: 'Colour',
   noteThickness: 'Thickness',
   noteOpacity: 'Opacity',

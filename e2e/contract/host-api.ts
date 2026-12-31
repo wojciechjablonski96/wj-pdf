@@ -15,6 +15,7 @@ export interface HostCommands {
   readonly fullscreen?: boolean;
   readonly print?: boolean;
   readonly download?: boolean;
+  readonly properties?: boolean;
   readonly openFile?: boolean;
 }
 
@@ -47,6 +48,8 @@ export interface HostInputs {
   readonly fullscreen?: boolean;
   /** Whether the search bar of this toolbar is open. */
   readonly searchOpen?: boolean;
+  /** Whether its window with the properties of the document is open. */
+  readonly propertiesOpen?: boolean;
   /** Whether the app has the side panel beside the viewer. The button of the toolbar changes it too. */
   readonly sidePanelOpen?: boolean;
   /** The tabs of this panel, and the one that is shown. */
@@ -102,6 +105,10 @@ export interface HostState {
   readonly downloading: boolean;
   readonly printing: { readonly done: number; readonly total: number } | null;
   readonly focused: boolean;
+  /** What the file says of itself. */
+  readonly properties: Readonly<Record<string, unknown>> | null;
+  readonly pageLabels: readonly string[] | null;
+  readonly fileSignatures: readonly Readonly<Record<string, unknown>>[] | null;
   /** How many hits there are, and which one is the current one. */
   readonly search: {
     readonly status: string;
@@ -112,6 +119,7 @@ export interface HostState {
     readonly query: string;
   };
   readonly searchOpen: boolean;
+  readonly propertiesOpen: boolean;
   /** `current` is the title of the entry of the current page. */
   readonly outline: { readonly status: string; readonly current: string | null };
   readonly sidePanelOpen: boolean;
@@ -127,7 +135,7 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom`, `rotation`, `searchOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
+ * `zoom`, `rotation`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
  * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * `commands` are those of the toolbar and `printOptions` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes

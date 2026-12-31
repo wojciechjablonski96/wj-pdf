@@ -131,10 +131,18 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
   await expect(menu(page).getByRole('button')).toHaveText([
     'Stampa',
     'Scarica',
+    'Proprietà del documento',
     'Prima pagina',
     'Ultima pagina',
   ]);
-  const none = { search: false, zoom: false, page: false, print: false, download: false };
+  const none = {
+    search: false,
+    zoom: false,
+    page: false,
+    print: false,
+    download: false,
+    properties: false,
+  };
   await viewer.set({ commands: none });
   await expect(toolbar.getByRole('button')).toHaveCount(0);
 });

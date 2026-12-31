@@ -38,7 +38,7 @@ Under `62.5rem` of its own width, 1000 px, one button opens all the tools for th
 
 ## Which commands
 
-`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `notes`, `fullscreen`, `print`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`, `sidePanel` and `notes`.
+`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `notes`, `fullscreen`, `print`, `download`, `properties` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`, `sidePanel` and `notes`.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -63,6 +63,10 @@ The button prepares the pages and opens the print window of the browser. A small
 - `(printFailed)` gives the error when the pages cannot be made: the toolbar does not show it.
 - The small window is only for a print that began here. When your app calls `print()`, it shows its own.
 - With `{ print: false }` there is no button, no key and no small window.
+
+## The properties
+
+"Document properties", in the menu, opens a window with what the file says of itself, the size of the page in use and the signatures: see [Properties and signatures](../../document/properties/). `[(propertiesOpen)]` opens and closes it from your app, also with `{ properties: false }`, which only takes the entry out of the menu.
 
 ## The side panel
 

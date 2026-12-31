@@ -30,6 +30,7 @@ export default defineConfig({
             'document/errors',
             'document/download',
             'document/print',
+            'document/properties',
           ],
         },
         {

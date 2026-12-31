@@ -1,0 +1,45 @@
+/* What the file says of itself. It takes the colours and the letters of what it is in. */
+
+.wj-pdf-properties {
+  display: grid;
+  gap: 1rem;
+}
+
+.wj-pdf-properties-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.wj-pdf-properties-row {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 0.75rem;
+}
+
+.wj-pdf-properties-label {
+  color: color-mix(in srgb, currentcolor 75%, transparent);
+}
+
+/* A file can have values of any length, and without spaces. */
+.wj-pdf-properties-value {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wj-pdf-properties-signatures {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.wj-pdf-properties-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.wj-pdf-properties-note {
+  margin: 0;
+}

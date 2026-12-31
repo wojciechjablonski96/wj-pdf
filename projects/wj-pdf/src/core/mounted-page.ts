@@ -56,6 +56,8 @@ export interface MountOptions {
   readonly showNotes?: (sheet: HTMLElement, page: PDFPageProxy) => () => void;
   /** The page stays, and its links have left the DOM. */
   readonly linksRemoved: () => void;
+  /** A drawing has ended, well or badly. */
+  readonly ended?: () => void;
   /** In milliseconds: for the page to arrive, for each drawing, for the text, and for the links. */
   readonly timeLimit?: number;
 }
@@ -167,6 +169,7 @@ export function mountPage(
       if (!isMounted) {
         return;
       }
+      options.ended?.();
       if (!isTextStarted) {
         // It may still wait in the queue, since the page was far.
         removeText?.();

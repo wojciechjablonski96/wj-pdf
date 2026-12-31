@@ -1,5 +1,5 @@
 /** A PDF of these objects, numbered from 1, where the first one is the catalog. For files that no library writes. */
-function rawPdf(objects: readonly string[]): Uint8Array {
+function rawPdf(objects: readonly string[], more = ''): Uint8Array {
   let text = '%PDF-1.7\n';
   const entries = objects.map((object, index) => {
     const start = String(text.length).padStart(10, '0');
@@ -8,7 +8,7 @@ function rawPdf(objects: readonly string[]): Uint8Array {
   });
   const size = objects.length + 1;
   const table = `xref\n0 ${size}\n0000000000 65535 f \n${entries.join('')}`;
-  const trailer = `trailer\n<</Size ${size}/Root 1 0 R>>\nstartxref\n${text.length}\n%%EOF`;
+  const trailer = `trailer\n<</Size ${size}/Root 1 0 R${more}>>\nstartxref\n${text.length}\n%%EOF`;
   return new TextEncoder().encode(text + table + trailer);
 }
 
@@ -36,6 +36,35 @@ export function emptyPages(
       ([width, height]) => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]${more}>>`,
     ),
   ]);
+}
+
+/**
+ * Four A4 pages with the names "i", "ii", "A-1" and "A-1", a title, a date, and a place for a signature:
+ * empty, or with a signature that nobody made, and that covers the whole file.
+ */
+export function detailedPages(isSigned = false): Uint8Array {
+  const page = '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>';
+  const write = (range: string) =>
+    rawPdf(
+      [
+        '<</Type/Catalog/Pages 2 0 R/AcroForm<</SigFlags 3/Fields[8 0 R]>>' +
+          '/PageLabels<</Nums[0<</S/r>>2<</S/D/P(A-)>>3<</S/D/P(A-)>>]>>>>',
+        '<</Type/Pages/Count 4/Kids[3 0 R 4 0 R 5 0 R 6 0 R]>>',
+        ...[page, page, page, page],
+        '<</Title(A small file)/CreationDate(D:20240131120000Z)>>',
+        `<</FT/Sig/T(One)${isSigned ? '/V 9 0 R' : ''}>>`,
+        '<</Type/Sig/Filter/Adobe.PPKLite/SubFilter/adbe.pkcs7.detached/Name(Jane)/Reason(I agree)' +
+          `/ByteRange[${range}]/Contents<3000>>>`,
+      ],
+      '/Info 7 0 R',
+    );
+  const empty = '0 0000 0000 0000';
+  const text = new TextDecoder().decode(write(empty));
+  // All the file but the signature itself.
+  const start = text.indexOf('<3000>');
+  const end = start + '<3000>'.length;
+  const range = [start, end, text.length - end].map((each) => String(each).padStart(4, '0'));
+  return write(`0 ${range.join(' ')}`);
 }
 
 /** Pages of 600 by 800 points, each with these lines: what to write, and the `Tm` of its place. */

@@ -28,9 +28,12 @@ import {
   type WjPdfZoom,
 } from '../core/engine';
 import type { WjPdfError } from '../core/errors';
+import type { WjPdfFileProperties } from '../core/file-properties';
+import type { WjPdfFileSignature } from '../core/file-signatures';
 import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loader';
 import type { WjPdfNotes } from '../core/notes';
 import type { WjPdfDocumentOutline } from '../core/outline';
+import { labelOf } from '../core/page-labels';
 import type { WjPdfPrinted, WjPdfPrintOptions, WjPdfPrintProgress } from '../core/print';
 import type { WjPdfRotation } from '../core/rotation';
 import type { WjPdfSearch } from '../core/search';
@@ -151,6 +154,16 @@ export class WjPdfViewer {
   readonly printing: Signal<WjPdfPrintProgress | null> = this.engine.printing;
   /** Whether the focus is in the viewer, for the keys of the app. */
   readonly focused: Signal<boolean> = this.engine.focused;
+  /** What the file says of itself. `null` until it is read, just after the first page, as the next two. */
+  readonly properties: Signal<WjPdfFileProperties | null> = this.engine.details.properties;
+  /**
+   * The names of the pages, such as "iv", one for each page: an empty text where there is none. The list is
+   * empty when they say no more than the numbers. `goTo()` and `page` are always about the numbers.
+   */
+  readonly pageLabels: Signal<readonly string[] | null> = this.engine.details.pageLabels;
+  /** The digital signatures, as the file tells them: **nothing of them is checked**. */
+  readonly fileSignatures: Signal<readonly WjPdfFileSignature[] | null> =
+    this.engine.details.signatures;
   /** The search in the document: what to look for, what is found, and how to go from one to the next. */
   readonly search: WjPdfSearch = this.engine.search;
   /** The table of contents that is in the document. It is read only when `outline.load()` asks for it. */
@@ -254,6 +267,14 @@ export class WjPdfViewer {
   /** The pages that `print()` would print with these options, from 1. A template can follow it. */
   pagesToPrint(options?: WjPdfPrintOptions): readonly number[] {
     return this.engine.pagesToPrint(options);
+  }
+
+  /** @internal */
+  protected pageName(page: number): string {
+    const [number, count] = [this.format(page), this.format(this.pageCount())];
+    const label = labelOf(this.pageLabels(), page);
+    const { namedPage, documentPage } = this.texts();
+    return label === null ? documentPage(number, count) : namedPage(label, number, count);
   }
 
   /** @internal */

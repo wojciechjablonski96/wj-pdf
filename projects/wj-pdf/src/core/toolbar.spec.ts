@@ -11,6 +11,7 @@ class FakeViewer {
   readonly progress = signal<number | null>(1);
   readonly page = signal(1);
   readonly pageCount = signal(120);
+  readonly pageLabels = signal<readonly string[] | null>(null);
   readonly zoom = signal<WjPdfZoom>(1);
   /** What a zoom that is a word gives. */
   readonly fitting = signal(1.37);
@@ -41,6 +42,53 @@ function toolbarOf(page = 1) {
   viewer.page.set(page);
   return { viewer, toolbar: new Toolbar(signal(viewer)) };
 }
+
+describe('Toolbar, the names of the pages', () => {
+  function named(page = 1) {
+    const all = toolbarOf(page);
+    all.viewer.pageCount.set(5);
+    all.viewer.pageLabels.set(['i', 'ii', 'A-1', 'A-1', '']);
+    return all;
+  }
+
+  it('are in the field, and the number where there is none', () => {
+    const { viewer, toolbar } = named(2);
+    expect(toolbar.hasLabels()).toBe(true);
+    expect(toolbar.pageText()).toBe('ii');
+    viewer.page.set(5);
+    expect(toolbar.pageText()).toBe('5');
+    viewer.pageLabels.set([]);
+    viewer.page.set(2);
+    expect(toolbar.hasLabels()).toBe(false);
+    expect(toolbar.pageText()).toBe('2');
+  });
+
+  it.each([
+    ['ii', 2],
+    [' II ', 2],
+    ['a-1', 3],
+    ['4', 4],
+  ])('go to the page of %j', (text, page) => {
+    const { viewer, toolbar } = named(1);
+    toolbar.typePage(text);
+    expect(toolbar.enterPage()).toBe(true);
+    expect(viewer.visited).toEqual([page]);
+  });
+
+  it.each(['iii', '6', '0', ''])('go nowhere with %j', (text) => {
+    const { viewer, toolbar } = named(1);
+    toolbar.typePage(text);
+    expect(toolbar.enterPage()).toBe(false);
+    expect(viewer.visited).toEqual([]);
+  });
+
+  it('do not move from the second of two pages with one name', () => {
+    const { viewer, toolbar } = named(4);
+    toolbar.typePage('A-1');
+    expect(toolbar.enterPage()).toBe(false);
+    expect(viewer.visited).toEqual([]);
+  });
+});
 
 describe('Toolbar, the pages', () => {
   it('goes to the pages around, and to the ends', () => {

@@ -1,0 +1,23 @@
+<dialog
+  #dialog
+  class="wj-pdf-small-window wj-pdf-properties-window"
+  popover="manual"
+  [attr.aria-labelledby]="id"
+>
+  <div class="wj-pdf-properties-top">
+    <p class="wj-pdf-properties-title" [id]="id">{{ texts().properties }}</p>
+    <button
+      #close
+      class="wj-pdf-toolbar-button"
+      type="button"
+      [attr.aria-label]="texts().closeProperties"
+      [title]="texts().closeProperties"
+      (click)="open.set(false)"
+    >
+      <wj-pdf-icon name="close" />
+    </button>
+  </div>
+  @if (open()) {
+    <wj-pdf-properties [viewer]="viewer()" />
+  }
+</dialog>

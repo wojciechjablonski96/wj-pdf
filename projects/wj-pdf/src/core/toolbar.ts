@@ -2,6 +2,7 @@ import type { WjPdfZoom } from './engine';
 import { toError, type WjPdfError } from './errors';
 import { clampScale } from './layout';
 import type { WjPdfStatus } from './loader';
+import { labelOf, pageNamed } from './page-labels';
 import { toRotation, type WjPdfRotation } from './rotation';
 import { computed, signal, type Signal, type WritableSignal } from './signals';
 
@@ -11,6 +12,7 @@ export interface ToolbarViewer {
   readonly progress: Signal<number | null>;
   readonly page: Signal<number>;
   readonly pageCount: Signal<number>;
+  readonly pageLabels: Signal<readonly string[] | null>;
   readonly zoom: WritableSignal<WjPdfZoom>;
   readonly effectiveZoom: Signal<number>;
   readonly rotation: WritableSignal<WjPdfRotation>;
@@ -43,7 +45,12 @@ export class Toolbar {
   readonly canGoBack = computed(() => this.isReady() && this.viewer().page() > 1);
   readonly canGoOn = computed(() => this.isReady() && this.viewer().page() < this.pageCount());
   readonly pageCount = computed(() => this.viewer().pageCount());
-  readonly pageText = computed(() => this.draft() ?? String(this.viewer().page()));
+  /** The pages have names, which can have letters: the field shows them. */
+  readonly hasLabels = computed(() => !!this.viewer().pageLabels()?.length);
+  readonly pageText = computed(() => {
+    const page = this.viewer().page();
+    return this.draft() ?? labelOf(this.viewer().pageLabels(), page) ?? String(page);
+  });
 
   private readonly percent = computed(() => toPercent(this.viewer().effectiveZoom()));
   readonly canZoomOut = computed(() => this.isReady() && this.zoomed(1 / ZOOM_STEP) !== null);
@@ -102,15 +109,20 @@ export class Toolbar {
   }
 
   /**
-   * Goes to the page in the field, if the reader changed it and there is such a page. Going to the
-   * page in use would move the document to its start, also when the reader only passes with Tab.
+   * Goes to the page in the field, by its name or its number, if the reader changed it and there is
+   * such a page. Going to the page in use would move the document to its start, also when the reader
+   * only passes with Tab.
    */
   enterPage(): boolean {
     const text = this.draft()?.trim() ?? '';
     this.draft.set(null);
-    const page = /^\d+$/.test(text) ? Number(text) : 0;
+    // Of two pages with this name it would go to the first, from the second too.
+    if (!this.isReady() || text === this.pageText()) {
+      return false;
+    }
+    const page = pageNamed(this.viewer().pageLabels(), text) ?? 0;
     const isThere = page >= 1 && page <= this.pageCount();
-    return this.isReady() && isThere && page !== this.viewer().page() && this.goTo(page);
+    return isThere && page !== this.viewer().page() && this.goTo(page);
   }
 
   zoomOut(): boolean {

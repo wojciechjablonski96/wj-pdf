@@ -83,6 +83,14 @@
   outline: var(--current-edge);
 }
 
+/* The pages of a file can have long names, and the rows have one height. */
+.wj-pdf-thumbnails-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* It has the shape of page 1, and the other pages are in the middle of it. */
 .wj-pdf-thumbnails-box {
   display: grid;

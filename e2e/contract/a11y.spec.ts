@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { ROWS } from '../fixtures/tagged-source.mjs';
 import { giveManyPages, MANY } from './many-pages';
 import { NOTES } from './note-samples';
-import { BROKEN, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
+import { BROKEN, DETAILED, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
 import { test } from './viewer-test';
 
 const pageOf = (page: Page, number: number) =>
@@ -50,6 +50,13 @@ for (const scheme of ['light', 'dark']) {
       const words = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('words') };
       await (await chooser).setFiles(words);
       await expect(page.locator('.wj-pdf-toolbar-failure')).toBeVisible();
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
+    test('in the properties of the document', async ({ page, viewer }) => {
+      await viewer.read({ src: DETAILED, zoom: 1, toolbar: true, propertiesOpen: true });
+      const window = page.getByRole('dialog', { name: 'Document properties' });
+      await expect(window).toContainText('Not verified by this viewer');
       expect(await problemsOf(page)).toEqual([]);
     });
 

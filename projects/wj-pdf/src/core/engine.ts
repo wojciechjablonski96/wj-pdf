@@ -6,6 +6,7 @@ import { dataOf, fileNameOf } from './document-data';
 import { Download } from './download';
 import { DrawScale } from './draw-scale';
 import { withoutSecrets, WjPdfError } from './errors';
+import { FileDetails } from './file-details';
 import { FocusKeeper } from './focus-keeper';
 import { FocusWithin } from './focus-within';
 import { Follower } from './follower';
@@ -324,6 +325,8 @@ export class Engine {
   readonly search: Search;
   /** The table of contents of the document, which the app reads and drives. */
   readonly outline: Outline;
+  /** What the file says beside its pages. */
+  readonly details: FileDetails;
   /** The notes of the app and of the reader. */
   readonly notes: Notes;
   private readonly shownNotes = computed(() =>
@@ -369,6 +372,7 @@ export class Engine {
       drawn: () => this.queue.rest(DRAWING_WAIT),
       warn: config.warn,
     });
+    this.details = new FileDetails({ file: this.ready, warn: config.warn });
     this.outline = new Outline({
       document: this.document,
       place: this.place,
@@ -945,6 +949,7 @@ export class Engine {
       this.watch(this.loader.state, (state) => this.tell(state)),
       this.watch(this.search.asked, () => this.search.update()),
       this.watch(this.outline.asked, () => this.outline.update()),
+      this.watch(this.ready, () => this.details.update()),
       this.watch(this.place.page, () => this.outline.pageChanged()),
       this.watch(this.search.marks, (marks) => this.marks.update(marks)),
       // A new object when one of them changes.
@@ -1039,6 +1044,7 @@ export class Engine {
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       structureWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),
+      ended: () => this.details.read(),
     });
   }
 
@@ -1078,6 +1084,7 @@ export class Engine {
         this.close();
         this.search.update();
         this.outline.update();
+        this.details.update();
         this.thumbnails.update();
         this.exchange.forget();
         this.applied = null;

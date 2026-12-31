@@ -22,7 +22,7 @@ let windows = 0;
 @Component({
   selector: 'wj-pdf-print-window',
   templateUrl: './print-window.html',
-  styleUrl: '../core/print-window.css',
+  styleUrls: ['../core/small-window.css', '../core/print-window.css'],
   // The styles are shared with the windows of the other frameworks, and use class names only.
   encapsulation: ViewEncapsulation.None,
   host: { '(keydown.escape)': 'escape($event)' },

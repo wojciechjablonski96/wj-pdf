@@ -1,3 +1,4 @@
+import { labelOf } from './page-labels';
 import { computed, signal, untracked, type Signal } from './signals';
 import type { Watch } from './watch';
 
@@ -5,6 +6,7 @@ import type { Watch } from './watch';
 export interface ListedViewer {
   readonly page: Signal<number>;
   readonly pageCount: Signal<number>;
+  readonly pageLabels: Signal<readonly string[] | null>;
   pageSize(page: number): { readonly width: number; readonly height: number } | null;
   goTo(page: number): void;
 }
@@ -118,6 +120,11 @@ export class ThumbnailList {
     if (isMarkSeen) {
       this.top.set(this.topToShow(mark));
     }
+  }
+
+  /** The name of a page. `null` when it has none. */
+  labelOf(page: number): string | null {
+    return labelOf(this.viewer().pageLabels(), page);
   }
 
   /** Where the row of a page begins. */

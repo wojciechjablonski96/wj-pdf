@@ -31,6 +31,7 @@ import { Icon } from './icon';
 import { injectLocale } from './locale';
 import { NoteButtons } from './note-buttons';
 import { PrintWindow } from './print-window';
+import { PropertiesWindow } from './properties-window';
 import { WJ_PDF_CONFIG } from './provide';
 import { SearchBar } from './search-bar';
 import { injectTexts, readIn } from './texts';
@@ -46,7 +47,7 @@ let toolbars = 0;
  */
 @Component({
   selector: 'wj-pdf-toolbar',
-  imports: [Icon, NoteButtons, PrintWindow, SearchBar],
+  imports: [Icon, NoteButtons, PrintWindow, PropertiesWindow, SearchBar],
   templateUrl: './toolbar.html',
   styleUrl: '../core/toolbar.css',
   // The styles are shared with the toolbars of the other frameworks, and use class names only.
@@ -87,6 +88,12 @@ export class WjPdfToolbar {
    * has no panel: the app shows its own, such as a `<wj-pdf-side-panel>`, while this is `true`.
    */
   readonly sidePanelOpen = model(false);
+
+  /**
+   * Whether the window with the properties of the document is open. The app can open it also without the
+   * command `properties`, which only decides what the reader finds in the menu.
+   */
+  readonly propertiesOpen = model(false);
 
   /** The reader chose a file, with the command `openFile`. The viewer does not open it by itself. */
   readonly fileOpened = output<File>();
@@ -135,8 +142,8 @@ export class WjPdfToolbar {
   });
   /** @internal */
   protected readonly hasFileCommands = computed(() => {
-    const { openFile, print, download, fullscreen } = this.shown();
-    return openFile || print || download || fullscreen;
+    const { openFile, print, download, fullscreen, properties } = this.shown();
+    return openFile || print || download || fullscreen || properties;
   });
   /** @internal */
   protected readonly hasFileButtons = computed(() => {
@@ -149,6 +156,14 @@ export class WjPdfToolbar {
    */
   protected readonly hasPrintWindow = linkedSignal<boolean, boolean>({
     source: this.printing.isOpen,
+    computation: (isOpen, before) => isOpen || (before?.value ?? false),
+  });
+  /**
+   * As that of the print.
+   * @internal
+   */
+  protected readonly hasPropertiesWindow = linkedSignal<boolean, boolean>({
+    source: this.propertiesOpen,
     computation: (isOpen, before) => isOpen || (before?.value ?? false),
   });
   /** @internal */
@@ -164,9 +179,16 @@ export class WjPdfToolbar {
     this.fullScreen.isOn() ? this.texts().exitFullscreen : this.texts().enterFullscreen,
   );
   /** @internal */
-  protected readonly pageCount = computed(() =>
-    this.rules.isReady() ? this.texts().pageCount(this.format(this.rules.pageCount())) : '',
-  );
+  protected readonly pageCount = computed(() => {
+    if (!this.rules.isReady()) {
+      return '';
+    }
+    const { pageCount, namedPageCount } = this.texts();
+    const count = this.format(this.rules.pageCount());
+    return this.rules.hasLabels()
+      ? namedPageCount(this.format(this.viewer().page()), count)
+      : pageCount(count);
+  });
   /** @internal */
   protected readonly percents = ZOOM_PERCENTS;
   /** @internal */
@@ -288,6 +310,12 @@ export class WjPdfToolbar {
     if (!this.element.nativeElement.querySelector('dialog:modal')) {
       this.print();
     }
+    return true;
+  }
+
+  /** @internal */
+  protected openProperties(): boolean {
+    this.propertiesOpen.set(true);
     return true;
   }
 

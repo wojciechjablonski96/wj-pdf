@@ -23,6 +23,8 @@ export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
 export const SEARCH = '/fixtures/search.pdf';
 export const OUTLINE = '/fixtures/outline.pdf';
+/** It says all of itself: see details-source.mjs. */
+export const DETAILED = '/fixtures/details.pdf';
 /** Three pages. The second one is not in the file. */
 export const BROKEN = '/fixtures/broken.pdf';
 /** It says what its parts are: see tagged-source.mjs. */

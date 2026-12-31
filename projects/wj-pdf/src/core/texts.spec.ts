@@ -33,6 +33,7 @@ describe('resolveTexts', () => {
     expect(Object.keys(texts)).toEqual([
       'document',
       'documentPage',
+      'namedPage',
       'linkToPage',
       'pageNotShown',
       'noteLayer',
@@ -85,11 +86,15 @@ describe('resolveTexts', () => {
     const same = (Object.keys(english) as (keyof WjPdfTexts)[]).filter(
       (key) => String(WJ_PDF_IT[key]) === String(english[key]),
     );
-    // The word is the same in both.
-    expect(same).toEqual(['zoom']);
+    // They are the same in both.
+    expect(same).toEqual(['zoom', 'pageSize', 'no']);
     expect(Object.keys(WJ_PDF_IT).sort()).toEqual(Object.keys(english).sort());
     expect(WJ_PDF_IT.pageCount('120')).toBe('di 120');
     expect(WJ_PDF_IT.documentPage('3', '120')).toBe('Pagina 3 di 120');
+    expect(WJ_PDF_IT.namedPage('iii', '3', '120')).toBe('Pagina iii, 3 di 120');
+    expect(WJ_PDF_IT.namedPageCount('3', '120')).toBe('(3 di 120)');
+    expect(WJ_PDF_IT.pageSize('100', '200', null)).toBe('100 × 200 mm');
+    expect(WJ_PDF_IT.pageSize('210', '297', 'A4')).toBe('210 × 297 mm (A4)');
     expect(WJ_PDF_IT.linkToPage('4')).toBe('Pagina 4');
     expect(WJ_PDF_IT.copiedPart('3')).toBe('Copiato. Pagine senza il loro testo: 3');
   });
