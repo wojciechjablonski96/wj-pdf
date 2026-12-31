@@ -51,8 +51,9 @@ test('the pen: chosen, set, used at the first press on the page, undone and redo
   const note = viewer.note('Drawing');
   await expect(note).toHaveCount(1);
   const height = (await note.boundingBox())!.height;
+  // 8 points are 10.7 pixels. Firefox measures a line as if its ends were square and turned: 15.1.
   expect(height).toBeGreaterThan(6);
-  expect(height).toBeLessThan(12);
+  expect(height).toBeLessThan(16);
 
   await button(page, 'Undo').click();
   await expect(note).toHaveCount(0);
