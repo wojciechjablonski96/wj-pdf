@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   model,
   output,
   untracked,
@@ -21,12 +22,15 @@ import type { WjPdfError } from '../core/errors';
 import { FullScreen } from '../core/full-screen';
 import { NoteCommands } from '../core/note-commands';
 import type { WjPdfNoteButton } from '../core/note-types';
+import { PrintCommands } from '../core/print-commands';
+import { followPrintKey } from '../core/print-key';
 import { SearchRules } from '../core/search-rules';
 import type { WjPdfSignature } from '../core/signatures';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
 import { injectLocale } from './locale';
 import { NoteButtons } from './note-buttons';
+import { PrintWindow } from './print-window';
 import { WJ_PDF_CONFIG } from './provide';
 import { SearchBar } from './search-bar';
 import { injectTexts, readIn } from './texts';
@@ -37,12 +41,12 @@ import { watchIn } from './watch';
 let toolbars = 0;
 
 /**
- * The commands of a viewer: side panel, search, page, zoom, notes, rotation, full screen, download. It is optional: it
- * uses only the public members of the viewer, so an app can have a toolbar of its own instead.
+ * The commands of a viewer: side panel, search, page, zoom, notes, rotation, full screen, print, download. It is
+ * optional: it uses only the public members of the viewer, so an app can have a toolbar of its own instead.
  */
 @Component({
   selector: 'wj-pdf-toolbar',
-  imports: [Icon, NoteButtons, SearchBar],
+  imports: [Icon, NoteButtons, PrintWindow, SearchBar],
   templateUrl: './toolbar.html',
   styleUrl: '../core/toolbar.css',
   // The styles are shared with the toolbars of the other frameworks, and use class names only.
@@ -88,6 +92,8 @@ export class WjPdfToolbar {
   readonly fileOpened = output<File>();
   /** The file could not be given to the reader, who asked for it here. */
   readonly downloadFailed = output<WjPdfError>();
+  /** The pages could not be prepared for the print that the reader asked for here. */
+  readonly printFailed = output<WjPdfError>();
 
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -113,6 +119,8 @@ export class WjPdfToolbar {
   /** @internal */
   protected readonly notes = new NoteCommands(this.viewer, this.noteTools);
   /** @internal */
+  protected readonly printing = new PrintCommands(this.viewer);
+  /** @internal */
   protected readonly format = (value: number) => this.numbers.format(value);
   /** @internal */
   protected readonly percentText = (percent: number) => this.percentages.format(percent / 100);
@@ -127,8 +135,29 @@ export class WjPdfToolbar {
   });
   /** @internal */
   protected readonly hasFileCommands = computed(() => {
-    const { openFile, download, fullscreen } = this.shown();
-    return openFile || download || fullscreen;
+    const { openFile, print, download, fullscreen } = this.shown();
+    return openFile || print || download || fullscreen;
+  });
+  /** @internal */
+  protected readonly hasFileButtons = computed(() => {
+    const { print, download, fullscreen } = this.shown();
+    return print || download || fullscreen;
+  });
+  /**
+   * From the first print on: the window closes by itself, and gives the focus back.
+   * @internal
+   */
+  protected readonly hasPrintWindow = linkedSignal<boolean, boolean>({
+    source: this.printing.isOpen,
+    computation: (isOpen, before) => isOpen || (before?.value ?? false),
+  });
+  /** @internal */
+  protected readonly printSpoken = computed(() => {
+    const at = this.printing.spokenPage();
+    if (at) {
+      return this.texts().printing(this.format(at.page), this.format(at.total));
+    }
+    return this.printing.isPrepared() ? this.texts().printReady : '';
   });
   /** @internal */
   protected readonly fullScreenText = computed(() =>
@@ -150,7 +179,10 @@ export class WjPdfToolbar {
     effect(() => {
       this.viewer();
       this.rules.isReady();
-      untracked(() => this.rules.cancelPage());
+      untracked(() => {
+        this.rules.cancelPage();
+        this.printing.forget();
+      });
     });
     effect(() => {
       // Also when the app opens it later.
@@ -158,11 +190,19 @@ export class WjPdfToolbar {
         this.searchOpen.set(false);
       }
     });
+    effect(() => {
+      // Without the command there is no window, and nobody could stop it.
+      if (!this.shown().print) {
+        untracked(() => this.printing.cancel());
+      }
+    });
     // Not on the server.
     afterNextRender(() => {
       this.destroyRef.onDestroy(this.fullScreen.attach());
       this.destroyRef.onDestroy(this.search.attach(watchIn(this.injector)));
+      this.destroyRef.onDestroy(followPrintKey((event) => this.pressPrint(event)));
     });
+    this.destroyRef.onDestroy(() => this.printing.cancel());
   }
 
   /**
@@ -215,6 +255,40 @@ export class WjPdfToolbar {
         this.downloadFailed.emit(error);
       }
     });
+  }
+
+  /** @internal */
+  protected print(): boolean {
+    return this.printing.start((error) => this.failPrint(error));
+  }
+
+  /** @internal */
+  protected confirmPrint(): void {
+    this.printing.confirm((error) => this.failPrint(error));
+  }
+
+  private failPrint(error: WjPdfError): void {
+    // As for the download.
+    if (!this.destroyRef.destroyed) {
+      this.printFailed.emit(error);
+    }
+  }
+
+  /**
+   * With a document open the key is always ours, also when there is nothing to begin: the browser would
+   * print only the pages near the window.
+   */
+  private pressPrint(event: KeyboardEvent): boolean {
+    const isHere =
+      this.viewer().focused() || event.composedPath().includes(this.element.nativeElement);
+    if (!this.shown().print || !isHere || !this.rules.isReady()) {
+      return false;
+    }
+    // The window of the print would be behind one that is open here, as that of the signatures.
+    if (!this.element.nativeElement.querySelector('dialog:modal')) {
+      this.print();
+    }
+    return true;
   }
 
   /** @internal */

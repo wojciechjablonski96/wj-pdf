@@ -1,19 +1,15 @@
 ---
 title: Print
-description: Print the document from your app, follow it, stop it, and choose the pages.
+description: Print the document from the toolbar or from your app, follow it, stop it, and choose the pages.
 ---
 
-`print()` prepares the pages and opens the print window of the browser:
+[The ready toolbar](../../toolbar/ready/#the-print) has a button for it, and `Ctrl+P` or `⌘P`. From your app, `print()` prepares the pages and opens the print window of the browser:
 
 ```ts
 const isAsked = await viewer.print();
 ```
 
 It prints the document and nothing of your app. Each page has a sheet of its own size, and is as it is in the file: the zoom and the turn on the screen do not count.
-
-:::note
-There is no command in the ready toolbar yet, and `Ctrl+P` is still that of the browser, which prints only the pages near the window. For now, add a button of yours.
-:::
 
 ## What is printed
 
@@ -76,7 +72,7 @@ When it is one page that fails, `(pageFailed)` says which.
 
 ## Your own `Ctrl+P`
 
-`viewer.focused()` is `true` while the focus of the keyboard is in the viewer. With the `print()` above:
+Without the ready toolbar, `Ctrl+P` is that of the browser, which prints only the pages near the window. `viewer.focused()` is `true` while the focus of the keyboard is in the viewer. With the `print()` above:
 
 ```ts
 @HostListener('document:keydown', ['$event'])
@@ -92,7 +88,7 @@ protected onKey(event: KeyboardEvent): void {
 ## What to know
 
 - **The sheets are pictures.** Who prints to a file cannot select the text in it. To give the document with its text, offer the [download](../download/).
-- **Memory.** The pictures stay in memory until the reader comes back from the window and clicks, scrolls with the wheel or presses a key: from 1 to 7 MB for each page at 150 dots an inch. For hundreds of pages, ask the reader first, or offer the download.
+- **Memory.** The pictures stay in memory until the reader comes back from the window and clicks, scrolls with the wheel or presses a key: from 1 to 7 MB for each page at 150 dots an inch. For hundreds of pages, ask the reader first, as the ready toolbar does over 500, or offer the download.
 - **The policy** of the app must have `blob:` in `img-src`, as in [ours](../../start/policy/). Without it `print()` fails, and no white sheets come out.
 - **Safari can ask the reader to confirm**, because the window opens some time after the click.
 - **In an `<iframe>` with `sandbox`**, the browser opens no window unless there is `allow-modals`, and does not say it: `print()` answers `true`. The same when the reader refuses in Safari. If the next thing they do is to print from the menu of the browser, the sheets of the document come out.

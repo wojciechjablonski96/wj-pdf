@@ -13,6 +13,7 @@ export interface HostCommands {
   readonly rotation?: boolean;
   readonly notes?: boolean;
   readonly fullscreen?: boolean;
+  readonly print?: boolean;
   readonly download?: boolean;
   readonly openFile?: boolean;
 }
@@ -117,8 +118,9 @@ export interface HostState {
   readonly tab: HostTab;
   /**
    * The outputs received since `open`. For `failed` the value is as in `error`, for
-   * `passwordRequired` its `reason`, for `pageFailed` its `page`, for `printed` its `pages`. Those of the toolbar are here too: for
-   * `downloadFailed` it is as in `error`, for `fileOpened` the name of the file.
+   * `passwordRequired` its `reason`, for `pageFailed` its `page`, for `printed` its `pages`. Those of the
+   * toolbar are here too: for `downloadFailed` and `printFailed` it is as in `error`, for `fileOpened`
+   * the name of the file.
    */
   readonly outputs: readonly { readonly name: string; readonly value: unknown }[];
 }

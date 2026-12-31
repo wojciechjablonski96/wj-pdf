@@ -11,6 +11,7 @@
       [(signatures)]="signatures"
       (downloadFailed)="told('downloadFailed', plain($event))"
       (fileOpened)="opened($event)"
+      (printFailed)="told('printFailed', plain($event))"
     />
   }
   <div class="row">

@@ -1,11 +1,11 @@
 ---
 title: The toolbar
-description: A ready toolbar for the search, the page, the zoom, the turn, the notes, the full screen and the download.
+description: A ready toolbar for the search, the page, the zoom, the turn, the notes, the full screen, the print and the download.
 ---
 
 import Example from '../../../components/Example.astro';
 
-`<wj-pdf-toolbar>` has the commands for the search, the page, the zoom, the turn, the notes, the full screen and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
+`<wj-pdf-toolbar>` has the commands for the search, the page, the zoom, the turn, the notes, the full screen, the print and the download. It is a component of its own: the app puts it where it wants, and an app that does not import it does not carry it.
 
 <Example name="toolbar" title="A document with the toolbar, and its options" />
 
@@ -38,7 +38,7 @@ Under `62.5rem` of its own width, 1000 px, one button opens all the tools for th
 
 ## Which commands
 
-`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `notes`, `fullscreen`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`, `sidePanel` and `notes`.
+`commands` shows or hides them by group: `sidePanel`, `search`, `page`, `zoom`, `rotation`, `notes`, `fullscreen`, `print`, `download` and `openFile`. What it does not name is decided by `provideWjPdf()`, for the whole app. When nobody says, all are on but `openFile`, `sidePanel` and `notes`.
 
 ```html
 <wj-pdf-toolbar [viewer]="viewer" [commands]="{ rotation: false }" />
@@ -53,6 +53,16 @@ provideWjPdf({ assets: '/pdfjs/', commands: () => ({ rotation: !inject(Layout).i
 This is about the look, and protects nothing: see [Download](../../document/download/#it-cannot-be-forbidden). When the answer comes later, start from `false`: `{ download: session()?.canDownload ?? false }`.
 
 Without the commands for the zoom, the reader still zooms with Ctrl and the wheel; with `[wheelZoom]="false"` too, it is the browser that then zooms the whole page.
+
+## The print
+
+The button prepares the pages and opens the print window of the browser. A small window says how far it is and stops it; the reader can go on reading meanwhile. Over 500 pages it asks first.
+
+- `Ctrl+P` or `⌘P` does the same while the focus is in the toolbar or in its viewer. Elsewhere in your app the key is the browser's.
+- What is printed is decided by `[printOptions]` of the viewer, or by `defaults` for the whole app: see [Print](../../document/print/#what-is-printed).
+- `(printFailed)` gives the error when the pages cannot be made: the toolbar does not show it.
+- The small window is only for a print that began here. When your app calls `print()`, it shows its own.
+- With `{ print: false }` there is no button, no key and no small window.
 
 ## The side panel
 
@@ -179,4 +189,4 @@ provideWjPdf({ assets: '/pdfjs/', texts: () => (inject(Language).isItalian() ? W
 
 ## What stays with the app
 
-The toolbar shows no message and no question. The password and the errors go to the app, with `(passwordRequired)` and `(failed)` of the viewer, and `(downloadFailed)` of the toolbar.
+The password and the errors go to the app, with `(passwordRequired)` and `(failed)` of the viewer, and `(downloadFailed)` and `(printFailed)` of the toolbar.

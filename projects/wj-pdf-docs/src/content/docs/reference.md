@@ -93,6 +93,7 @@ Methods:
 | :----------------- | :----------- | :--------------------------------------------------------------------- |
 | `(fileOpened)`     | `File`       | The reader chose a file. The app opens it, by giving it to the viewer  |
 | `(downloadFailed)` | `WjPdfError` | The file that the reader asked for here could not be given             |
+| `(printFailed)`    | `WjPdfError` | The document that the reader wanted to print from here could not be prepared |
 
 | Method         | What it does                                                                                              |
 | :------------- | :-------------------------------------------------------------------------------------------------------- |
@@ -181,6 +182,7 @@ All are `boolean`, and can be missing.
 | `rotation`   | The two turns, in the menu                           | Shown                              |
 | `notes`      | The tools for the notes, the undo and the redo       | Hidden                             |
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
+| `print`      | The print, with its key `Ctrl+P` or `⌘P`             | Shown                              |
 | `download`   | The download                                         | Shown                              |
 | `openFile`   | The choice of a file of the reader                   | Hidden                             |
 
@@ -204,6 +206,11 @@ All are `boolean`, and can be missing.
 | `rotateCounterclockwise` | `Rotate counterclockwise`                     |
 | `enterFullscreen`        | `Full screen`                                 |
 | `exitFullscreen`         | `Exit full screen`                            |
+| `print`                  | `Print`                                       |
+| `printing`               | `Preparing page 12 of 99`: a function of the two numbers, already written for the reader |
+| `printReady`             | `The pages are ready to print`, for screen readers |
+| `printMany`              | `Preparing 1,200 pages takes time and a lot of memory.`, before a print of over 500 pages: a function of the number |
+| `printOrDownload`        | `It is better to download the file, and to print that.`, after it, when there is the download |
 | `download`               | `Download`                                    |
 | `openFile`               | `Open a file`                                 |
 | `menu`                   | `More commands`                               |

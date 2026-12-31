@@ -36,6 +36,7 @@ export class Toolbar {
     rotation: true,
     notes: true,
     fullscreen: true,
+    print: true,
     download: true,
     openFile: true,
   });
@@ -47,6 +48,7 @@ export class Toolbar {
     { command: 'rotation', name: 'Rotation' },
     { command: 'notes', name: 'Notes' },
     { command: 'fullscreen', name: 'Full screen' },
+    { command: 'print', name: 'Print' },
     { command: 'download', name: 'Download' },
     { command: 'openFile', name: 'Open a file' },
   ];

@@ -1,6 +1,6 @@
 # Print
 
-Status: reviewed. The engine and the viewer are built as here; the toolbar is next. Issue #109, the first group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1, R4 and R21 are approved. This document says how they are built, and changes three details of R4 (P2, P4, P7).
+Status: reviewed. Built as here. Issue #109, the first group of [the analysis of 0.4](51-print-forms-layouts.md), whose rules R1, R4 and R21 are approved. This document says how they are built, and changes three details of R4 (P2, P4, P7).
 D numbers are decisions of [the plan](../wj-pdf-plan.md), P1 to P10 those of this document. The **window** is the print window of the browser, and a **sheet** is a page on paper.
 
 ## Goals and non-goals
@@ -111,7 +111,7 @@ special. `focused` includes what is over the pages, such as the bar of a note. W
 ## In the toolbar
 
 - A button "Print" between full screen and download, and an entry in the menu, as for them. In narrow bars only the entry.
-- While it prepares, a small window with "Preparing page 12 of 99", a bar, and "Cancel". It is a `<dialog>`, but not a modal one: the reader can go on reading. A screen reader hears the beginning, each quarter, and the end.
+- While it prepares, a small window with "Preparing page 12 of 99", a bar, and "Cancel". It is a `<dialog>`, but not a modal one: the reader can go on reading. It is a `popover="manual"`, so it is over everything, and what closes it is only the toolbar. A screen reader hears the beginning, each quarter, and the end.
 - It is there only for a print that this toolbar started: the app that calls `print()` shows its own. When the toolbar goes away, it stops its print. `Escape` in the window is "Cancel", and at the end the focus goes back where it was, if it was in the window.
 - Over 500 pages, by `pagesToPrint()`, the same window asks first, and says that it takes time and memory, and that the download is better.
 - Everything it does goes through `print()`, `printing`, `cancelPrint()`. With `commands.print` off it is not there, and an app shows its own.
@@ -130,7 +130,11 @@ special. `focused` includes what is over the pages, such as the bar of a note. W
 | `core/notes-pdf.ts`                      | `printedNotes(file, notes)`: the copy of the storage                                       |
 | `core/render-queue.ts`                   | The kind `print`                                                                          |
 | `core/engine.ts`, `ng/viewer.ts`         | The members above                                                                         |
-| Second pull request: `core/commands.ts`, `core/toolbar.ts`, `core/print-key.ts`, `ng/print-window.*`, `ng/toolbar.*`, texts | The toolbar. `hasFileCommands` counts `print` too |
+| `core/print-commands.ts`                 | The rules of the print in the toolbar, without any framework                              |
+| `core/print-key.ts`                      | `Ctrl+P` and `⌘P`                                                                          |
+| `core/small-window.ts`                   | A window that is not modal: opens, closes, gives the focus back                            |
+| `ng/print-window.*`, `core/print-window.css` | The small window, in the file of the toolbar: it is there also when the network is not |
+| `core/commands.ts`, `ng/toolbar.*`, texts | The button, the entry, the key and the output                                             |
 
 ## Tests
 

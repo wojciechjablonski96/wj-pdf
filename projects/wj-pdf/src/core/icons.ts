@@ -10,6 +10,7 @@ export const ICONS = {
   counterclockwise: 'M4.5 10a5.5 5.5 0 1 0 1.8-4.1M6 2.8v3.4h3.4',
   fullscreen: 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4',
   windowed: 'M8 4v4H4M12 4v4h4M16 12h-4v4M4 12h4v4',
+  print: 'M6 7.5v-4h8v4M6 14H3.5V7.5h13V14H14M6 11.5h8v5h-8z',
   download: 'M10 3.5v9M6 9l4 4l4-4M4 16.5h12',
   open: 'M3 15.5v-11h5l1.5 2H17v9z',
   search: 'M13.25 8.5a4.75 4.75 0 1 1-9.5 0a4.75 4.75 0 1 1 9.5 0M12 12l4.5 4.5',

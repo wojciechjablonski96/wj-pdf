@@ -45,8 +45,7 @@ We want a component to embed, whose state is signals and whose DOM is ours.
 - No change of the text and pictures that a file already has, no scripts of the file, and no signing with a certificate.
 - No use of `pdfjs-dist/web/pdf_viewer.mjs`.
 - No own pinch gesture on touch screens: the browser's page zoom stays available.
-- Until 0.4 there are no fillable forms and no printing: form fields are drawn as pictures, and
-  the browser's print shows only the mounted pages.
+- Until the forms of 0.4 (#113), form fields are drawn as pictures and cannot be filled in.
 
 ## Evidence
 

@@ -23,6 +23,8 @@ export interface WjPdfCommands {
   readonly notes?: boolean;
   /** Needs the `fullscreenElement` of the toolbar, and a browser that allows it. On by default. */
   readonly fullscreen?: boolean;
+  /** Also `Ctrl+P` and `Cmd+P`, with the focus in the toolbar or in its viewer. On by default. */
+  readonly print?: boolean;
   /** On by default. */
   readonly download?: boolean;
   /** Gives a file of the reader to the app, which decides what to do with it. Off by default. */
@@ -39,6 +41,7 @@ const DEFAULTS: ShownCommands = {
   rotation: true,
   notes: false,
   fullscreen: true,
+  print: true,
   download: true,
   openFile: false,
 };
@@ -57,6 +60,7 @@ export function shownCommands(
     rotation: isShown('rotation'),
     notes: isShown('notes'),
     fullscreen: isShown('fullscreen'),
+    print: isShown('print'),
     download: isShown('download'),
     openFile: isShown('openFile'),
   };

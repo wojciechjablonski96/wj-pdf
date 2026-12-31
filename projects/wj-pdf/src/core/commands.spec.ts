@@ -9,6 +9,7 @@ const USUAL = {
   rotation: true,
   notes: false,
   fullscreen: true,
+  print: true,
   download: true,
   openFile: false,
 };
@@ -22,7 +23,14 @@ describe('shownCommands', () => {
   it('asks the toolbar first, then the app, one by one', () => {
     const shown = shownCommands(
       { page: true, zoom: false, notes: true, openFile: true, sidePanel: true },
-      { search: false, page: false, rotation: false, download: false, fullscreen: false },
+      {
+        search: false,
+        page: false,
+        rotation: false,
+        print: false,
+        download: false,
+        fullscreen: false,
+      },
     );
     expect(shown).toEqual({
       sidePanel: true,
@@ -32,6 +40,7 @@ describe('shownCommands', () => {
       rotation: false,
       notes: true,
       fullscreen: false,
+      print: false,
       download: false,
       openFile: true,
     });

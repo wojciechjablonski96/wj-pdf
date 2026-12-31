@@ -1,0 +1,44 @@
+<dialog
+  #dialog
+  class="wj-pdf-print-window"
+  popover="manual"
+  [attr.aria-describedby]="rules().question() === null ? null : id"
+  [attr.aria-label]="texts().print"
+>
+  @if (rules().question(); as count) {
+    <p class="wj-pdf-print-text" [id]="id">
+      {{ texts().printMany(format()(count)) }}
+      @if (hasDownload()) {
+        {{ texts().printOrDownload }}
+      }
+    </p>
+  } @else {
+    <p class="wj-pdf-print-text" [id]="id">
+      @if (rules().preparing(); as at) {
+        {{ texts().printing(format()(at.page), format()(at.total)) }}
+      }
+    </p>
+    <div class="wj-pdf-print-line">
+      <div class="wj-pdf-toolbar-arrived" [style.inline-size.%]="rules().percent()"></div>
+    </div>
+  }
+  <div class="wj-pdf-print-end">
+    <button
+      #cancel
+      class="wj-pdf-toolbar-button wj-pdf-print-button"
+      type="button"
+      (click)="rules().cancel()"
+    >
+      {{ texts().cancel }}
+    </button>
+    @if (rules().question() !== null) {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-print-button wj-pdf-print-main"
+        type="button"
+        (click)="confirm()"
+      >
+        {{ texts().print }}
+      </button>
+    }
+  </div>
+</dialog>

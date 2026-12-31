@@ -20,6 +20,15 @@ export interface WjPdfTexts {
   readonly rotateCounterclockwise: string;
   readonly enterFullscreen: string;
   readonly exitFullscreen: string;
+  readonly print: string;
+  /** While the pages are prepared for the print window of the browser. */
+  readonly printing: (page: string, count: string) => string;
+  /** For screen readers, just before that window. */
+  readonly printReady: string;
+  /** The question when the pages are many. */
+  readonly printMany: (count: string) => string;
+  /** After it, when the toolbar has the download too. */
+  readonly printOrDownload: string;
   readonly download: string;
   readonly openFile: string;
   /** The button of the menu. */
@@ -276,6 +285,11 @@ const english = (): WjPdfTexts => ({
   rotateCounterclockwise: 'Rotate counterclockwise',
   enterFullscreen: 'Full screen',
   exitFullscreen: 'Exit full screen',
+  print: 'Print',
+  printing: (page, count) => `Preparing page ${page} of ${count}`,
+  printReady: 'The pages are ready to print',
+  printMany: (count) => `Preparing ${count} pages takes time and a lot of memory.`,
+  printOrDownload: 'It is better to download the file, and to print that.',
   download: 'Download',
   openFile: 'Open a file',
   menu: 'More commands',

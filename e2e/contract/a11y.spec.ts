@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 import { ROWS } from '../fixtures/tagged-source.mjs';
+import { giveManyPages, MANY } from './many-pages';
 import { NOTES } from './note-samples';
 import { BROKEN, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
 import { test } from './viewer-test';
@@ -72,6 +73,14 @@ for (const scheme of ['light', 'dark']) {
       const words = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('words') };
       await window.locator('input[type="file"]').setInputFiles(words);
       await expect(window.getByRole('alert')).toContainText('must be a PNG');
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
+    test('in the window of the print', async ({ page, viewer }) => {
+      await giveManyPages(page);
+      await viewer.read({ src: MANY, zoom: 1, toolbar: true });
+      await button(page, 'Print').click();
+      await expect(page.getByRole('dialog', { name: 'Print' })).toBeVisible();
       expect(await problemsOf(page)).toEqual([]);
     });
 

@@ -28,6 +28,7 @@
     [(sidePanelOpen)]="isPanelOpen"
     (downloadFailed)="message.set('The file could not be downloaded.')"
     (fileOpened)="open($event)"
+    (printFailed)="message.set('The document could not be printed.')"
   />
   <div class="row">
     @if (isPanelOpen()) {

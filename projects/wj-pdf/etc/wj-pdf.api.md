@@ -25,6 +25,7 @@ export interface WjPdfCommands {
     readonly notes?: boolean;
     readonly openFile?: boolean;
     readonly page?: boolean;
+    readonly print?: boolean;
     readonly rotation?: boolean;
     readonly search?: boolean;
     readonly sidePanel?: boolean;
@@ -643,6 +644,12 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly previousResult: string;
     // (undocumented)
+    readonly print: string;
+    readonly printing: (page: string, count: string) => string;
+    readonly printMany: (count: string) => string;
+    readonly printOrDownload: string;
+    readonly printReady: string;
+    // (undocumented)
     readonly raiseLayer: string;
     // (undocumented)
     readonly red: string;
@@ -729,6 +736,7 @@ export class WjPdfToolbar {
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
     readonly noteTools: InputSignal<readonly WjPdfNoteButton[] | null>;
     openSearch(): void;
+    readonly printFailed: OutputEmitterRef<WjPdfError>;
     readonly searchOpen: ModelSignal<boolean>;
     readonly sidePanelOpen: ModelSignal<boolean>;
     readonly signatures: ModelSignal<readonly WjPdfSignature[]>;
@@ -786,6 +794,7 @@ export class WjPdfToolbar {
         "sidePanelOpen": "sidePanelOpenChange";
         "fileOpened": "fileOpened";
         "downloadFailed": "downloadFailed";
+        "printFailed": "printFailed";
     }, never, never, true, never>;
     // (undocumented)
     static ɵfac: i0.ɵɵFactoryDeclaration<WjPdfToolbar, never>;

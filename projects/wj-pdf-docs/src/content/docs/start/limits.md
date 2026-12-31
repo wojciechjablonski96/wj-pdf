@@ -7,12 +7,12 @@ description: What is not there yet, what to know before you choose the viewer, a
 
 All of this is planned before 1.0, in this order:
 
-1. A command for the print in the toolbar, forms, two pages side by side, attachments, properties of the file.
+1. Forms, two pages side by side, attachments, properties of the file.
 2. Server-side rendering; texts written from right to left, in selection and search.
 
 The [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-plan.md) has the details. It can change.
 
-- **Printing** is for the app that calls [`print()`](../../document/print/). The menu of the browser and `Ctrl+P` print only the pages that are near the window.
+- **Printing** is a command of [the toolbar](../../toolbar/ready/#the-print) and of [your app](../../document/print/). The menu of the browser, and `Ctrl+P` when the focus is elsewhere in your app, print only the pages that are near the window.
 - **Forms** are drawn as they are in the file, and cannot be filled in.
 - **What a file can do by itself**, such as scripts and links that give commands to the viewer, does not run, and will not.
 

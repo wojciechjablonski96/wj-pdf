@@ -216,7 +216,10 @@ describe('The buttons for the notes, a picture', () => {
   });
 
   it('is not there when the file has none, and the reader is told', async () => {
-    const { bar, find, notes, spoken } = await opened();
+    // There is room for the message at the left of its button.
+    const { bar, find, notes, spoken } = await opened((app) =>
+      app.commands.set({ notes: true, print: false }),
+    );
     choose(bar, new File(['words'], 'flag.png', { type: 'image/png' }));
     await vi.waitFor(() => expect(bar.querySelector(FAILURE)).not.toBeNull());
     const failure = bar.querySelector(FAILURE)!;

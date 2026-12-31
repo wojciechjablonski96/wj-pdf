@@ -129,11 +129,13 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
   await expect(toolbar.getByRole('button', { name: 'Ingrandisci' })).toBeVisible();
   await toolbar.getByRole('button', { name: 'Altri comandi' }).click();
   await expect(menu(page).getByRole('button')).toHaveText([
+    'Stampa',
     'Scarica',
     'Prima pagina',
     'Ultima pagina',
   ]);
-  await viewer.set({ commands: { search: false, zoom: false, page: false, download: false } });
+  const none = { search: false, zoom: false, page: false, print: false, download: false };
+  await viewer.set({ commands: none });
   await expect(toolbar.getByRole('button')).toHaveCount(0);
 });
 

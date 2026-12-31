@@ -1,0 +1,62 @@
+/*
+ * The small window of the print, under the toolbar and over the pages. It is in the toolbar, whose
+ * colours and buttons it takes.
+ */
+
+.wj-pdf-print-window {
+  position: fixed;
+  box-sizing: border-box;
+  margin: auto;
+  inline-size: min(22rem, calc(100% - 1rem));
+  max-block-size: calc(100% - 1rem);
+  padding: 1rem;
+  overflow: auto;
+  border: var(--edge);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+}
+
+.wj-pdf-print-window:popover-open {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@supports (position-area: block-end) {
+  .wj-pdf-print-window {
+    inset: auto;
+    margin: 0.5rem;
+    position-anchor: --wj-pdf-toolbar;
+    position-area: block-end center;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+.wj-pdf-print-text {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.wj-pdf-print-line {
+  block-size: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: var(--active);
+}
+
+.wj-pdf-print-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.wj-pdf-print-button {
+  padding-inline: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+}
+
+.wj-pdf-print-main {
+  background: var(--active);
+}
