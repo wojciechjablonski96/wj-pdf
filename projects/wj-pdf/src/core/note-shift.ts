@@ -1,3 +1,4 @@
+import { MIN_SIDE, SIZES, THICKNESSES } from './note-check';
 import { boxOf, type NoteBox } from './note-shapes';
 import type { WjPdfNote, WjPdfNoteChange } from './note-types';
 
@@ -9,13 +10,13 @@ export interface NoteShift {
 }
 
 /** The longest side of a note that is made smaller, in points: less could not be taken any more. */
-const MIN_SIDE = 8;
-/** What the data allows, from the least to the most: `WjPdfTextNote.size`, `WjPdfDrawing.thickness`. */
-const SIZES = [4, 200];
-const THICKNESSES = [0.25, 100];
+const SMALLEST = 8;
 
 /** Enough for any screen, and short in the data of the app. */
 const rounded = (value: number) => Math.round(value * 100) / 100;
+
+/** Of a picture, which can be very thin. */
+const sideOf = (side: number) => Math.max(MIN_SIDE, rounded(side));
 
 const middleOf = ({ left, bottom, right, top }: NoteBox) => [
   (left + right) / 2,
@@ -49,10 +50,11 @@ export function moveBy(
   return shift.right || shift.up ? shift : null;
 }
 
-/** How many times larger a note may be, until its middle meets the side of the page it goes to. */
-function mostUntil(middle: number, fixed: number, from: number, to: number): number {
+/** From how many times to how many times as large a note may be, for its middle to be between the two. */
+function timesWithin(middle: number, fixed: number, from: number, to: number): number[] {
   const way = middle - fixed;
-  return way ? ((way > 0 ? to : from) - fixed) / way : Infinity;
+  const times = [(from - fixed) / way, (to - fixed) / way];
+  return way ? times.sort((one, other) => one - other) : [0, Infinity];
 }
 
 /**
@@ -69,8 +71,12 @@ export function sizeBy(
   if (note.kind === 'highlight') return null;
   const box = boxOf(note, textWidth);
   const [x, y] = middleOf(box);
-  const least = [MIN_SIDE / Math.max(box.right - box.left, box.top - box.bottom)];
-  const most = [mostUntil(x, fixed[0], page[0], page[2]), mostUntil(y, fixed[1], page[1], page[3])];
+  const across = timesWithin(x, fixed[0], page[0], page[2]);
+  const upwards = timesWithin(y, fixed[1], page[1], page[3]);
+  const side = Math.max(box.right - box.left, box.top - box.bottom);
+  // Also the least: the corner that stays can be out of the page, and the middle would go to it.
+  const least = [SMALLEST / side, across[0], upwards[0]];
+  const most = [across[1], upwards[1]];
   if (note.kind === 'text') {
     least.push(SIZES[0] / note.size);
     most.push(SIZES[1] / note.size);
@@ -108,7 +114,7 @@ export function changeOf(note: WjPdfNote, { scale, right, up }: NoteShift): WjPd
       const { width, height } = note;
       return scale === 1
         ? place
-        : { ...place, width: rounded(width * scale), height: rounded(height * scale) };
+        : { ...place, width: sideOf(width * scale), height: sideOf(height * scale) };
     }
   }
 }

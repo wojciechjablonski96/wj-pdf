@@ -30,13 +30,16 @@ afterEach(() => {
 });
 
 /** The notes over a page of 600 by 800 points, in a sheet of its size at a zoom of 1. */
-async function viewOn(more = ''): Promise<{ view: NotesView; page: PDFPageProxy }> {
+async function viewOn(
+  more = '',
+  options = OPTIONS,
+): Promise<{ view: NotesView; page: PDFPageProxy }> {
   const { page, close } = await openPage(emptyPages([[600, 800]], more));
   closes.push(close);
   const { width, height } = pageSize(page);
   sheet.style.width = `${width}px`;
   sheet.style.height = `${height}px`;
-  const view = new NotesView(sheet, page, OPTIONS);
+  const view = new NotesView(sheet, page, options);
   return { view, page };
 }
 
@@ -56,6 +59,37 @@ function placesOf(page: PDFPageProxy, element: SVGGraphicsElement, x: number, y:
     theirs: pageViewport(page, 1).convertToViewportPoint(x, y),
   };
 }
+
+it('a handle sizes the note as the reader sees it, whatever the page has', async () => {
+  vi.spyOn(Element.prototype, 'setPointerCapture').mockReturnValue();
+  const picture = note('picture', { x: 200, y: 300, width: 80, height: 80 });
+  const change = vi.fn(() => false);
+  const { view, page } = await viewOn('/Rotate 90/CropBox[100 200 500 700]/UserUnit 2', {
+    ...OPTIONS,
+    picked: signal({ note: picture, isOpen: true }),
+    actions: { ...OPTIONS.actions, change },
+  });
+  view.update([picture]);
+  const { left, top } = sheet.getBoundingClientRect();
+  const send = (target: Element, type: string, x: number, y: number) => {
+    const [across, down] = pageViewport(page, 1).convertToViewportPoint(x, y);
+    const place = { clientX: left + across, clientY: top + down };
+    const common = { bubbles: true, isPrimary: true, pointerId: 1, buttons: 1 };
+    target.dispatchEvent(new PointerEvent(type, { ...common, ...place }));
+  };
+  const frame = sheet.querySelector('.wj-pdf-note-frame')!;
+  // At the bottom right for the reader: the page is turned.
+  send(frame.lastElementChild!, 'pointerdown', 280, 380);
+  send(frame, 'pointermove', 320, 420);
+  send(frame, 'pointerup', 320, 420);
+  expect(change).toHaveBeenCalledExactlyOnceWith(picture.id, {
+    x: 200,
+    y: 300,
+    width: 120,
+    height: 120,
+  });
+  vi.restoreAllMocks();
+});
 
 describe('the places', () => {
   it.each([

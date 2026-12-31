@@ -86,8 +86,14 @@ const date: Check = (value) => {
   return DATE.test(result) ? result : undefined;
 };
 
+/** From the least to the most, in points: of the letters of a text, and of the pen of a drawing. */
+export const SIZES = [4, 200] as const;
+export const THICKNESSES = [0.25, 100] as const;
+/** Of a picture. */
+export const MIN_SIDE = 0.01;
+
 const place = number(-FAR, FAR);
-const side = number(0.01, FAR);
+const side = number(MIN_SIDE, FAR);
 
 /** A list of lists of places, where `isGood` says how many numbers each may have. */
 const places =
@@ -126,14 +132,14 @@ const KINDS: { readonly [Kind in WjPdfNote['kind']]: Fields<OwnName<Kind>> } = {
     color: { check: color },
     x: { check: place },
     y: { check: place },
-    size: { check: number(4, 200) },
+    size: { check: number(...SIZES) },
     rotation: { check: rotation },
     text: { check: text },
   },
   drawing: {
     color: { check: color },
     opacity: { check: opacity },
-    thickness: { check: number(0.25, 100) },
+    thickness: { check: number(...THICKNESSES) },
     lines: { check: places(MAX_NUMBERS, (length) => length > 0 && length % 2 === 0) },
   },
   picture: {

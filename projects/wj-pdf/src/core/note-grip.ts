@@ -9,7 +9,7 @@ export interface GripActions {
   readonly take: (corner: Corner | null, event: PointerEvent) => boolean;
   /** `false` when it was let go meanwhile, as by a change of the note from outside. */
   readonly drag: (event: PointerEvent) => boolean;
-  /** After each `take()`, also when the pointer has not moved. */
+  /** At the end of what was taken, also when the pointer has not moved. */
   readonly drop: (isKept: boolean) => void;
 }
 
@@ -26,38 +26,61 @@ export function followGrip(
   { take, drag, drop }: GripActions,
 ): () => boolean {
   let pressed: { readonly id: number; readonly x: number; readonly y: number } | null = null;
+  let others = new AbortController();
+  /** The next click is only the end of what the pointer did. */
+  let isNoClick = false;
   let isDragged = false;
 
+  const leave = () => {
+    pressed = null;
+    others.abort();
+    frame.style.cursor = '';
+  };
   const end = (isKept: boolean) => {
     if (!pressed) {
       return false;
     }
-    pressed = null;
+    leave();
     drop(isKept && isDragged);
     return isDragged;
   };
   const start = (event: PointerEvent) => {
     const { button, isPrimary, pointerId: id, clientX: x, clientY: y } = event;
-    // Also for a second finger, or another button.
-    end(false);
     if (!isPrimary || button !== 0 || event.defaultPrevented) {
       return;
     }
-    isDragged = false;
     const [target] = event.composedPath();
-    if (take(handles.get(target) ?? null, event)) {
+    const corner = handles.get(target) ?? null;
+    isDragged = false;
+    // A handle is partly out of the note.
+    isNoClick = !!corner;
+    if (take(corner, event)) {
       pressed = { id, x, y };
-      // Of the handle, which keeps its arrow.
-      (target as Element).setPointerCapture(id);
+      // Of the frame: a handle can go away while the note becomes smaller.
+      frame.setPointerCapture(id);
+      frame.style.cursor = (target as HTMLElement).style.cursor;
+      others = new AbortController();
+      // A second finger, anywhere.
+      const { signal } = others;
+      frame.ownerDocument.addEventListener('pointerdown', () => end(false), {
+        capture: true,
+        signal,
+      });
     }
   };
   const move = (event: PointerEvent) => {
     if (event.pointerId !== pressed?.id) {
       return;
     }
+    // A menu can swallow the end of the last press.
+    if (!(event.buttons & 1)) {
+      end(false);
+      return;
+    }
     isDragged ||= Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >= STILL;
+    isNoClick ||= isDragged;
     if (isDragged && !drag(event)) {
-      pressed = null;
+      leave();
     }
   };
   const isPressed = ({ pointerId }: PointerEvent) => pointerId === pressed?.id;
@@ -74,10 +97,9 @@ export function followGrip(
     frame.focus({ preventScroll: true });
   });
   frame.addEventListener('click', (event) => {
-    // The end of a drag is no click on what is there. A handle is partly out of the note.
-    if (isDragged || handles.has(event.composedPath()[0])) {
+    if (isNoClick) {
       event.preventDefault();
-      isDragged = false;
+      isNoClick = false;
     }
   });
   return () => end(false);

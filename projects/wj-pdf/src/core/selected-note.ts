@@ -51,12 +51,14 @@ export class SelectedNote {
   /** Puts the frame around the note, if it is on this page. */
   show(): void {
     const picked = this.options.picked();
-    const note = picked && this.drawings.drawn(picked.note.id)?.note;
-    if (!note) {
+    const drawn = picked && this.drawings.drawn(picked.note.id);
+    if (!drawn) {
       this.remove();
       return;
     }
-    if (this.dragged && (this.dragged.note !== note || !picked.isOpen)) {
+    const { note, element } = drawn;
+    // A note that has not changed can be drawn again, when there is more room.
+    if (this.dragged && (this.dragged.element !== element || !picked.isOpen)) {
       this.drop(false);
     }
     this.frame ??= new NoteFrame(this.sheet, {

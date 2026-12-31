@@ -1,7 +1,7 @@
 import type { WjPdfNotePlace } from './note-types';
 import type { NoteDeed, PickedNote } from './notes';
 import type { NotesView } from './notes-view';
-import { isOnLink } from './selection';
+import { isOnFrame, isOnLink } from './selection';
 import { undoKey } from './undo-keys';
 
 /** What the pointer and the keys of the reader need of the notes. */
@@ -48,12 +48,17 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     if (event.defaultPrevented || event.button !== 0 || isOnLink(target)) {
       return;
     }
-    // A click that ends a selection of text is on no note.
-    const isText = document.getSelection()?.isCollapsed === false;
+    const isFrame = isOnFrame(target);
+    // A click that ends a selection of text is on no note. None ends on the frame.
+    const isText = !isFrame && document.getSelection()?.isCollapsed === false;
     const isAny = views.size > 0 && !isText;
     const place = isAny ? notes.placeAt(event.clientX, event.clientY) : null;
     const view = place && views.get(place.page);
     const id = view ? view.noteAt(place.x, place.y) : null;
+    // Between the lines of a drawing: a drag from there moves it.
+    if (id === null && isFrame) {
+      return;
+    }
     select(id);
     if (view && id !== null) {
       focusOn(view);

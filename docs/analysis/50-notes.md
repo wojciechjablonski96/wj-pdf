@@ -402,7 +402,7 @@ never be deleted when its replacement is not written.
 
 - The frame takes the pointer only when the note can move. Then the text and the links under it wait until the reader leaves the note.
 - Only the drawing of the note moves during a drag, with an SVG `transform`. The note changes once, when the pointer is let go: one step of the undo, and one change for an app that saves.
-- `Escape`, a second finger, a pointer that the browser takes away, and a change of that note or of its layer throw the drag away. A change of another note does not.
+- `Escape`, a second finger anywhere, a menu that hides the end of the press, a pointer that the browser takes away, and a change of that note or of its layer throw the drag away. A change of another note does not.
 - A handle keeps the corner on the other side where it is, and the proportions. The size stays in what the data allows, the longest side does not go under 8 points, and the middle stays on the page.
 - A note under 48 pixels on both sides has one handle: four would leave nothing to move it by.
 - A note is dragged after it is selected, not with the same press: a finger that scrolls would move the notes it meets.

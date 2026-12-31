@@ -69,7 +69,8 @@ describe('sizeBy', () => {
   it('stays in what the data allows, and large enough to be taken', () => {
     const at = [100, 200];
     const text = note('text', { x: 100, y: 200, size: 10, text: 'some words' });
-    expect(sizedBy(text, 100, at)).toMatchObject({ size: 100 });
+    // About 60 points wide: its middle is at the side of the page.
+    expect(sizedBy(text, 100, at)).toMatchObject({ size: 166.67 });
     expect(sizedBy(note('text', { ...text, text: 'i' }), 100, at)).toMatchObject({ size: 200 });
     expect(sizedBy(text, -3, at)).toMatchObject({ size: 4 });
     const drawing = (thickness: number) =>
@@ -84,6 +85,19 @@ describe('sizeBy', () => {
     const picture = note('picture', { x: 100, y: 200, width: 100, height: 40 });
     expect(sizedBy(picture, 99, [100, 200])).toMatchObject({ x: 100, width: 1000 });
     expect(sizedBy(picture, 99, [200, 240])).toMatchObject({ x: -200, width: 400 });
+  });
+
+  it('keeps its middle on the page when it gets smaller towards a corner out of it', () => {
+    const left = note('picture', { x: -40, y: 200, width: 100, height: 100 });
+    expect(sizedBy(left, 0.1, [-40, 200])).toMatchObject({ x: -40, width: 80 });
+    expect(sizedBy(left, 0.1, [60, 200])).toMatchObject({ x: 50, width: 10 });
+    const top = note('picture', { x: 100, y: 740, width: 100, height: 100 });
+    expect(sizedBy(top, 0.1, [100, 840])).toMatchObject({ y: 760, height: 80 });
+  });
+
+  it('never makes a side of nothing', () => {
+    const thin = note('picture', { x: 100, y: 200, width: 100, height: 0.02 });
+    expect(sizedBy(thin, 0.1, [100, 200])).toMatchObject({ width: 10, height: 0.01 });
   });
 
   it('leaves as it is a note that is already too small or outside', () => {

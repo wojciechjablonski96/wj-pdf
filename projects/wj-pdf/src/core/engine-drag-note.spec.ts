@@ -57,7 +57,8 @@ function point(target: Element, type: string, x = 0, y = 0, init: PointerEventIn
   const { left, top, width, height } = target.getBoundingClientRect();
   const place = { clientX: left + width / 2 + x, clientY: top + height / 2 + y };
   const common = { bubbles: true, cancelable: true, composed: true, isPrimary: true, pointerId: 1 };
-  target.dispatchEvent(new PointerEvent(type, { ...common, ...place, ...init }));
+  const buttons = type === 'pointermove' ? 1 : 0;
+  target.dispatchEvent(new PointerEvent(type, { ...common, buttons, ...place, ...init }));
 }
 
 /** From now on, the pointer goes to places counted from where it was pressed. */
@@ -124,11 +125,13 @@ describe('a drag of the note', () => {
     go('click', 0, 0);
     expect(host.engine.notes.selected()).toBe('a');
     host.sync();
-    // The next one is a click again.
+    // The next one is a click again, of the note that is there.
+    host.engine.notes.add({ ...PICTURE, id: 'b', x: 300, y: 200 } as WjPdfNewNote);
+    host.sync();
     go = press(frame(host)!);
     go('pointerup');
-    go('click', 0, 100);
-    expect(host.engine.notes.selected()).toBeNull();
+    go('click');
+    expect(host.engine.notes.selected()).toBe('b');
   });
 
   it.each([
@@ -136,20 +139,32 @@ describe('a drag of the note', () => {
     ['a cancel', (host: EngineHost) => void point(frame(host)!, 'pointercancel')],
     ['a lost pointer', (host: EngineHost) => void point(frame(host)!, 'lostpointercapture')],
     [
+      'a second finger elsewhere',
+      (host: EngineHost) =>
+        void point(host.host(2)!, 'pointerdown', 0, 0, { isPrimary: false, pointerId: 2 }),
+    ],
+    [
+      'a menu, which swallows its end',
+      (host: EngineHost) => void point(frame(host)!, 'pointermove', 9, 9, { buttons: 0 }),
+    ],
+    [
       'a second finger',
       (host: EngineHost) =>
         void point(frame(host)!, 'pointerdown', 0, 0, { isPrimary: false, pointerId: 2 }),
     ],
   ])('is thrown away by %s', async (_, stop) => {
     const host = await opened();
+    const before = drawing(host).getAttribute('transform');
     const go = press(frame(host)!);
     go('pointermove', 30, 20);
+    expect(drawing(host).getAttribute('transform')).not.toBe(before);
     stop(host);
+    expect(drawing(host).getAttribute('transform')).toBe(before);
     expectFrameAround(host);
     go('pointermove', 60, 20);
     go('pointerup', 60, 20);
     expect(placeOf(host)).toEqual([100, 200]);
-    expect(drawing(host).getAttribute('transform')).not.toContain('matrix(1 0 0 1 30');
+    expect(drawing(host).getAttribute('transform')).toBe(before);
     expect(host.engine.notes.selected()).toBe('a');
   });
 
@@ -172,9 +187,10 @@ describe('a drag of the note', () => {
     go('pointerup', 30, 20);
     expect(placeOf(host)).toEqual([300, 200]);
     // Nor does it begin.
+    const closed = drawing(host).getAttribute('transform');
     go = press(frame(host)!);
     go('pointermove', 30, 20);
-    expectFrameAround(host);
+    expect(drawing(host).getAttribute('transform')).toBe(closed);
   });
 
   it('goes on when another note changes, and the arrows wait', async () => {
@@ -205,6 +221,21 @@ describe('a drag of the note', () => {
     expect(document.activeElement).toBe(frame(host));
     point(frame(host)!, 'pointerdown');
     expect(host.scroller.className).not.toContain('wj-pdf-dragging');
+  });
+
+  it('and a click keep the note, also between its lines and with some text selected', async () => {
+    const lines = [[100, 200, 200, 200, 200, 300]];
+    const host = await opened({ ...NEW.drawing, id: 'a', page: 1, lines } as WjPdfNewNote);
+    const words = host.scroller.appendChild(document.createTextNode('some words'));
+    document.getSelection()!.selectAllChildren(words.parentElement!);
+    // On the line, and far from it.
+    for (const place of [-50, 0]) {
+      const go = press(frame(host)!);
+      go('pointerup');
+      go('click', place, place < 0 ? 50 : 0);
+      expect(host.engine.notes.selected()).toBe('a');
+    }
+    document.getSelection()!.removeAllRanges();
   });
 
   it('leaves a highlight where it is', async () => {
@@ -257,6 +288,17 @@ describe('a handle', () => {
     go('click', 10, 10);
     expect(host.engine.notes.selected()).toBe('a');
     expect(picture(host)).toMatchObject({ x: 100, y: 200, width: 80 });
+  });
+
+  it('goes on after it is gone, when the note has become small', async () => {
+    const host = await opened();
+    const go = press(handles(host)[0]);
+    go('pointermove', 60, 60);
+    expect(getComputedStyle(handles(host)[0]).display).toBe('none');
+    expect(Element.prototype.setPointerCapture).toHaveBeenCalledOnce();
+    expect(vi.mocked(Element.prototype.setPointerCapture).mock.contexts).toEqual([frame(host)]);
+    go('pointerup', 60, 60);
+    expect(picture(host)).toMatchObject({ x: 160, y: 200, width: 20, height: 20 });
   });
 
   it('is one, for a small note', async () => {

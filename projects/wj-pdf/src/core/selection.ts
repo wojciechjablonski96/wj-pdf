@@ -37,8 +37,8 @@ export function isOnLink(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${LINKS_CLASS}`);
 }
 
-/** A drag from there is of the note. */
-function isOnFrame(target: EventTarget | null): boolean {
+/** Of the selected note, when it can move: a press there is of the note. */
+export function isOnFrame(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(`.${FRAME_CLASS}`);
 }
 

@@ -222,7 +222,22 @@ test('a drag moves a note, and a drag of its corner makes it larger', async ({ p
   const larger = { ...moved, width: moved.width * 1.5, height: moved.height * 1.5 };
   await expect.poll(async () => distance(await note.boundingBox(), larger)).toBeLessThan(1);
 
+  // So small that the handle goes away meanwhile.
+  await page.mouse.move(moved.x, moved.y);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + larger.width * 0.8, moved.y + larger.height * 0.8, { steps: 8 });
+  await page.mouse.up();
+  const small = {
+    x: moved.x + larger.width * 0.8,
+    y: moved.y + larger.height * 0.8,
+    width: larger.width * 0.2,
+    height: larger.height * 0.2,
+  };
+  await expect.poll(async () => distance(await note.boundingBox(), small)).toBeLessThan(1);
+
   // Each one is a step of the undo.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => distance(await note.boundingBox(), larger)).toBeLessThan(1);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => distance(await note.boundingBox(), moved)).toBeLessThan(1);
   await page.keyboard.press('ControlOrMeta+z');
