@@ -1,4 +1,8 @@
-/** Where the pages are, in CSS pixels from the top of the document. No DOM, no state. */
+/**
+ * Where the pages are, in CSS pixels from the top of the document. No DOM, no state.
+ *
+ * The pages are in bands, one after the other: a band is one page, or some side by side.
+ */
 
 export interface Size {
   readonly width: number;
@@ -11,7 +15,17 @@ export interface PageRange {
   readonly end: number;
 }
 
-/** The space above each page, and after the last one. It does not change with the zoom. */
+export interface Layout {
+  /** At a scale of 1. */
+  readonly sizes: readonly Size[];
+  readonly scale: number;
+  /** Where the space above each band begins, then the end of the last band: bands + 1 entries. */
+  readonly starts: Float64Array;
+  /** The first page of each band, then the number of pages: bands + 1 entries. */
+  readonly firsts: Float64Array;
+}
+
+/** The space above each band, and after the last one. It does not change with the zoom. */
 export const GAP = 16;
 /** The space at the two sides of a page as wide as the window, in all. */
 export const SIDE_MARGIN = 32;
@@ -40,57 +54,93 @@ export function turned(size: Size, rotation: number): Size {
   return rotation % 180 === 0 ? size : { width: size.height, height: size.width };
 }
 
-/** Where the space above each page begins, then the end of the last page: pages + 1 entries. */
-export function pageOffsets(sizes: readonly Size[], scale: number): Float64Array {
-  const offsets = new Float64Array(sizes.length + 1);
-  sizes.forEach(({ height }, index) => {
-    offsets[index + 1] = offsets[index] + height * scale + GAP;
-  });
-  return offsets;
+/** One page for each band. */
+export function columnLayout(sizes: readonly Size[], scale: number): Layout {
+  return bandLayout(sizes, scale, Array.from(sizes.keys()));
 }
 
-export function pageCount(offsets: Float64Array): number {
-  return offsets.length - 1;
+/** Each band begins with one of the pages in `starting`, from 0 and in order. The first one is 0. */
+export function bandLayout(
+  sizes: readonly Size[],
+  scale: number,
+  starting: readonly number[],
+): Layout {
+  const count = starting.length;
+  const firsts = new Float64Array(count + 1);
+  const starts = new Float64Array(count + 1);
+  firsts.set(starting);
+  firsts[count] = sizes.length;
+  const layout: Layout = { sizes, scale, starts, firsts };
+  for (let band = 0; band < count; band++) {
+    starts[band + 1] = starts[band] + bandHeight(layout, band) + GAP;
+  }
+  return layout;
 }
 
-export function pageTop(offsets: Float64Array, index: number): number {
-  return offsets[index] + GAP;
+export function pageCount({ sizes }: Layout): number {
+  return sizes.length;
 }
 
-export function pageHeight(offsets: Float64Array, index: number): number {
-  return offsets[index + 1] - offsets[index] - GAP;
+export function bandCount({ starts }: Layout): number {
+  return starts.length - 1;
+}
+
+/** The band of a page. */
+export function bandOf({ firsts }: Layout, index: number): number {
+  return lastUpTo(firsts, index);
+}
+
+/** The band at a position. The space above a band belongs to it. */
+export function bandAt({ starts }: Layout, top: number): number {
+  return lastUpTo(starts, top);
+}
+
+/** The height of the highest page of a band. */
+export function bandHeight(layout: Layout, band: number): number {
+  let height = 0;
+  for (let index = layout.firsts[band]; index < layout.firsts[band + 1]; index++) {
+    height = Math.max(height, pageHeight(layout, index));
+  }
+  return height;
+}
+
+export function pageTop(layout: Layout, index: number): number {
+  return layout.starts[bandOf(layout, index)] + GAP;
+}
+
+export function pageHeight({ sizes, scale }: Layout, index: number): number {
+  return sizes[index].height * scale;
 }
 
 /** The height of the content, 0 without pages. */
-export function documentHeight(offsets: Float64Array): number {
-  const count = pageCount(offsets);
-  return count === 0 ? 0 : offsets[count] + GAP;
+export function documentHeight(layout: Layout): number {
+  const count = bandCount(layout);
+  return count === 0 ? 0 : layout.starts[count] + GAP;
 }
 
-/** The page at a position. The space above a page belongs to it. */
-export function pageAt(offsets: Float64Array, top: number): number {
+/** The pages to keep in the DOM: those of the bands in the window, and of one on each side. */
+export function mountedPages(layout: Layout, top: number, windowHeight: number): PageRange {
+  const count = bandCount(layout);
+  if (count === 0 || windowHeight <= 0) {
+    return { first: 0, end: 0 };
+  }
+  const first = Math.max(0, bandAt(layout, top) - 1);
+  // A band of which only the space above is in the window is not seen.
+  const end = Math.min(count, bandAt(layout, top + windowHeight - GAP) + 2);
+  return { first: layout.firsts[first], end: layout.firsts[end] };
+}
+
+/** The index of the last entry up to a value. Not that of the entry at the end; 0 when there is none. */
+function lastUpTo(sorted: Float64Array, value: number): number {
   let low = 0;
-  let high = Math.max(0, pageCount(offsets) - 1);
+  let high = Math.max(0, sorted.length - 2);
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    if (offsets[middle] <= top) {
+    if (sorted[middle] <= value) {
       low = middle;
     } else {
       high = middle - 1;
     }
   }
   return low;
-}
-
-/** The pages to keep in the DOM: those in the window, and one on each side. */
-export function mountedPages(offsets: Float64Array, top: number, windowHeight: number): PageRange {
-  const count = pageCount(offsets);
-  if (count === 0 || windowHeight <= 0) {
-    return { first: 0, end: 0 };
-  }
-  return {
-    first: Math.max(0, pageAt(offsets, top) - 1),
-    // A page of which only the space above is in the window is not seen.
-    end: Math.min(count, pageAt(offsets, top + windowHeight - GAP) + 2),
-  };
 }

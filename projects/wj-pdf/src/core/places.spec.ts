@@ -1,4 +1,4 @@
-import { pageOffsets, type Size } from './layout';
+import { columnLayout, type Size } from './layout';
 import { Place } from './place';
 import { Places } from './places';
 import { computed, signal } from './signals';
@@ -11,7 +11,7 @@ const SECOND = { query: 'two' };
 class Jumper {
   readonly place = new Place(
     computed(() =>
-      pageOffsets(
+      columnLayout(
         Array.from({ length: 200 }, () => PAGE),
         1,
       ),
