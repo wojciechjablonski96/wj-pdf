@@ -1,8 +1,8 @@
 /* The look of an icon, in the toolbar and in the side panel. */
 .wj-pdf-icon {
   display: block;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.5;

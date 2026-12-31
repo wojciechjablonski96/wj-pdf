@@ -21,6 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   hosts.splice(0).forEach((host) => host.unmount());
   document.documentElement.removeAttribute('dir');
+  document.documentElement.style.removeProperty('font-size');
 });
 
 const PICTURE = { ...NEW.picture, page: 1, x: 100, y: 200, width: 80, height: 80 };
@@ -383,6 +384,13 @@ describe('the place of the bar', () => {
     expect(mine.top).toBeGreaterThan(note.bottom + 6);
     expect(mine.top).toBeLessThan(note.bottom + 20);
     expect(mine.left).toBeCloseTo(note.left, 0);
+  });
+
+  it('leaves room to the handles, which grow with the letters of the reader', async () => {
+    document.documentElement.style.fontSize = '32px';
+    const [mine, note] = boxes(await opened());
+    expect(mine.top).toBeGreaterThan(note.bottom + 24);
+    expect(mine.top).toBeLessThan(note.bottom + 40);
   });
 
   it('is from its left side also where the app writes from the right', async () => {

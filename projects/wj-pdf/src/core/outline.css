@@ -9,7 +9,7 @@
 
   /* In a row, it is the viewer that takes the space that is left. */
   flex: none;
-  inline-size: 240px;
+  inline-size: 15rem;
 }
 
 /* Even the weakest rule wins over the one of the browser for `hidden`. */
@@ -38,13 +38,13 @@
 }
 
 .wj-pdf-outline-tree {
-  padding: 4px;
+  padding: 0.25rem;
 }
 
 .wj-pdf-outline-row {
   display: flex;
   align-items: flex-start;
-  padding-inline-start: calc(var(--indent) * 14px);
+  padding-inline-start: calc(var(--indent) * 0.875rem);
   border-inline-start: 3px solid transparent;
   border-radius: 4px;
   cursor: pointer;
@@ -71,8 +71,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 24px;
-  block-size: 28px;
+  inline-size: 1.5rem;
+  block-size: 1.75rem;
   border-radius: 4px;
 }
 
@@ -83,8 +83,8 @@
 }
 
 .wj-pdf-outline-arrow::before {
-  inline-size: 6px;
-  block-size: 6px;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
   border: solid currentcolor;
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(45deg);
@@ -102,9 +102,9 @@
 .wj-pdf-outline-title {
   flex: 1;
   min-inline-size: 0;
-  padding: 4px 8px 4px 2px;
+  padding: 0.25rem 0.5rem 0.25rem 0.125rem;
   color: inherit;
-  line-height: 20px;
+  line-height: 1.25rem;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -115,7 +115,7 @@
  */
 .wj-pdf-outline-many > .wj-pdf-outline-row {
   content-visibility: auto;
-  contain-intrinsic-block-size: 28px;
+  contain-intrinsic-block-size: 1.75rem;
 }
 
 .wj-pdf-outline-many .wj-pdf-outline-title {
@@ -126,14 +126,14 @@
 
 /* Where the others have the arrow. */
 .wj-pdf-outline-title:first-child {
-  margin-inline-start: 24px;
+  margin-inline-start: 1.5rem;
 }
 
 /* It leaves the document, whatever its title says, and however long that is. */
 .wj-pdf-outline-row[aria-description]::after {
   flex: none;
-  padding: 4px 8px 4px 0;
-  line-height: 20px;
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  line-height: 1.25rem;
   content: '\2197\fe0e' / '';
 }
 
@@ -151,7 +151,7 @@
 
 /* It is always there: a screen reader says what comes into it, and not what comes with it. */
 .wj-pdf-outline-line:not(:empty) {
-  padding: 16px;
+  padding: 1rem;
 }
 
 /* The backgrounds go away with the colours of the reader. */

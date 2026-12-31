@@ -9,7 +9,7 @@
 
   /* In a row, it is the viewer that takes the space that is left. */
   flex: none;
-  inline-size: 240px;
+  inline-size: 15rem;
 }
 
 /* Even the weakest rule wins over the one of the browser for `hidden`. */
@@ -37,11 +37,11 @@
 .wj-pdf-side-panel-tabs {
   display: flex;
   flex: none;
-  gap: 2px;
+  gap: 0.125rem;
   align-items: center;
   box-sizing: border-box;
-  block-size: 44px;
-  padding-inline: 8px;
+  block-size: 2.75rem;
+  padding-inline: 0.5rem;
   border-block-end: var(--edge);
 }
 
@@ -49,8 +49,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 2rem;
+  block-size: 2rem;
   margin: 0;
   padding: 0;
   border: 0;

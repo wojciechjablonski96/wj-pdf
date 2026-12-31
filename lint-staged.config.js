@@ -5,5 +5,5 @@
 module.exports = {
   '*.{ts,html,css,scss,js,mjs,json}': 'prettier --check',
   '*.{ts,html}': 'eslint --max-warnings 0 --no-warn-ignored',
-  '*.css': 'stylelint',
+  '*.{css,astro}': 'stylelint',
 };

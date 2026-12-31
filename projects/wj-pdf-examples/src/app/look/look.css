@@ -9,7 +9,7 @@
    colour scheme. What is not here stays as it comes. */
 .forest {
   --wj-pdf-background: light-dark(#dfe8df, #16211a);
-  --wj-pdf-page-border-radius: 8px;
+  --wj-pdf-page-border-radius: 0.5rem;
   --wj-pdf-toolbar-background: light-dark(#23513a, #1d3327);
   --wj-pdf-toolbar-color: #f2f7f3;
   --wj-pdf-toolbar-border-color: #6d9a80;

@@ -4,8 +4,8 @@ const AREA_CLASS = 'wj-pdf-note-bar-area';
 /** On the area when the bar is above its note. */
 const ABOVE_CLASS = 'wj-pdf-note-bar-above';
 
-/** In pixels, between the note and its bar: the frame and a handle are in it. */
-const GAP = 14;
+/** In `rem`, as the styles: between the note and its bar, where the frame and a handle are. */
+const GAP = 0.875;
 
 /**
  * Keeps the bar of a note near it: under it, or above when the page ends before, or over it when it is as
@@ -57,7 +57,9 @@ export class BarPlace {
 
   private put(): void {
     const { height } = this.sheet.getBoundingClientRect();
-    const room = this.bar.offsetHeight + GAP;
+    const { documentElement } = this.bar.ownerDocument;
+    const rem = Number.parseFloat(getComputedStyle(documentElement).fontSize);
+    const room = this.bar.offsetHeight + GAP * rem;
     const top = Math.max(0, this.box.top * height);
     const bottom = Math.min(height, this.box.bottom * height);
     const isUnder = bottom + room <= height;

@@ -33,7 +33,7 @@ import { WjPdfThumbnails, WjPdfViewer } from '@wojciechjablonski/pdf-viewer-angu
 export class App {}
 ```
 
-The app decides where it goes and when it is there. It takes the height that the app gives, and without one nothing is seen: its rows give it none, or it would draw the whole document. It is 240 px wide until a rule of yours says otherwise. To have it in tabs with the [outline](../outline/), use the [side panel](../../toolbar/ready/#the-side-panel).
+The app decides where it goes and when it is there. It takes the height that the app gives, and without one nothing is seen: its rows give it none, or it would draw the whole document. It is `15rem` wide until a rule of yours says otherwise. To have it in tabs with the [outline](../outline/), use the [side panel](../../toolbar/ready/#the-side-panel).
 
 ## What the reader can do
 
@@ -43,7 +43,7 @@ The app decides where it goes and when it is there. It takes the height that the
 
 ## What to know
 
-- **The size** is `--wj-pdf-thumbnail-width`, 110 px at the start: see [Colours and shapes](../../look/colours/).
+- **The size** is `--wj-pdf-thumbnail-width`, `6.875rem` at the start: see [Colours and shapes](../../look/colours/).
 - All rows are as high as that of page 1. A page of another shape is in the middle of its row, smaller when it is higher.
 - Only the rows near the window are there, so a document with thousands of pages is as fast as a short one. While the list is hidden, nothing is drawn.
 - The number under a page is its place in the document, not the name that the file may give it.
@@ -79,8 +79,8 @@ constructor() {
 ```css
 .paper {
   display: block;
-  width: 110px;
-  height: 156px;
+  width: 7rem;
+  height: 10rem;
   background: white;
 }
 ```

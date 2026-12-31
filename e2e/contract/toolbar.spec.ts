@@ -272,6 +272,30 @@ test('a narrow toolbar has less, and all of it is inside', async ({ page, viewer
   }
 });
 
+test('the toolbar grows with the letters of the reader, and the page does not', async ({
+  page,
+  viewer,
+}) => {
+  await viewer.start({ commands: { sidePanel: true, notes: true } });
+  await read(viewer);
+  const sheet = page.locator('.wj-pdf-page').first();
+  const [before, paper] = [await boxOf(bar(page)), await boxOf(sheet)];
+  await expect(button(page, 'Next page')).toBeVisible();
+
+  await page.addStyleTag({ content: 'html { font-size: 32px }' });
+  // As wide as before, it has half of the room.
+  await expect(button(page, 'Next page')).toBeHidden();
+  const after = await boxOf(bar(page));
+  expect(after.height).toBeGreaterThan(before.height * 1.8);
+  for (const name of ['Side panel', 'Notes', 'More commands']) {
+    const { x, width } = await boxOf(button(page, name));
+    expect(width).toBeGreaterThan(56);
+    expect(x + width).toBeLessThanOrEqual(after.x + after.width);
+  }
+  const { width, height } = await boxOf(sheet);
+  expect([width, height]).toEqual([paper.width, paper.height]);
+});
+
 test('the loading line shows what has arrived, over the edge of the toolbar', async ({
   page,
   viewer,

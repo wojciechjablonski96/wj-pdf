@@ -51,7 +51,7 @@ const { title, href, link, example, label, height } = Astro.props;
     margin: 0;
   }
 
-  @media (min-width: 60rem) {
+  @media (width >= 60rem) {
     .feature {
       grid-template-columns: 16rem minmax(0, 1fr);
     }

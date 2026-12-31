@@ -15,16 +15,15 @@ wj-pdf-viewer {
   min-width: 0;
 }
 
-/* 156 px wide in all. */
 .column {
   flex: none;
   overflow: hidden;
-  width: 156px;
+  width: 9.75rem;
 }
 
 .column > div {
-  width: 110px;
-  height: 156px;
-  margin: 8px 23px;
+  width: 6.875rem;
+  height: 9.75rem;
+  margin: 0.5rem 1.4375rem;
   background: white;
 }

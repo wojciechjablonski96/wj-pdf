@@ -61,7 +61,11 @@ They are for the panel, and for the thumbnails and the outline also without it. 
 | `--wj-pdf-panel-border-color`      | Its edge towards the pages                 | `#cfcfd8`, `#4a4a55`     |
 | `--wj-pdf-panel-hover-background`  | A row, an arrow or a tab under the pointer | `#0000000f`, `#ffffff17` |
 | `--wj-pdf-panel-active-background` | The row where the reader is, the open tab  | `#dbe3f6`, `#3a4668`     |
-| `--wj-pdf-thumbnail-width`         | The width of a thumbnail                   | `110px`                  |
+| `--wj-pdf-thumbnail-width`         | The width of a thumbnail                   | `6.875rem`               |
+
+## Sizes
+
+The toolbar, the panel and the marks of the notes have their sizes in `rem`: they grow with the letters that the reader chose in the browser. The pages do not, because they have the zoom. When the app changes the letters of `html`, these sizes change too: with `font-size: 62.5%` they are smaller. The numbers in this guide are for letters of 16 px, as browsers have them at the start.
 
 ## The colours of the system
 
