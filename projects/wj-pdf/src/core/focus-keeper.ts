@@ -1,8 +1,11 @@
 import type { PageHosts } from './selected-pages';
 
+/** On a page that is in the DOM to be ready, and that the reader does not see. */
+export const BESIDE_CLASS = 'wj-pdf-beside';
+
 /**
- * Gives the focus to the scroller when what had it leaves the DOM with its page or its row: the browser
- * gives it to the `body`, where the keys scroll nothing (D15). And to the page where a link leads. It
+ * Gives the focus to the scroller when what had it leaves the DOM with its page or its row, or is hidden
+ * with its page: the browser gives it to the `body`, where the keys scroll nothing (D15). And to the page where a link leads. It
  * never scrolls.
  */
 export class FocusKeeper {
@@ -52,9 +55,11 @@ export class FocusKeeper {
   /** Something may have come in the DOM, or left it. */
   check(): void {
     this.deliver();
-    if (this.focused && !this.focused.isConnected) {
+    const { focused } = this;
+    if (focused && (!focused.isConnected || focused.closest(`.${BESIDE_CLASS}`))) {
       this.focused = null;
-      if (isNowhere()) {
+      // The browser takes it from what is hidden, but later.
+      if (isNowhere() || this.active() === focused) {
         this.take();
       }
     }
@@ -69,7 +74,8 @@ export class FocusKeeper {
 
   private deliver(): void {
     const host = [...this.hosts].find(([, index]) => index === this.expected)?.[0];
-    if (!host) {
+    // A page that is hidden cannot have it: it may be about to be shown.
+    if (!host || host.classList.contains(BESIDE_CLASS)) {
       return;
     }
     this.expected = null;

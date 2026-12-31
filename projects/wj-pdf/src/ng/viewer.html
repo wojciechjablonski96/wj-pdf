@@ -3,6 +3,7 @@
   class="wj-pdf-scroller"
   role="region"
   [class.wj-pdf-copying]="engine.copy()?.isRunning"
+  [class.wj-pdf-one-band]="engine.isOneBand()"
   [class.wj-pdf-side-by-side]="engine.isSideBySide()"
   [attr.aria-label]="label() || texts().document"
 >
@@ -16,6 +17,7 @@
       <div
         class="wj-pdf-page"
         role="region"
+        [class.wj-pdf-beside]="page.isBeside"
         [attr.aria-label]="pageName(page.index + 1)"
         [engine]="engine"
         [style.height.px]="page.height"
@@ -32,4 +34,5 @@
   </div>
 </div>
 <p class="wj-pdf-spoken" role="status">{{ copyText() }}</p>
+<p class="wj-pdf-spoken" role="status">{{ turnText() }}</p>
 <p class="wj-pdf-spoken" role="status">{{ noteText() }}</p>

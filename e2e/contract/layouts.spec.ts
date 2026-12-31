@@ -10,6 +10,8 @@ const LAYOUTS: readonly HostInputs[] = [
   { scroll: 'vertical', spread: 'odd' },
   { scroll: 'vertical', spread: 'even' },
   { scroll: 'wrapped', spread: 'none' },
+  { scroll: 'page', spread: 'none' },
+  { scroll: 'page', spread: 'even' },
 ];
 
 const menu = (page: Page) => page.locator('.wj-pdf-toolbar-menu');

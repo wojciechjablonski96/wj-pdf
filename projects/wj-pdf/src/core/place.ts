@@ -165,6 +165,16 @@ export class Place {
     });
   }
 
+  /** Whether there is nothing more to scroll to, up for -1 or down for 1, in the newest layout. */
+  isAtEdge(step: 1 | -1): boolean {
+    return untracked(() => {
+      const top = this.top();
+      const left = step < 0 ? top : this.endOf(this.layout()) - top;
+      // Once for the browser, and once for a last step so small that the anchor has not followed it.
+      return left <= 2 * ROUNDING;
+    });
+  }
+
   /** Another value, by `===`, after each move of the reader or of `goTo`. No layout changes it. */
   mark(): Anchor {
     return untracked(this.anchor);
@@ -179,6 +189,10 @@ export class Place {
   isAt(mark: Anchor): boolean {
     return untracked(() => {
       const layout = this.layout();
+      const [there, here] = [mark, this.anchor()].map(({ index }) => bandOf(layout, index));
+      if (layout.only !== null && there !== here) {
+        return false;
+      }
       return Math.abs(this.topIn(layout, mark) - this.topIn(layout)) <= ROUNDING;
     });
   }
@@ -234,7 +248,7 @@ export class Place {
    * the first of its band stays there, until another band comes.
    */
   private anchorAt(top: number, layout: Layout, wanted = this.anchor().index): Anchor {
-    if (this.endOf(layout) - top <= ROUNDING) {
+    if (layout.only === null && this.endOf(layout) - top <= ROUNDING) {
       // At the end the page is the last one, also when it is shorter than the window.
       const last = Math.max(0, pageCount(layout) - 1);
       return this.anchorIn(layout, last, Infinity);

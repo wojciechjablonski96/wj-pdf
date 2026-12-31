@@ -98,6 +98,21 @@ describe('WjPdfViewer, its names', () => {
     expect(nameOf(pages()[0])).toBe('Pagina 1 di 50');
   });
 
+  it('says the pages after a turn, one band at a time', async () => {
+    const { app, scroller } = await opened();
+    const told = () => [...scroller.parentElement!.querySelectorAll('[role=status]')][1];
+    app.viewer().scroll.set('page');
+    app.viewer().zoom.set(0.5);
+    await frames(6);
+    expect(told().textContent).toBe('');
+    app.viewer().goToNext();
+    await until(() => expect(told().textContent).toBe('Page 2 of 50'));
+    app.viewer().spread.set('even');
+    await until(() => expect(told().textContent).toBe('Pages 2 and 3 of 50'));
+    app.viewer().goToPrevious();
+    await until(() => expect(told().textContent).toBe('Page 1 of 50'));
+  });
+
   it('can always have the focus of the keyboard', async () => {
     const { scroller } = await opened();
     expect(scroller.getAttribute('tabindex')).toBe('0');

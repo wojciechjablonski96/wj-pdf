@@ -19,6 +19,8 @@ interface Aim {
  */
 export class SideScroll {
   private aim: Aim | null = null;
+  /** The only band that was seen at the last aim, or `null` when they follow each other. */
+  private shown: number | null = null;
 
   /** `hosts` are those of the pages in the DOM, each with its index. */
   constructor(
@@ -29,7 +31,7 @@ export class SideScroll {
   /**
    * After the place has changed. The start of a page that is alone in its band moves nothing while the page
    * is in the middle of the window: who reads one page after the other at a large zoom keeps the column that
-   * they were reading.
+   * they were reading. Who turns the pages one band at a time begins each at its left edge.
    */
   ask(scroller: HTMLElement, index: number, part: PagePart | null): void {
     this.aim = { index, part, mark: this.place.mark(), left: scroller.scrollLeft };
@@ -52,10 +54,12 @@ export class SideScroll {
     if (isMoved || this.place.mark() !== aim.mark) {
       this.forget();
     } else if (host && clientWidth > 0) {
+      const isTurned = layout.only !== null && layout.only !== this.shown;
+      this.shown = layout.only;
       this.forget();
       const left = aim.part
         ? leftOf(scroller, host, aim.part)
-        : startOf(scroller, host, layout, aim);
+        : startOf(scroller, host, layout, aim, isTurned);
       if (left !== null) {
         scroller.scrollTo({ left, behavior: 'instant' });
       }
@@ -80,16 +84,17 @@ function startOf(
   { offsetLeft, offsetWidth }: HTMLElement,
   layout: Layout,
   { index }: Aim,
+  isTurned: boolean,
 ): number | null {
   if (index >= pageCount(layout)) {
     return null;
   }
   const band = bandOf(layout, index);
-  const isAlone = layout.firsts[band + 1] - layout.firsts[band] === 1;
+  const keepsColumn = !isTurned && layout.firsts[band + 1] - layout.firsts[band] === 1;
   const [start, end] = [offsetLeft - scrollLeft, offsetLeft + offsetWidth - scrollLeft];
   const middle = clientWidth / 2;
   const isWhole = start >= 0 && end <= clientWidth;
   // Beside others, a page that begins farther to the right leaves the most of the window to the one before.
-  const isSeen = start <= middle && (isAlone ? end >= middle : start >= 0);
+  const isSeen = start <= middle && (keepsColumn ? end >= middle : start >= 0);
   return isWhole || isSeen ? null : offsetLeft;
 }

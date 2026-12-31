@@ -80,6 +80,32 @@ describe('layout', () => {
     expect(mountedPages(columnLayout(pages(1), 1), 0, 700)).toEqual({ first: 0, end: 1 });
   });
 
+  describe('with one band at a time', () => {
+    const SIZES = [PORTRAIT, LANDSCAPE, PORTRAIT, PORTRAIT, LANDSCAPE];
+    const one = (only: number) => bandLayout(SIZES, 0.5, [0, 1, 3], 0, only);
+
+    it('is as high as the only band that is seen', () => {
+      expect([0, 1, 2].map((only) => documentHeight(one(only)))).toEqual([432, 432, 432]);
+      const landscape = bandLayout([PORTRAIT, LANDSCAPE], 1, [0, 1], 0, 1);
+      expect(documentHeight(landscape)).toBe(16 + 600 + 16);
+    });
+
+    it('has all the pages at the same place', () => {
+      expect(SIZES.map((_, index) => pageTop(one(1), index))).toEqual([16, 16, 16, 16, 16]);
+    });
+
+    it('has the same band at each position', () => {
+      expect([0, 200, 5000].map((top) => bandAt(one(1), top))).toEqual([1, 1, 1]);
+    });
+
+    it('keeps in the DOM the band before and the one after', () => {
+      expect(mountedPages(one(0), 0, 700)).toEqual({ first: 0, end: 3 });
+      expect(mountedPages(one(1), 0, 700)).toEqual({ first: 0, end: 5 });
+      expect(mountedPages(one(2), 100, 700)).toEqual({ first: 1, end: 5 });
+      expect(pagesInWindow(one(1), 100, 700)).toEqual({ first: 1, end: 3 });
+    });
+  });
+
   describe('with more pages in a band', () => {
     // 1 | 2 and 3 | 4 and 5: the higher page decides where the next band begins.
     const layout = bandLayout([PORTRAIT, LANDSCAPE, PORTRAIT, PORTRAIT, LANDSCAPE], 1, [0, 1, 3]);

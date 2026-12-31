@@ -1,6 +1,6 @@
 export type HostZoom = number | 'page-width' | 'page-fit' | 'auto';
 export type HostRotation = 0 | 90 | 180 | 270;
-export type HostScroll = 'vertical' | 'wrapped';
+export type HostScroll = 'vertical' | 'wrapped' | 'page';
 export type HostSpread = 'none' | 'odd' | 'even';
 
 /** The tabs of the side panel. */

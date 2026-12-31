@@ -65,7 +65,7 @@ it.each([
 ])('Engine gives a possible size to a page that is %s', async (_, width, height, side) => {
   const host = await opened({ src: emptyPages([[width, height]]) });
   expect(host.engine.pages()).toEqual([
-    { index: 0, top: SPACE, left: null, width: side, height: side },
+    { index: 0, isBeside: false, top: SPACE, left: null, width: side, height: side },
   ]);
   expect(host.engine.contentHeight()).toBeCloseTo(side + 2 * SPACE, 0);
 });
@@ -360,7 +360,7 @@ describe('Engine, layout', () => {
     // The window is 700 high: pages 10, 11 and 12, and one on each side.
     expect(engine.pages().map(({ index }) => index)).toEqual([8, 9, 10, 11, 12]);
     const top = 9 * (300 + SPACE) + SPACE;
-    expect(engine.pages()[1]).toEqual({ index: 9, top, left: null, width: 400, height: 300 });
+    expect(engine.pages()[1]).toMatchObject({ index: 9, top, width: 400, height: 300 });
   });
 
   it.each([

@@ -22,7 +22,7 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(page)]`       | `number`              | `1`            | The page at the top of the window, from 1                                                  |
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(scroll)]`     | `WjPdfScroll`         | `'vertical'`   | How the pages follow each other. See [Pages side by side, and the grid](../reading/page-and-zoom/#pages-side-by-side-and-the-grid) |
-| `[(spread)]`     | `WjPdfSpread`         | `'none'`       | The pages in pairs, in the vertical scroll                                                 |
+| `[(spread)]`     | `WjPdfSpread`         | `'none'`       | The pages in pairs, in every scroll but the grid                                                 |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[(pointerTool)]` | `WjPdfPointerTool`   | `'text'`       | What the pointer does on the pages: it selects the text, or it moves the document. See [The hand](../reading/page-and-zoom/#the-hand) |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
@@ -270,6 +270,7 @@ All are `boolean`, and can be missing.
 | `scroll`                 | `Scroll`                                      |
 | `verticalScroll`         | `Vertical`                                    |
 | `wrappedScroll`          | `Grid`                                        |
+| `pageScroll`             | `One page at a time`                          |
 | `spread`                 | `Pages side by side`                          |
 | `noSpread`               | `None`                                        |
 | `oddSpread`              | `Odd on the left`                             |
@@ -343,6 +344,7 @@ All are `boolean`, and can be missing.
 | `fileLayers`, `noFileLayers` | `Layers of the document`, the name of their list and of its tab, and `This document has no layers` |
 | `document`               | `PDF document`, for screen readers, when the app gives no `label` |
 | `documentPage`           | `Page 3 of 120`, for screen readers: a function of the two numbers |
+| `documentPages`          | `Pages 2 and 3 of 120`, for screen readers, when the reader turns the pages: a function of the three numbers |
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 | `noteLayer`              | `Notes`, the name of a layer of notes that has none |
@@ -510,10 +512,11 @@ A number, where 1 is 100 %, or one of these:
 | :----------- | :------------------------------------------------------ |
 | `'vertical'` | The pages one under the other                           |
 | `'wrapped'`  | A grid: in each row as many pages as there is room for  |
+| `'page'`     | One page at a time, or a pair, that the reader turns     |
 
 ### `WjPdfSpread`
 
-It counts in the vertical scroll only.
+It counts in every scroll but `'wrapped'`.
 
 | Value    | What the reader sees                                 |
 | :------- | :--------------------------------------------------- |

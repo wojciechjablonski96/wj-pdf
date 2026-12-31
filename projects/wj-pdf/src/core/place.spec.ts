@@ -23,13 +23,20 @@ class Reader {
   readonly height = signal(700);
   /** The first page of each band. Without it, each page has its own. */
   readonly firsts = signal<readonly number[] | null>(null);
-  readonly layout = computed(() => {
+  /** Whether only the band of the current page is seen. */
+  readonly isOneBand = signal(false);
+  readonly layout: Signal<Layout> = computed(() => {
     const firsts = this.firsts();
+    const only = this.isOneBand() ? this.band() : null;
     return firsts
-      ? bandLayout(this.sizes(), this.scale(), firsts)
+      ? bandLayout(this.sizes(), this.scale(), firsts, 0, only)
       : columnLayout(this.sizes(), this.scale());
   });
-  readonly place = new Place(this.layout, this.height);
+  readonly place: Place = new Place(this.layout, this.height);
+  private readonly band = computed(() => {
+    const index = this.place.index();
+    return (this.firsts() ?? []).filter((first) => first <= index).length - 1;
+  });
   scrollTop = 0;
   /** Heights in the DOM: they change with `render`. */
   private contentHeight = 0;
@@ -496,6 +503,92 @@ describe('Place, with pages without height', () => {
       expect(reader.scrollTop).toBe(top);
       expect(Number.isFinite(reader.place.position())).toBe(true);
     }
+  });
+});
+
+describe('Place, with one band at a time', () => {
+  /** A band for page 1, then one for each two pages. */
+  function turning(): Reader {
+    const reader = new Reader(pages(9, PORTRAIT, LANDSCAPE));
+    reader.isOneBand.set(true);
+    reader.firsts.set([0, 1, 3, 5, 7]);
+    reader.height.set(300);
+    reader.render();
+    return reader;
+  }
+
+  it('keeps the page at the end of its band, and at the start', () => {
+    const reader = turning();
+    reader.goTo(4);
+    reader.scrollTo(reader.end);
+    expect(reader.scrollTop).toBe(STEP + SPACE - 300);
+    expect(reader.place.page()).toBe(4);
+    reader.scrollTo(0);
+    expect(reader.place.page()).toBe(4);
+  });
+
+  it('keeps the page also when it is all in the window', () => {
+    const reader = turning();
+    reader.resize(2000);
+    reader.goTo(4);
+    reader.scrollTo(0);
+    expect(reader.place.page()).toBe(4);
+    reader.goTo(9);
+    expect([reader.place.page(), reader.scrollTop]).toEqual([9, 0]);
+  });
+
+  it('knows when there is nothing more to scroll to', () => {
+    const reader = turning();
+    const edges = () => [reader.place.isAtEdge(-1), reader.place.isAtEdge(1)];
+    reader.goTo(4);
+    expect(edges()).toEqual([true, false]);
+    reader.scrollTo(100);
+    expect(edges()).toEqual([false, false]);
+    reader.scrollTo(reader.end);
+    expect(edges()).toEqual([false, true]);
+    reader.resize(2000);
+    expect(edges()).toEqual([true, true]);
+  });
+
+  it('knows that also when the last step of an animated scroll is a small one', () => {
+    const reader = turning();
+    // The browser scrolls to whole pixels, and the end is a little after the last one.
+    reader.sizes.set(pages(9, { width: 600, height: 842.04 }));
+    reader.goTo(4);
+    reader.scrollTo(reader.end - 2);
+    reader.scrollTo(reader.end);
+    expect(reader.place.isAtEdge(1)).toBe(true);
+  });
+
+  it('goes to the end of a band', () => {
+    const reader = turning();
+    reader.place.goTo(4);
+    reader.place.scrollTo(Infinity, 3);
+    reader.render();
+    expect([reader.place.page(), reader.scrollTop]).toEqual([4, reader.end]);
+  });
+
+  it('does not take the same line of another band for the same place', () => {
+    const reader = turning();
+    reader.goTo(2);
+    const mark = reader.place.mark();
+    reader.goTo(4);
+    expect(reader.place.isAt(mark)).toBe(false);
+    reader.goTo(3);
+    expect(reader.place.isAt(mark)).toBe(true);
+    reader.place.returnTo(mark);
+    reader.render();
+    expect(reader.place.page()).toBe(2);
+  });
+
+  it('keeps the place when the bands come one after the other again', () => {
+    const reader = turning();
+    reader.goTo(6, 0.5);
+    const position = reader.place.position();
+    reader.isOneBand.set(false);
+    reader.render();
+    expect(reader.place.page()).toBe(6);
+    expect(reader.place.position()).toBeCloseTo(position, 2);
   });
 });
 
