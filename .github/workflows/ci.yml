@@ -17,10 +17,11 @@ concurrency:
   cancel-in-progress: true
 
 # Every job runs on a GitHub-hosted runner, never on a self-hosted one: a pull request from a fork would
-# run its code on that machine.
+# run its code on that machine. The jobs with a browser name their version of Ubuntu: Playwright has another
+# WebKit for each one, and the fonts change too, so `ubuntu-latest` can break the tests without a commit.
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       # An `if` cannot read a secret; the token itself goes to the analysis only.
@@ -37,8 +38,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('package-lock.json') }}
-          restore-keys: ${{ runner.os }}-playwright-chromium-
+          key: ubuntu-24.04-playwright-chromium-${{ hashFiles('package-lock.json') }}
+          restore-keys: ubuntu-24.04-playwright-chromium-
       - run: npm ci
       # The unit tests run in Chromium through Playwright; its version follows the lock file.
       - run: npx playwright install --with-deps chromium
@@ -63,7 +64,7 @@ jobs:
 
   # The packed library in its hosts, in Chromium, Firefox and WebKit.
   contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,8 +76,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-all-${{ hashFiles('package-lock.json') }}
-          restore-keys: ${{ runner.os }}-playwright-all-
+          key: ubuntu-24.04-playwright-all-${{ hashFiles('package-lock.json') }}
+          restore-keys: ubuntu-24.04-playwright-all-
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run fixtures
@@ -91,7 +92,7 @@ jobs:
   # The contract tests with the oldest pdf.js that the package accepts, in Chromium. While it is also
   # the one of the lock file, `contract` has already tried it, and there is nothing to do.
   oldest-pdfjs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,7 +124,7 @@ jobs:
   # The site and its examples with the packed library, served from a folder, in Chromium, Firefox and
   # WebKit.
   examples:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,8 +138,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-all-${{ hashFiles('package-lock.json') }}
-          restore-keys: ${{ runner.os }}-playwright-all-
+          key: ubuntu-24.04-playwright-all-${{ hashFiles('package-lock.json') }}
+          restore-keys: ubuntu-24.04-playwright-all-
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm ci --prefix projects/wj-pdf-docs
