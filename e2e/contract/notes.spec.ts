@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { NOTES, RED } from './note-samples';
 import { LINKS, ROTATED, SMALL, TEXT, type Box, type Colour, type ViewerPage } from './viewer-page';
@@ -360,6 +360,91 @@ test.describe('the highlighter', () => {
         await expect.poll(async () => distance(await note.boundingBox(), title)).toBeLessThan(1.5);
         await viewer.takeTool(null);
         await page.locator('.wj-pdf-scroller').focus();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(note).toHaveCount(0);
+      }
+    }
+  });
+});
+
+test.describe('the pen', () => {
+  /** The tool comes from the network the first time. */
+  async function takePen(page: Page, viewer: ViewerPage): Promise<void> {
+    await viewer.takeTool('drawing');
+    await expect(page.locator('.wj-pdf-scroller')).toHaveClass(/wj-pdf-drawing/);
+  }
+
+  /** From the top left corner of a box to its bottom right one, by the top right one. */
+  async function draw(page: Page, { x, y, width, height }: Box): Promise<void> {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + width, y, { steps: 5 });
+    await page.mouse.move(x + width, y + height, { steps: 5 });
+    await page.mouse.up();
+  }
+
+  test('draws over the text, a note for more lines, until Escape', async ({ page, viewer }) => {
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    const title = await viewer.titleBox(1);
+    await takePen(page, viewer);
+    await draw(page, title);
+    const note = viewer.note('Drawing');
+    await expect(note).toHaveCount(1);
+    // The line of the reader gives its place to the note, which is as thick as a pen.
+    await expect(page.locator('.wj-pdf-line')).toHaveCount(0);
+    expect(distance(await note.boundingBox(), title)).toBeLessThan(3);
+    expect(await page.evaluate(() => String(getSelection()))).toBe('');
+    await expect(viewer.selectedNote).toHaveCount(0);
+
+    const below = { ...title, y: title.y + 60 };
+    await draw(page, below);
+    const both = { ...title, height: title.height + 60 };
+    await expect.poll(async () => distance(await note.boundingBox(), both)).toBeLessThan(3);
+    await expect(note).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => distance(await note.boundingBox(), title)).toBeLessThan(3);
+
+    // A line that is thrown away, and then the tool.
+    await page.mouse.move(below.x, below.y);
+    await page.mouse.down();
+    await page.mouse.move(below.x + 50, below.y, { steps: 3 });
+    await expect(page.locator('.wj-pdf-line')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.wj-pdf-line')).toHaveCount(0);
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.wj-pdf-scroller')).not.toHaveClass(/wj-pdf-drawing/);
+    // The same drag selects text again. From the very corner it would select none.
+    const { x, y, width, height } = title;
+    await draw(page, { x: x + 2, y: y + 2, width: width - 4, height: height - 4 });
+    expect(await page.evaluate(() => String(getSelection()))).toContain('Page');
+    expect(distance(await note.boundingBox(), title)).toBeLessThan(3);
+  });
+
+  test('draws over a link without following it', async ({ page, viewer }) => {
+    await viewer.read({ src: LINKS, zoom: 1 });
+    const area = (await viewer.areasOf('A page and a place').boundingBox())!;
+    await takePen(page, viewer);
+    await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+    await expect(viewer.note('Drawing')).toHaveCount(1);
+    expect((await viewer.get()).page).toBe(1);
+  });
+
+  test('follows the pointer on the pages that are turned', async ({ page, viewer }) => {
+    await viewer.read({ src: ROTATED, zoom: 0.5 });
+    await takePen(page, viewer);
+    const note = page.locator('.wj-pdf-notes [role="img"]');
+    for (const rotation of [0, 90] as const) {
+      await viewer.turn(rotation);
+      for (const number of [1, 2, 3, 4]) {
+        await viewer.goTo(number);
+        await viewer.drawnWithText(number);
+        const { x, y } = await viewer.titleBox(number);
+        const wanted = { x: x + 5, y: y + 5, width: 40, height: 20 };
+        await draw(page, wanted);
+        await expect(note).toHaveCount(1);
+        await expect.poll(async () => distance(await note.boundingBox(), wanted)).toBeLessThan(3);
         await page.keyboard.press('ControlOrMeta+z');
         await expect(note).toHaveCount(0);
       }

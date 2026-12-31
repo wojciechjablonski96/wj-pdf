@@ -1,5 +1,9 @@
 import { Component, computed, effect, signal, viewChild } from '@angular/core';
-import { WjPdfViewer, type WjPdfNote } from '@wojciechjablonski/pdf-viewer-angular';
+import {
+  WjPdfViewer,
+  type WjPdfNote,
+  type WjPdfNoteTool,
+} from '@wojciechjablonski/pdf-viewer-angular';
 
 import { keepNotes, readNotes } from './saved-notes';
 
@@ -70,9 +74,9 @@ export class Notes {
     if (place) this.add(words, place);
   }
 
-  /** What is selected, or what the reader selects from now on. */
-  protected highlight(): void {
-    this.viewer().notes.tool.update((tool) => (tool ? null : 'highlight'));
+  /** Takes a tool, or puts it down. The highlighter also marks what is already selected. */
+  protected take(wanted: WjPdfNoteTool): void {
+    this.viewer().notes.tool.update((tool) => (tool === wanted ? null : wanted));
   }
 
   protected title(note: WjPdfNote): string {

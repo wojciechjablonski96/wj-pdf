@@ -18,6 +18,8 @@ export interface PageNotesOptions extends Omit<NotesViewOptions, 'drawnEarly'> {
   readonly watch: Watch;
   /** Those of all the pages, from 1: this page adds its own. */
   readonly views: Map<number, NotesView>;
+  /** The page shows the notes of this moment. */
+  readonly drawn: () => void;
 }
 
 /** The notes that the reader sees, for each page, from the lowest. */
@@ -49,7 +51,7 @@ export function isSameNotes(a: readonly WjPdfNote[], b: readonly WjPdfNote[]): b
 export function showNotes(
   sheet: HTMLElement,
   page: PDFPageProxy,
-  { notes, part, watch, views, ...options }: PageNotesOptions,
+  { notes, part, watch, views, drawn, ...options }: PageNotesOptions,
 ): () => void {
   const { pageNumber } = page;
   let view: NotesView | null = null;
@@ -65,13 +67,15 @@ export function showNotes(
       views.set(pageNumber, view);
     }
     view.update(wanted);
+    drawn();
   };
   const read = () => ({ now: notes(), early: early() });
   const stopNotes = watch(read, ({ now }) => {
     wanted = now;
-    if (view) {
-      view.update(now);
-    } else if (now.length) {
+    if (view || !now.length) {
+      view?.update(now);
+      drawn();
+    } else {
       void part.get().then((module) => {
         if (module && !isStopped) {
           show(module);

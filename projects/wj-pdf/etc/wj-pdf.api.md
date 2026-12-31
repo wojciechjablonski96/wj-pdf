@@ -252,7 +252,7 @@ export interface WjPdfNoteStyle {
 }
 
 // @public
-export type WjPdfNoteTool = 'highlight';
+export type WjPdfNoteTool = 'highlight' | 'drawing';
 
 // @public
 export class WjPdfOutline {
@@ -473,6 +473,7 @@ export interface WjPdfTexts {
     readonly noOutline: string;
     // (undocumented)
     readonly noResults: string;
+    readonly notDrawn: string;
     readonly noteComment: string;
     // (undocumented)
     readonly noteDeleted: string;

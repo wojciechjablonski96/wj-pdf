@@ -17,9 +17,17 @@
     type="button"
     [attr.aria-pressed]="viewer.notes.tool() === 'highlight'"
     [disabled]="!ready()"
-    (click)="highlight()"
+    (click)="take('highlight')"
   >
     Highlight
+  </button>
+  <button
+    type="button"
+    [attr.aria-pressed]="viewer.notes.tool() === 'drawing'"
+    [disabled]="!ready()"
+    (click)="take('drawing')"
+  >
+    Draw
   </button>
   <button type="button" [disabled]="!viewer.notes.canUndo()" (click)="viewer.notes.undo()">
     Undo

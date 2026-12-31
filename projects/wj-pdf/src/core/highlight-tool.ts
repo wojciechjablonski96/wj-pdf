@@ -1,9 +1,10 @@
 import { quadsIn, type Quad } from './highlight-quads';
-import { isName, MAX_TEXT } from './note-check';
+import { MAX_TEXT } from './note-check';
 import type { ToolOptions } from './note-tools';
 import type { WjPdfHighlight, WjPdfNewNote } from './note-types';
 import { MAX_KEPT, rangeOf, TEXT_CLASS, textIn } from './selected-pages';
 import { DRAGGING_CLASS, isOnFrame, isOnNoteBar, SELECTING_CLASS } from './selection';
+import { authorOf, showCurrentLayer } from './tool-notes';
 
 /** The words of one page to highlight. */
 interface PagePart {
@@ -54,21 +55,18 @@ function write(
   old: readonly string[],
   { notes }: ToolOptions,
 ): readonly string[] | null {
-  const author = notes.author() ?? '';
   const given = parts.map(({ page, quads, text }): WjPdfNewNote<WjPdfHighlight> => ({
     kind: 'highlight',
     page,
     quads,
     text: text.slice(0, MAX_TEXT),
-    ...(isName(author) && { author }),
+    ...authorOf(notes),
   }));
   let written: readonly string[] | null = null;
   notes.edit(() => {
     written = notes.addAll(given);
-    const current = notes.currentLayer();
-    if (written && current !== null) {
-      // The reader must see what they write.
-      notes.changeLayer(current, { visible: true });
+    if (written) {
+      showCurrentLayer(notes);
       old.forEach((id) => notes.remove(id));
     }
   });

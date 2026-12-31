@@ -75,6 +75,8 @@ export interface WjPdfTexts {
   readonly highlighted: string;
   /** Some of the selected pages are not ready, or are too many. */
   readonly notHighlighted: string;
+  /** A line of the reader finds no more room in the notes. */
+  readonly notDrawn: string;
   readonly noteDeleted: string;
   readonly undone: string;
   readonly redone: string;
@@ -136,6 +138,7 @@ export type ViewerTexts = NoteTexts &
     | 'pictureNote'
     | 'highlighted'
     | 'notHighlighted'
+    | 'notDrawn'
     | 'noteDeleted'
     | 'undone'
     | 'redone'
@@ -156,6 +159,7 @@ const VIEWER: ViewerTexts = {
   pictureNote: 'Picture',
   highlighted: 'Highlighted',
   notHighlighted: 'Not highlighted: select less text',
+  notDrawn: 'Not drawn: there is no room for more',
   noteDeleted: 'Note deleted',
   undone: 'Undone',
   redone: 'Redone',

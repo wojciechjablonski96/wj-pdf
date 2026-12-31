@@ -15,16 +15,24 @@ export interface ToolOptions {
   readonly turnOf: (index: number) => WjPdfRotation | null;
   /** The place in the file of a point of the window, also out of the page, which is in this box. */
   readonly placeOn: (index: number, box: DOMRect, point: Corner) => WjPdfNotePlace | null;
+  /** Told each time that the notes of a page, from 1, are drawn. */
+  readonly drawn: Set<(page: number) => void>;
+  readonly watch: Watch;
   readonly notes: Pick<
     Notes,
+    | 'notes'
+    | 'origin'
+    | 'style'
     | 'tool'
     | 'author'
     | 'layers'
     | 'currentLayer'
     | 'changeLayer'
     | 'addAll'
+    | 'change'
     | 'remove'
     | 'edit'
+    | 'select'
     | 'say'
   >;
 }
@@ -37,6 +45,7 @@ type Loaders = Readonly<Record<WjPdfNoteTool, () => Promise<Start>>>;
 
 const LOADERS: Loaders = {
   highlight: async () => (await import('./highlight-tool')).startHighlight,
+  drawing: async () => (await import('./drawing-tool')).startDrawing,
 };
 
 /** An app without types can give anything. */
@@ -49,7 +58,6 @@ const nothing = () => undefined;
 /** Downloads each tool the first time that the reader takes it. Returns what stops the one in use. */
 export function followTools(
   options: ToolOptions,
-  watch: Watch,
   warn: (problem: string) => void,
   loaders = LOADERS,
 ): () => void {
@@ -57,6 +65,7 @@ export function followTools(
     warn(`The tool for the notes cannot be used: ${String(cause)}`);
   const parts: Readonly<Record<WjPdfNoteTool, Part<Start>>> = {
     highlight: new Part(loaders.highlight, failed),
+    drawing: new Part(loaders.drawing, failed),
   };
   const { tool } = options.notes;
   let stop: () => void = nothing;
@@ -78,7 +87,7 @@ export function followTools(
       tool.set(null);
     }
   };
-  const stopWatch = watch(tool, (name) => {
+  const stopWatch = options.watch(tool, (name) => {
     leave();
     if (isTool(name)) void take(parts[name]);
   });

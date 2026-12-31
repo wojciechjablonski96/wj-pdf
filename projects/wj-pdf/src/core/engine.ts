@@ -310,6 +310,8 @@ export class Engine {
   );
   /** Those that are drawn, for each page, from 1. */
   private readonly noteViews = new Map<number, NotesView>();
+  /** Who wants to know that the notes of a page, from 1, are drawn. */
+  private readonly notesDrawn = new Set<(page: number) => void>();
   private readonly notesPart: NotesPart = new Part(
     () => import('./notes-view'),
     (cause) => this.config.warn?.(`The notes cannot be shown: ${String(cause)}`),
@@ -814,6 +816,8 @@ export class Engine {
         scroller,
         hosts,
         notes,
+        drawn: this.notesDrawn,
+        watch: this.watch,
         pageCount: () => untracked(this.pageCount),
         turnOf: (index) => {
           const page = pages.get(index);
@@ -824,7 +828,6 @@ export class Engine {
           return page ? placeIn(page, this.turn(), box, { x, y }) : null;
         },
       },
-      this.watch,
       (problem) => this.config.warn?.(problem),
     );
   }
@@ -912,6 +915,7 @@ export class Engine {
           part: this.notesPart,
           watch: this.watch,
           views: this.noteViews,
+          drawn: () => this.notesDrawn.forEach((told) => told(index + 1)),
           kindName: (kind) => this.inputs?.noteKind(kind) ?? kind,
           // The pages are of a document that the inputs gave.
           texts: () => this.inputs!.noteTexts(),

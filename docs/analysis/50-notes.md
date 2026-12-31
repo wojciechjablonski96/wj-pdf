@@ -432,6 +432,15 @@ never be deleted when its replacement is not written.
 - When a page has no room for its note, no page has one.
 - A press highlights only what it has selected itself: one on a scrollbar or on a link leaves an old selection alone.
 
+**As built in C3**, the pen:
+
+- There is no surface over the page: while the tool is on, the text and the links let the pointer through.
+- The line is painted in an `<svg>` of its own over the page, in pixels of the screen, and stays until its note is on the page: there is no moment without it.
+- An undo of the last line leaves the note open for the next one. Any other change of the note closes it.
+- A pen has priority over the hand: a finger does not stop its line, and it can begin while a finger is down.
+- When the pointer leaves the page, the line goes along the edge.
+- The next line begins a new note also when the note has 20,000 numbers: each line checks and paints the whole note again, and each step of the undo keeps the one before. When there is no room at all, the line is taken away and the reader is told.
+
 ### W12. Commands and components
 
 - The toolbar gets a group `notes`: a button for each tool, for pictures and for signatures, and undo and redo. `WjPdfCommands.notes` is `boolean`, as the others: which tools are there is an input of the toolbar, `noteTools`. **Off by default**: an app that has not thought of saving would

@@ -127,7 +127,8 @@ export interface NotesOptions {
 }
 
 /** What the reader has just done, for who does not see it. */
-export type NoteDeed = 'highlighted' | 'notHighlighted' | 'noteDeleted' | 'undone' | 'redone';
+export type NoteDeed =
+  'highlighted' | 'notHighlighted' | 'notDrawn' | 'noteDeleted' | 'undone' | 'redone';
 
 /** The selected note, and whether the reader can change it: the app always can. */
 export interface PickedNote {
@@ -272,6 +273,8 @@ export class Notes implements WjPdfNotes {
     const note = id === null ? null : store.note(id);
     return note && { note, isOpen: store.layer(note.layer)?.access === 'open' };
   });
+  /** Another object after `apply()`, and with another document. */
+  readonly origin: Signal<object | null> = this.read(null, ({ store }) => store);
   /** What to say to the reader. */
   readonly said: Signal<NoteSaid | null> = this.read(null, ({ said }) => said());
   readonly canUndo: Signal<boolean> = this.read(false, ({ history, store }) =>

@@ -34,6 +34,7 @@ function shownPage() {
   let give!: (notes: readonly WjPdfNote[]) => void;
   let pick!: () => void;
   const views = new Map<number, NotesView>();
+  const drawn = vi.fn();
   const notes = (() => NO_NOTES) as Signal<readonly WjPdfNote[]>;
   const picked = signal(null);
   const turn = signal<WjPdfRotation>(0);
@@ -50,6 +51,7 @@ function shownPage() {
       return () => told.push('unwatched');
     },
     views,
+    drawn,
     kindName: String,
     texts: resolveViewerTexts,
     turn,
@@ -61,7 +63,7 @@ function shownPage() {
     await code.promise;
     await new Promise((done) => setTimeout(done));
   };
-  return { load, give, pick, stop, arrive, views };
+  return { load, give, pick, stop, arrive, views, drawn };
 }
 
 const note = (id: string) => savedNote('text', { id }) as WjPdfNote;
@@ -91,6 +93,18 @@ describe('the notes of a page, while their code arrives', () => {
     give(NO_NOTES);
     await arrive();
     expect(told.at(-1)).toBe('');
+  });
+
+  it('tells each time that the page shows them', async () => {
+    const { give, arrive, drawn } = shownPage();
+    give(NO_NOTES);
+    expect(drawn).toHaveBeenCalledTimes(1);
+    give([note('a')]);
+    expect(drawn).toHaveBeenCalledTimes(1);
+    await arrive();
+    expect(drawn).toHaveBeenCalledTimes(2);
+    give(NO_NOTES);
+    expect(drawn).toHaveBeenCalledTimes(3);
   });
 
   it('a page that went away meanwhile gets nothing', async () => {

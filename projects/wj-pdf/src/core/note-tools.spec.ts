@@ -12,7 +12,9 @@ function followed(highlight: () => Promise<() => () => void>) {
     told = act as typeof told;
     return () => undefined;
   };
-  const stop = followTools({ notes } as unknown as ToolOptions, watch, warn, { highlight });
+  const options = { notes, watch } as unknown as ToolOptions;
+  const drawing = () => Promise.reject(new Error('not asked'));
+  const stop = followTools(options, warn, { highlight, drawing });
   const choose = (tool: WjPdfNoteTool | null) => {
     notes.tool.set(tool);
     told(tool);

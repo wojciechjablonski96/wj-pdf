@@ -106,7 +106,7 @@ export function partOfNote(note: WjPdfNote, viewport: Viewport): PagePart | null
 }
 
 /** From a point to a piece of a line, which may be a dot. */
-function distanceTo(x: number, y: number, [ax, ay, bx, by]: readonly number[]): number {
+export function distanceTo(x: number, y: number, [ax, ay, bx, by]: readonly number[]): number {
   const [across, up] = [bx - ax, by - ay];
   const square = across * across + up * up;
   const along = square ? partOf((x - ax) * across + (y - ay) * up, square) : 0;
