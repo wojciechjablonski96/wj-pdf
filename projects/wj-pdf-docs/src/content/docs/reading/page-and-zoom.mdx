@@ -11,11 +11,13 @@ The page, the zoom and the rotation are bound both ways. They change when the re
 
 ## The page
 
-`[(page)]` is the page at the top of the window, from 1. To go to a part of a page, call `goTo(page, position)`: the position goes from 0, the top of the page, to 1. Where the reader is now is in `place()`: see [The place found again](../place/).
+`[(page)]` is the page at the top of the window, from 1. With pages side by side it is the first of its row, unless the app or the reader went to another one of them. To go to a part of a page, call `goTo(page, position)`: the position goes from 0, the top of the page, to 1. Where the reader is now is in `place()`: see [The place found again](../place/).
 
 ```ts
 viewer.goTo(7, 0.5);
 ```
+
+`goToNext()` and `goToPrevious()` go to the next page and to the one before, or to the next pair and to the one before when the pages are side by side. They say whether there was one, and `hasNext()` and `hasPrevious()` say it before, for the look of a button.
 
 ## The zoom
 
@@ -30,6 +32,37 @@ viewer.goTo(7, 0.5);
 - When `'page-fit'` is chosen, the reader goes to the start of the page.
 - To begin all the viewers of your app with another one: `provideWjPdf({ assets: '/pdfjs/', defaults: { zoom: 'auto' } })`. It is only the start, and `[zoom]` wins over it.
 - The reader zooms with Ctrl and the wheel, or with a pinch on a trackpad. `[wheelZoom]="false"` leaves both to the browser, which then zooms the whole page.
+
+## Pages side by side, and the grid
+
+<Example name="layout" title="A document with two pages side by side, or in a grid" />
+
+`[(scroll)]` says how the pages follow each other:
+
+| Value        | What the reader sees                                                              |
+| :----------- | :-------------------------------------------------------------------------------- |
+| `'vertical'` | The pages one under the other. It is the default                                  |
+| `'wrapped'`  | A grid: in each row as many pages as there is room for. A small zoom shows many    |
+
+`[(spread)]` puts the pages of the vertical scroll in pairs:
+
+| Value    | What the reader sees                                                                        |
+| :------- | :------------------------------------------------------------------------------------------ |
+| `'none'` | One page in each row. It is the default                                                     |
+| `'odd'`  | Pages 1 and 2, then 3 and 4                                                                 |
+| `'even'` | Page 1 alone, then 2 and 3, then 4 and 5: as in a book, where the first page is the cover   |
+
+```html
+<wj-pdf-viewer src="book.pdf" spread="even" zoom="page-fit" />
+```
+
+- A change of the layout keeps the page and the place of the reader.
+- In the grid `spread` does nothing. It keeps its value, for when the scroll is vertical again.
+- With the pages in pairs, `'page-width'` makes two pages as wide as the window, and `'page-fit'` shows the whole pair.
+- In the grid with `'page-width'` one page fills the row, so it looks like the vertical scroll: choose a smaller zoom with it. `'page-fit'` follows page 1 there.
+- Page 1 is on the left also in an app that is written from right to left.
+- The reader chooses in two lists in the menu of the toolbar. `commands: { layout: false }` takes them away from there, and your app can still change the layout.
+- To begin with another one in the whole app: `provideWjPdf({ assets: '/pdfjs/', defaults: { spread: 'even' } })`. It is only the start.
 
 ## The hand
 

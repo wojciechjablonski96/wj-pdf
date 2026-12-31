@@ -197,6 +197,14 @@ export class ViewerPage {
     return this.page.evaluate(() => window.host.back());
   }
 
+  goToNext(): Promise<boolean> {
+    return this.page.evaluate(() => window.host.goToNext());
+  }
+
+  goToPrevious(): Promise<boolean> {
+    return this.page.evaluate(() => window.host.goToPrevious());
+  }
+
   selectAll(): Promise<void> {
     return this.page.evaluate(() => window.host.selectAll());
   }

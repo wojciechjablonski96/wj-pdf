@@ -155,7 +155,7 @@ export class WjPdfToolbar {
   protected readonly hasPlaceCommands = computed(() => this.shown().back || this.shown().page);
   /** @internal */
   protected readonly hasViewCommands = computed(
-    () => this.shown().rotation || this.shown().pointerTool,
+    () => this.shown().rotation || this.shown().layout || this.shown().pointerTool,
   );
   /** @internal */
   protected readonly hasFileButtons = computed(() => {

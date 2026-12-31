@@ -21,6 +21,8 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[password]`     | `string \| null`      | `null`         | The password, when the app knows it                                                        |
 | `[(page)]`       | `number`              | `1`            | The page at the top of the window, from 1                                                  |
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
+| `[(scroll)]`     | `WjPdfScroll`         | `'vertical'`   | How the pages follow each other. See [Pages side by side, and the grid](../reading/page-and-zoom/#pages-side-by-side-and-the-grid) |
+| `[(spread)]`     | `WjPdfSpread`         | `'none'`       | The pages in pairs, in the vertical scroll                                                 |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[(pointerTool)]` | `WjPdfPointerTool`   | `'text'`       | What the pointer does on the pages: it selects the text, or it moves the document. See [The hand](../reading/page-and-zoom/#the-hand) |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
@@ -50,6 +52,8 @@ Signals to read:
 | `effectiveZoom()` | `number`             | The zoom in use, where 1 is 100 %, also when `zoom` is a word                     |
 | `place()`         | `WjPdfPlace \| null` | Where the reader is, for `goTo()`. `null` without an open document. See [The place found again](../reading/place/) |
 | `canGoBack()`     | `boolean`            | There is a place that `back()` goes to                                            |
+| `hasNext()`       | `boolean`            | There is a page, or a row of pages, that `goToNext()` goes to                     |
+| `hasPrevious()`   | `boolean`            | There is a page, or a row of pages, that `goToPrevious()` goes to                 |
 | `downloading()`   | `boolean`            | A download is on its way                                                          |
 | `printing()`      | `WjPdfPrintProgress \| null` | The pages that are being prepared for the print, or `null`                 |
 | `focused()`       | `boolean`            | The focus of the keyboard is in the viewer                                        |
@@ -72,6 +76,8 @@ Methods:
 | Method                  | Gives                         | What it does                                                                                         |
 | :---------------------- | :---------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `goTo(page, position?, options?)` | Nothing             | Goes to a page, from 1, and to a part of its height, from 0 to 1. The options are `WjPdfGoToOptions` |
+| `goToNext()`            | `boolean`                     | Goes to the next page, or to the next row when the pages are side by side, and says whether there was one |
+| `goToPrevious()`        | `boolean`                     | Goes to the page before, or to the row before                                                        |
 | `back()`                | `boolean`                     | Goes back to where the last jump of the reader began, and says whether there was one. See [The way back](../reading/place/#the-way-back) |
 | `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
 | `download(fileName?, options?)` | `Promise<boolean>`    | Gives the file to the reader, with the notes when `notes` is `true`, and says whether it did. See [Download](../document/download/) |
@@ -213,6 +219,8 @@ The functions run where `inject()` works, and the components follow the signals 
 | `textLinks`    | `boolean`           | The addresses that are written in the text are links                 |
 | `pageColors`   | `WjPdfPageColors \| null` | Two colours for the pages on the screen                        |
 | `zoom`         | `WjPdfZoom`         | The zoom that a viewer begins with. A later change does not move a reader |
+| `scroll`       | `WjPdfScroll`       | How the pages follow each other when a viewer begins. A later change does not move a reader |
+| `spread`       | `WjPdfSpread`       | The pages in pairs when a viewer begins. A later change does not move a reader |
 | `pointerTool`  | `WjPdfPointerTool`  | What the pointer does when a viewer begins. A later change does not move a reader |
 
 ### `WjPdfCommands`
@@ -227,6 +235,7 @@ All are `boolean`, and can be missing.
 | `page`       | The page field, and the buttons to change page       | Shown                              |
 | `zoom`       | The zoom list and its buttons                        | Shown                              |
 | `rotation`   | The two turns, in the menu                           | Shown                              |
+| `layout`     | The scroll and the pages side by side, two lists in the menu | Shown                      |
 | `pointerTool` | "Hand tool", in the menu, where there is a mouse or a trackpad | Shown                  |
 | `notes`      | The tools for the notes, the undo and the redo       | Hidden                             |
 | `fullscreen` | The full screen                                      | Shown, with a `fullscreenElement`  |
@@ -258,6 +267,13 @@ All are `boolean`, and can be missing.
 | `rotateClockwise`        | `Rotate clockwise`                            |
 | `rotateCounterclockwise` | `Rotate counterclockwise`                     |
 | `handTool`               | `Hand tool`                                   |
+| `scroll`                 | `Scroll`                                      |
+| `verticalScroll`         | `Vertical`                                    |
+| `wrappedScroll`          | `Grid`                                        |
+| `spread`                 | `Pages side by side`                          |
+| `noSpread`               | `None`                                        |
+| `oddSpread`              | `Odd on the left`                             |
+| `evenSpread`             | `Even on the left`                            |
 | `enterFullscreen`        | `Full screen`                                 |
 | `exitFullscreen`         | `Exit full screen`                            |
 | `print`                  | `Print`                                       |
@@ -467,8 +483,8 @@ A number, where 1 is 100 %, or one of these:
 
 | Value          | What the reader sees            |
 | :------------- | :------------------------------ |
-| `'page-width'` | Page 1 fills the width          |
-| `'page-fit'`   | The whole current page          |
+| `'page-width'` | Page 1 fills the width, or two pages do when they are side by side |
+| `'page-fit'`   | The whole current page, and the one beside it. In the grid, the whole page 1 |
 | `'auto'`       | As `'page-width'`, but never over 125 % |
 
 ### `WjPdfPlace`
@@ -488,7 +504,22 @@ A number, where 1 is 100 %, or one of these:
 
 `0 | 90 | 180 | 270`: degrees, clockwise.
 
-## Search
+### `WjPdfScroll`
+
+| Value        | What the reader sees                                    |
+| :----------- | :------------------------------------------------------ |
+| `'vertical'` | The pages one under the other                           |
+| `'wrapped'`  | A grid: in each row as many pages as there is room for  |
+
+### `WjPdfSpread`
+
+It counts in the vertical scroll only.
+
+| Value    | What the reader sees                                 |
+| :------- | :--------------------------------------------------- |
+| `'none'` | One page in each row                                 |
+| `'odd'`  | Pages 1 and 2, then 3 and 4                          |
+| `'even'` | Page 1 alone, then 2 and 3, as in a book with a cover |
 
 ### `WjPdfPointerTool`
 
@@ -505,6 +536,8 @@ Any colour of CSS. One that is partly transparent is taken over white.
 | :----------- | :------- | :------------------------------------------ |
 | `background` | `string` | What becomes of white: the paper            |
 | `foreground` | `string` | What becomes of black: the letters          |
+
+## Search
 
 ### `WjPdfSearch`
 

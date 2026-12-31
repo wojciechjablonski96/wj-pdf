@@ -3,6 +3,7 @@
   class="wj-pdf-scroller"
   role="region"
   [class.wj-pdf-copying]="engine.copy()?.isRunning"
+  [class.wj-pdf-side-by-side]="engine.isSideBySide()"
   [attr.aria-label]="label() || texts().document"
 >
   <div
@@ -18,6 +19,7 @@
         [attr.aria-label]="pageName(page.index + 1)"
         [engine]="engine"
         [style.height.px]="page.height"
+        [style.left]="page.left"
         [style.top.px]="page.top"
         [style.width.px]="page.width"
         [wjPdfPage]="page.index"

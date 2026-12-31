@@ -1,3 +1,4 @@
+import { toScroll, toSpread, type WjPdfScroll, type WjPdfSpread } from './bands';
 import type { WjPdfZoom } from './engine';
 import { toError, type WjPdfError } from './errors';
 import type { WjPdfPointerTool } from './hand-tool';
@@ -16,11 +17,17 @@ export interface ToolbarViewer {
   readonly pageLabels: Signal<readonly string[] | null>;
   readonly zoom: WritableSignal<WjPdfZoom>;
   readonly effectiveZoom: Signal<number>;
+  readonly scroll: WritableSignal<WjPdfScroll>;
+  readonly spread: WritableSignal<WjPdfSpread>;
   readonly rotation: WritableSignal<WjPdfRotation>;
   readonly pointerTool: WritableSignal<WjPdfPointerTool>;
   readonly downloading: Signal<boolean>;
   readonly canGoBack: Signal<boolean>;
+  readonly hasNext: Signal<boolean>;
+  readonly hasPrevious: Signal<boolean>;
   goTo(page: number): void;
+  goToNext(): boolean;
+  goToPrevious(): boolean;
   back(): boolean;
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;
 }
@@ -46,12 +53,18 @@ export class Toolbar {
   private readonly draft = signal<string | null>(null);
 
   readonly isReady = computed(() => this.viewer().status() === 'ready');
-  /** To the page before. */
-  readonly canGoBack = computed(() => this.isReady() && this.viewer().page() > 1);
+  /** To the page before, or to those before when there are some side by side. */
+  readonly canGoBack = computed(() => this.viewer().hasPrevious());
+  readonly canGoOn = computed(() => this.viewer().hasNext());
+  readonly canGoToFirst = computed(() => this.isReady() && this.viewer().page() > 1);
+  readonly canGoToLast = computed(() => this.isReady() && this.viewer().page() < this.pageCount());
   /** To the place before a jump. */
   readonly canReturn = computed(() => this.viewer().canGoBack());
   readonly isHand = computed(() => this.viewer().pointerTool() === 'hand');
-  readonly canGoOn = computed(() => this.isReady() && this.viewer().page() < this.pageCount());
+  readonly scroll = computed(() => toScroll(this.viewer().scroll()));
+  readonly spread = computed(() => toSpread(this.viewer().spread()));
+  /** In the grid the width decides which pages are side by side. */
+  readonly canSpread = computed(() => this.scroll() === 'vertical');
   readonly pageCount = computed(() => this.viewer().pageCount());
   /** The pages have names, which can have letters: the field shows them. */
   readonly hasLabels = computed(() => !!this.viewer().pageLabels()?.length);
@@ -89,11 +102,11 @@ export class Toolbar {
   constructor(private readonly viewer: Signal<ToolbarViewer>) {}
 
   goBack(): boolean {
-    return this.canGoBack() && this.goTo(this.viewer().page() - 1);
+    return this.viewer().goToPrevious();
   }
 
   goOn(): boolean {
-    return this.canGoOn() && this.goTo(this.viewer().page() + 1);
+    return this.viewer().goToNext();
   }
 
   return(): boolean {
@@ -107,11 +120,11 @@ export class Toolbar {
   }
 
   goToFirst(): boolean {
-    return this.canGoBack() && this.goTo(1);
+    return this.canGoToFirst() && this.goTo(1);
   }
 
   goToLast(): boolean {
-    return this.canGoOn() && this.goTo(this.pageCount());
+    return this.canGoToLast() && this.goTo(this.pageCount());
   }
 
   /** The reader wrote in the page field, which from now does not follow the page. */
@@ -154,6 +167,15 @@ export class Toolbar {
   /** The reader took an entry of the list. */
   takeZoom(entry: string): void {
     this.viewer().zoom.set(isWord(entry) ? entry : Number(entry) / 100);
+  }
+
+  /** The reader took an entry of the lists of the layout, which are for the next document too. */
+  takeScroll(entry: string): void {
+    this.viewer().scroll.set(toScroll(entry));
+  }
+
+  takeSpread(entry: string): void {
+    this.viewer().spread.set(toSpread(entry));
   }
 
   /** Turns every page clockwise, starting from what the reader sees. */

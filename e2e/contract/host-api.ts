@@ -1,5 +1,7 @@
 export type HostZoom = number | 'page-width' | 'page-fit' | 'auto';
 export type HostRotation = 0 | 90 | 180 | 270;
+export type HostScroll = 'vertical' | 'wrapped';
+export type HostSpread = 'none' | 'odd' | 'even';
 
 /** The tabs of the side panel. */
 export type HostTab = 'thumbnails' | 'outline' | 'notes' | 'attachments' | 'fileLayers';
@@ -12,6 +14,7 @@ export interface HostCommands {
   readonly page?: boolean;
   readonly zoom?: boolean;
   readonly pointerTool?: boolean;
+  readonly layout?: boolean;
   readonly rotation?: boolean;
   readonly notes?: boolean;
   readonly fullscreen?: boolean;
@@ -38,6 +41,8 @@ export interface HostInputs {
   readonly password?: string | null;
   readonly page?: number;
   readonly zoom?: HostZoom;
+  readonly scroll?: HostScroll;
+  readonly spread?: HostSpread;
   readonly rotation?: HostRotation;
   readonly wheelZoom?: boolean;
   /** `null` is for an app that does not say it. */
@@ -101,6 +106,8 @@ export interface HostPageColors {
 export interface HostDefaults {
   readonly printOptions?: HostPrintOptions;
   readonly zoom?: HostZoom;
+  readonly scroll?: HostScroll;
+  readonly spread?: HostSpread;
   readonly textLinks?: boolean;
   readonly pageColors?: HostPageColors | null;
 }
@@ -118,6 +125,8 @@ export interface HostState {
   /** The models, as the app sees them. */
   readonly page: number;
   readonly zoom: HostZoom;
+  readonly scroll: HostScroll;
+  readonly spread: HostSpread;
   readonly rotation: HostRotation;
   readonly pointerTool: HostPointerTool;
   /** The readable signals. */
@@ -131,6 +140,8 @@ export interface HostState {
   /** Where the reader is, for `goTo`. */
   readonly place: { readonly page: number; readonly position: number } | null;
   readonly canGoBack: boolean;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
   readonly downloading: boolean;
   readonly printing: { readonly done: number; readonly total: number } | null;
   readonly focused: boolean;
@@ -171,7 +182,7 @@ export interface HostState {
 
 /**
  * What the app of each framework puts in `window.host`. It starts without a viewer, and binds `page`,
- * `zoom`, `rotation`, `pointerTool`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
+ * `zoom`, `scroll`, `spread`, `rotation`, `pointerTool`, `searchOpen`, `propertiesOpen`, `sidePanelOpen` and `tab` both ways. The address has what is decided
  * once for the whole app: with
  * `renderWorker=false` pages are drawn on the main thread, with `texts=it` the toolbar is in Italian,
  * `commands` are those of the toolbar and `defaults` those of all the viewers, in JSON. A file that the reader opens from the toolbar goes
@@ -186,6 +197,8 @@ export interface HostApi {
   goTo(page: number, position?: number, options?: { readonly remember?: boolean }): void;
   /** Returns what the viewer answers. */
   back(): boolean;
+  goToNext(): boolean;
+  goToPrevious(): boolean;
   selectAll(): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean>;

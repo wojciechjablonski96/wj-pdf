@@ -228,6 +228,8 @@ describe('Engine, life', () => {
           password: null,
           page: 2,
           zoom: 2,
+          scroll: 'vertical',
+          spread: 'none',
           rotation: 0,
           wheelZoom: true,
           textLinks: false,

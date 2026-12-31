@@ -23,6 +23,11 @@ export interface Layout {
   readonly starts: Float64Array;
   /** The first page of each band, then the number of pages: bands + 1 entries. */
   readonly firsts: Float64Array;
+  /**
+   * The space between the pages of a band. `null` when no band has more than one: then each page is in
+   * the middle of the window by itself.
+   */
+  readonly between: number | null;
 }
 
 /** The space above each band, and after the last one. It does not change with the zoom. */
@@ -56,7 +61,7 @@ export function turned(size: Size, rotation: number): Size {
 
 /** One page for each band. */
 export function columnLayout(sizes: readonly Size[], scale: number): Layout {
-  return bandLayout(sizes, scale, Array.from(sizes.keys()));
+  return bandLayout(sizes, scale, Array.from(sizes.keys()), null);
 }
 
 /** Each band begins with one of the pages in `starting`, from 0 and in order. The first one is 0. */
@@ -64,13 +69,14 @@ export function bandLayout(
   sizes: readonly Size[],
   scale: number,
   starting: readonly number[],
+  between: number | null = 0,
 ): Layout {
   const count = starting.length;
   const firsts = new Float64Array(count + 1);
   const starts = new Float64Array(count + 1);
   firsts.set(starting);
   firsts[count] = sizes.length;
-  const layout: Layout = { sizes, scale, starts, firsts };
+  const layout: Layout = { sizes, scale, starts, firsts, between };
   for (let band = 0; band < count; band++) {
     starts[band + 1] = starts[band] + bandHeight(layout, band) + GAP;
   }
@@ -112,6 +118,24 @@ export function pageHeight({ sizes, scale }: Layout, index: number): number {
   return sizes[index].height * scale;
 }
 
+/** How far a page is from the left edge of its band. */
+export function pageLeft(layout: Layout, index: number): number {
+  let left = 0;
+  for (let before = layout.firsts[bandOf(layout, index)]; before < index; before++) {
+    left += layout.sizes[before].width * layout.scale + (layout.between ?? 0);
+  }
+  return left;
+}
+
+/** From the left edge of the first page of a band to the right edge of the last one. */
+export function bandWidth({ sizes, scale, firsts, between }: Layout, band: number): number {
+  let width = 0;
+  for (let index = firsts[band]; index < firsts[band + 1]; index++) {
+    width += sizes[index].width * scale;
+  }
+  return width + (firsts[band + 1] - firsts[band] - 1) * (between ?? 0);
+}
+
 /** The height of the content, 0 without pages. */
 export function documentHeight(layout: Layout): number {
   const count = bandCount(layout);
@@ -120,13 +144,23 @@ export function documentHeight(layout: Layout): number {
 
 /** The pages to keep in the DOM: those of the bands in the window, and of one on each side. */
 export function mountedPages(layout: Layout, top: number, windowHeight: number): PageRange {
+  return pagesInWindow(layout, top, windowHeight, 1);
+}
+
+/** Those of the bands in the window, and of some on each side. */
+export function pagesInWindow(
+  layout: Layout,
+  top: number,
+  windowHeight: number,
+  beside = 0,
+): PageRange {
   const count = bandCount(layout);
   if (count === 0 || windowHeight <= 0) {
     return { first: 0, end: 0 };
   }
-  const first = Math.max(0, bandAt(layout, top) - 1);
+  const first = Math.max(0, bandAt(layout, top) - beside);
   // A band of which only the space above is in the window is not seen.
-  const end = Math.min(count, bandAt(layout, top + windowHeight - GAP) + 2);
+  const end = Math.min(count, bandAt(layout, top + windowHeight - GAP) + 1 + beside);
   return { first: layout.firsts[first], end: layout.firsts[end] };
 }
 

@@ -145,6 +145,7 @@ test('the app decides the texts and the commands', async ({ page, viewer }) => {
     print: false,
     download: false,
     properties: false,
+    layout: false,
     pointerTool: false,
   };
   await viewer.set({ commands: none });

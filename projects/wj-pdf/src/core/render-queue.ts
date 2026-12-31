@@ -1,3 +1,5 @@
+import type { PageRange } from './layout';
+
 /**
  * Something being drawn, or a text being read. After `cancel`, `promise` settles soon: with `false` or
  * an error, unless it was already finished.
@@ -33,9 +35,9 @@ const KINDS: readonly RenderJob['kind'][] = ['page', 'text', 'thumbnail', 'print
 const canWait = ({ kind }: RenderJob) => kind === 'thumbnail' || kind === 'print';
 
 /**
- * The drawings of one viewer, one at a time (D5): by kind, then the nearest to the
- * current page, and the next one before the previous one. The order is decided at each turn,
- * because the reader moves while the jobs wait. A job tells of its own errors: here they only end it.
+ * The drawings of one viewer, one at a time (D5): by kind, then those in the window, then the nearest to
+ * the current page, and the next one before the previous one. The order is decided at each turn, because
+ * the reader moves while the jobs wait. A job tells of its own errors: here they only end it.
  * A thumbnail and a sheet to print give their place to a page or a text, also when that is still on its
  * way.
  */
@@ -46,8 +48,11 @@ export class RenderQueue {
   private readonly expected = new Set<symbol>();
   private readonly resting = new Set<() => void>();
 
-  /** `current` gives the page where the reader is, from 0. */
-  constructor(private readonly current: () => number) {}
+  /** `current` gives the page where the reader is, from 0, and `seen` those in the window. */
+  constructor(
+    private readonly current: () => number,
+    private readonly seen: () => PageRange = () => ({ first: 0, end: 0 }),
+  ) {}
 
   /** Returns what cancels the job, whether it waits or is being drawn. */
   add(job: RenderJob): () => void {
@@ -140,10 +145,10 @@ export class RenderQueue {
   }
 
   private first(): Turn | undefined {
-    const current = this.current();
+    const [current, seen] = [this.current(), this.seen()];
     let best: Turn | undefined;
     for (const turn of this.waiting) {
-      if (!best || compare(turn, best, current) < 0) {
+      if (!best || compare(turn, best, current, seen) < 0) {
         best = turn;
       }
     }
@@ -151,9 +156,13 @@ export class RenderQueue {
   }
 }
 
-function compare(a: RenderJob, b: RenderJob, current: number): number {
+function compare(a: RenderJob, b: RenderJob, current: number, seen: PageRange): number {
   if (a.kind !== b.kind) {
     return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind);
+  }
+  const [isSeen, isOtherSeen] = [a, b].map(({ index }) => index >= seen.first && index < seen.end);
+  if (isSeen !== isOtherSeen) {
+    return isSeen ? -1 : 1;
   }
   return Math.abs(a.index - current) - Math.abs(b.index - current) || b.index - a.index;
 }

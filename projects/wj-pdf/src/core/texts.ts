@@ -41,6 +41,16 @@ export interface WjPdfTexts {
   readonly goBack: string;
   /** Moves the document with the mouse, in place of selecting its text. */
   readonly handTool: string;
+  /** The names of two lists, and of what is in them. */
+  readonly scroll: string;
+  readonly verticalScroll: string;
+  /** As many pages side by side as there is room for. */
+  readonly wrappedScroll: string;
+  readonly spread: string;
+  readonly noSpread: string;
+  /** Which page is on the left. */
+  readonly oddSpread: string;
+  readonly evenSpread: string;
   readonly closeProperties: string;
   readonly fileTitle: string;
   readonly fileAuthor: string;
@@ -397,6 +407,13 @@ const english = (): WjPdfTexts => ({
   properties: 'Document properties',
   goBack: 'Go back',
   handTool: 'Hand tool',
+  scroll: 'Scroll',
+  verticalScroll: 'Vertical',
+  wrappedScroll: 'Grid',
+  spread: 'Pages side by side',
+  noSpread: 'None',
+  oddSpread: 'Odd on the left',
+  evenSpread: 'Even on the left',
   closeProperties: 'Close',
   fileTitle: 'Title',
   fileAuthor: 'Author',

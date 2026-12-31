@@ -127,7 +127,7 @@ class Bar {
   }
 
   get list(): HTMLSelectElement {
-    return this.element.querySelector('select')!;
+    return this.find<HTMLSelectElement>('Zoom');
   }
 
   get menu(): HTMLElement | null {
@@ -149,9 +149,9 @@ class Bar {
     return goesOn;
   }
 
-  async take(value: string): Promise<void> {
-    this.list.value = value;
-    this.list.dispatchEvent(new Event('change', { bubbles: true }));
+  async take(value: string, list = this.list): Promise<void> {
+    list.value = value;
+    list.dispatchEvent(new Event('change', { bubbles: true }));
     await this.fixture.whenStable();
   }
 
@@ -165,8 +165,8 @@ class Bar {
     await this.fixture.whenStable();
   }
 
-  chosen(): string {
-    return this.list.selectedOptions[0]!.textContent.trim();
+  chosen(list = this.list): string {
+    return list.selectedOptions[0]!.textContent.trim();
   }
 
   private entry(name: string): HTMLElement | undefined {
@@ -430,6 +430,36 @@ describe('WjPdfToolbar, its menu', () => {
     expect(bar.find('Hand tool').ariaPressed).toBe('false');
   });
 
+  it('changes the scroll and the pages side by side, and follows the app', async () => {
+    const { app, fixture, bar } = await opened();
+    const [scroll, spread] = ['Scroll', 'Pages side by side'].map((name) =>
+      bar.find<HTMLSelectElement>(name),
+    );
+    expect([bar.chosen(scroll), bar.chosen(spread)]).toEqual(['Vertical', 'None']);
+    await bar.press('More commands');
+    await bar.take('even', spread);
+    expect(app.viewer().spread()).toBe('even');
+    expect(isOpen(bar.menu)).toBe(true);
+    await bar.take('wrapped', scroll);
+    expect([app.viewer().scroll(), spread.disabled]).toEqual(['wrapped', true]);
+    app.viewer().scroll.set('vertical');
+    app.viewer().spread.set('odd');
+    await fixture.whenStable();
+    expect([bar.chosen(scroll), bar.chosen(spread)]).toEqual(['Vertical', 'Odd on the left']);
+    expect(spread.disabled).toBe(false);
+  });
+
+  it('goes from a pair of pages to the next', async () => {
+    const { app, fixture, bar } = await opened();
+    app.viewer().spread.set('even');
+    await fixture.whenStable();
+    await bar.press('Next page');
+    await bar.press('Next page');
+    expect(app.viewer().page()).toBe(4);
+    await bar.press('Previous page');
+    expect(app.viewer().page()).toBe(2);
+  });
+
   it('has no hand where there are only fingers', async () => {
     const real = globalThis.matchMedia.bind(globalThis);
     vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
@@ -604,7 +634,9 @@ describe('WjPdfToolbar, what the app decides', () => {
   const FIND = 'Find';
   const ZOOM = ['Zoom out', 'Zoom in', 'Zoom'];
   const ENDS = ['Go back', 'First page', 'Last page'];
-  const TURNS = ['Rotate clockwise', 'Rotate counterclockwise', 'Hand tool'];
+  const LAYOUT = ['Scroll', 'Pages side by side'];
+  const TURNS = ['Rotate clockwise', 'Rotate counterclockwise', ...LAYOUT, 'Hand tool'];
+  const NO_VIEW = { rotation: false, layout: false, pointerTool: false };
   const ABOUT = 'Document properties';
 
   it('shows the commands that the app wants, also while it is open', async () => {
@@ -636,7 +668,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
-    expect(await shown({ page: false, back: false, rotation: false, pointerTool: false })).toEqual([
+    expect(await shown({ page: false, back: false, ...NO_VIEW })).toEqual([
       FIND,
       ...ZOOM,
       ...WITH_MENU,
@@ -655,16 +687,18 @@ describe('WjPdfToolbar, what the app decides', () => {
       ...TURNS,
     ]);
     expect(lines()).toBe(1);
-    expect(
-      await shown({ rotation: false, pointerTool: false, print: false, download: false }),
-    ).toEqual([...START, 'More commands', ABOUT, ...ENDS]);
+    expect(await shown({ ...NO_VIEW, print: false, download: false })).toEqual([
+      ...START,
+      'More commands',
+      ABOUT,
+      ...ENDS,
+    ]);
     expect(lines()).toBe(1);
     expect(
       await shown({
         page: false,
         back: false,
-        rotation: false,
-        pointerTool: false,
+        ...NO_VIEW,
         download: false,
       }),
     ).toEqual([FIND, ...ZOOM, 'Print', 'More commands', 'Print', ABOUT]);
@@ -674,8 +708,7 @@ describe('WjPdfToolbar, what the app decides', () => {
       search: false,
       page: false,
       back: false,
-      rotation: false,
-      pointerTool: false,
+      ...NO_VIEW,
       print: false,
       download: false,
       properties: false,
@@ -684,6 +717,7 @@ describe('WjPdfToolbar, what the app decides', () => {
     expect(bar.menu).toBeNull();
     // One entry is enough for the menu.
     expect(await shown({ ...none, back: true })).toEqual([...ZOOM, 'More commands', 'Go back']);
+    expect(await shown({ ...none, layout: true })).toEqual([...ZOOM, 'More commands', ...LAYOUT]);
     expect(await shown({ ...none, zoom: false })).toEqual([]);
     expect(bar.element.getBoundingClientRect().height).toBe(44);
   });
@@ -729,6 +763,8 @@ describe('WjPdfToolbar, what the app decides', () => {
       'Torna indietro',
       'Prima pagina',
       'Ultima pagina',
+      'Scorrimento',
+      'Pagine affiancate',
       'Strumento mano',
     ]);
     expect(bar.find('Strumento mano').ariaPressed).toBe('true');

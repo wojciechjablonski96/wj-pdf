@@ -1,0 +1,30 @@
+<div aria-label="Layout" class="example-bar" role="group">
+  <button
+    type="button"
+    [attr.aria-pressed]="scroll() === 'vertical' && spread() === 'none'"
+    (click)="showPages('none')"
+  >
+    One page
+  </button>
+  <button
+    type="button"
+    [attr.aria-pressed]="scroll() === 'vertical' && spread() === 'even'"
+    (click)="showPages('even')"
+  >
+    Book
+  </button>
+  <button type="button" [attr.aria-pressed]="scroll() === 'wrapped'" (click)="showGrid()">
+    Grid
+  </button>
+  <button
+    type="button"
+    [attr.aria-disabled]="!viewer.hasPrevious()"
+    (click)="viewer.goToPrevious()"
+  >
+    Previous
+  </button>
+  <button type="button" [attr.aria-disabled]="!viewer.hasNext()" (click)="viewer.goToNext()">
+    Next
+  </button>
+</div>
+<wj-pdf-viewer #viewer src="sample.pdf" [(scroll)]="scroll" [(spread)]="spread" [(zoom)]="zoom" />

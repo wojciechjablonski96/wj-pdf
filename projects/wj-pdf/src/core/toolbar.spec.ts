@@ -1,3 +1,4 @@
+import type { WjPdfScroll, WjPdfSpread } from './bands';
 import type { WjPdfZoom } from './engine';
 import { WjPdfError } from './errors';
 import type { WjPdfPointerTool } from './hand-tool';
@@ -20,10 +21,18 @@ class FakeViewer {
     const zoom = this.zoom();
     return typeof zoom === 'number' ? zoom : this.fitting();
   });
+  readonly scroll = signal<WjPdfScroll>('vertical');
+  readonly spread = signal<WjPdfSpread>('none');
   readonly rotation = signal<WjPdfRotation>(0);
   readonly pointerTool = signal<WjPdfPointerTool>('text');
   readonly downloading = signal(false);
   readonly canGoBack = signal(false);
+  /** How many pages one step is. */
+  readonly beside = signal(1);
+  readonly hasNext = computed(
+    () => this.status() === 'ready' && this.page() + this.beside() <= this.pageCount(),
+  );
+  readonly hasPrevious = computed(() => this.status() === 'ready' && this.page() > this.beside());
   readonly back = vi.fn(() => true);
   readonly visited: number[] = [];
   /** What it was asked to download, with which name. */
@@ -33,6 +42,21 @@ class FakeViewer {
   goTo(page: number): void {
     this.visited.push(page);
     this.page.set(page);
+  }
+
+  goToNext(): boolean {
+    return this.step(this.hasNext(), this.beside());
+  }
+
+  goToPrevious(): boolean {
+    return this.step(this.hasPrevious(), -this.beside());
+  }
+
+  private step(isThere: boolean, by: number): boolean {
+    if (isThere) {
+      this.goTo(this.page() + by);
+    }
+    return isThere;
   }
 
   download(fileName?: string, options?: { readonly notes?: boolean }): Promise<boolean> {
@@ -56,6 +80,48 @@ it('takes the hand and leaves it, also without a document', () => {
   expect(toolbar.isHand()).toBe(true);
   toolbar.toggleHand();
   expect(viewer.pointerTool()).toBe('text');
+});
+
+describe('Toolbar, the layout', () => {
+  it('goes from a pair of pages to the next, and to the ends one page at a time', () => {
+    const { viewer, toolbar } = toolbarOf(118);
+    viewer.beside.set(2);
+    expect(toolbar.goOn()).toBe(true);
+    expect(toolbar.goBack()).toBe(true);
+    viewer.page.set(119);
+    expect(toolbar.canGoOn()).toBe(false);
+    expect(toolbar.goOn()).toBe(false);
+    // The last page is beside the current one.
+    expect(toolbar.canGoToLast()).toBe(true);
+    expect(toolbar.goToLast()).toBe(true);
+    expect(viewer.visited).toEqual([120, 118, 120]);
+  });
+
+  it('takes the scroll and the spread, also without a document', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.status.set('idle');
+    toolbar.takeSpread('even');
+    expect([viewer.spread(), toolbar.spread(), toolbar.canSpread()]).toEqual([
+      'even',
+      'even',
+      true,
+    ]);
+    toolbar.takeScroll('wrapped');
+    expect([viewer.scroll(), toolbar.scroll(), toolbar.canSpread()]).toEqual([
+      'wrapped',
+      'wrapped',
+      false,
+    ]);
+    // It is there again when the reader leaves the grid.
+    expect(toolbar.spread()).toBe('even');
+  });
+
+  it('shows what the viewer does with a value that is not one', () => {
+    const { viewer, toolbar } = toolbarOf();
+    viewer.scroll.set('sideways' as WjPdfScroll);
+    viewer.spread.set('both' as WjPdfSpread);
+    expect([toolbar.scroll(), toolbar.spread()]).toEqual(['vertical', 'none']);
+  });
 });
 
 describe('Toolbar, the names of the pages', () => {
