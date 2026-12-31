@@ -216,6 +216,31 @@ describe('showText', () => {
     expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
   });
 
+  it('gives its pieces and their marks, and says its language', async () => {
+    const { stream } = heldText();
+    const shown = vi.fn<NonNullable<TextOptions['shown']>>(() => () => undefined);
+    show({ shown });
+    const word = { dir: 'ltr', transform: [12, 0, 0, 12, 40, 80], fontName: 'a', hasEOL: false };
+    stream.enqueue({
+      items: [
+        { type: 'beginMarkedContentProps', id: 'a', tag: 'P' },
+        { ...word, str: '', width: 0, height: 0 },
+        { ...word, str: 'second', width: 40, height: 12 },
+        { type: 'endMarkedContent' },
+      ],
+      styles: {},
+      lang: 'it-it',
+    });
+    stream.close();
+    await until(() => expect(shown).toHaveBeenCalledOnce());
+    const [{ container, pieces, marks }] = shown.mock.calls[0];
+    expect(container).toBe(layer());
+    expect(container.lang).toBe('it-IT');
+    expect(container.querySelector('.markedContent')).toBeNull();
+    expect(pieces.map(({ textContent }) => textContent)).toEqual(['first', '', 'second']);
+    expect(marks.owners(() => true)).toEqual([null, 'a', 'a']);
+  });
+
   it('does not take the letters of the app', async () => {
     const styles = async (style: string) => {
       host.style.cssText = style;

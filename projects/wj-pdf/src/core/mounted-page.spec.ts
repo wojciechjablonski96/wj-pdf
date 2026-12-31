@@ -17,6 +17,7 @@ const failed = vi.fn<(cause: unknown) => void>();
 const textFailed = vi.fn<(cause: unknown) => void>();
 const follow = vi.fn();
 const linksWarn = vi.fn<(problem: string) => void>();
+const structureWarn = vi.fn<(problem: string) => void>();
 const linksRemoved = vi.fn();
 const notShown = vi.fn<(isNotShown: boolean) => void>();
 const sized = vi.fn();
@@ -60,6 +61,7 @@ afterEach(() => {
   textFailed.mockReset();
   follow.mockReset();
   linksWarn.mockReset();
+  structureWarn.mockReset();
   linksRemoved.mockReset();
   notShown.mockReset();
   sized.mockReset();
@@ -79,6 +81,7 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
     textFailed,
     follow,
     linksWarn,
+    structureWarn,
     linksRemoved,
     linkToPage: String,
     notShown,
@@ -355,6 +358,67 @@ describe('mountPage, links', () => {
     await vi.waitFor(() => expect(isOpen).toBe(false), 20_000);
     await pause(20);
     expect(linksWarn).not.toHaveBeenCalled();
+  });
+});
+
+describe('mountPage, the structure of the page', () => {
+  /** The page says that its text is a heading, with a link in it. */
+  async function giveStructure() {
+    const page = await pdf.getPage(1);
+    const read = page.streamTextContent.bind(page);
+    vi.spyOn(page, 'streamTextContent').mockImplementation((options) => {
+      const items = [{ type: 'beginMarkedContentProps', id: 'a', tag: 'H1' }];
+      const marked = new TransformStream({
+        start: (controller) => controller.enqueue({ items, styles: {}, lang: 'en' }),
+      });
+      return read(options).pipeThrough(marked);
+    });
+    vi.spyOn(page, 'getAnnotations').mockResolvedValue([
+      { id: '7R', subtype: 'Link', url: 'https://links.test/', rect: [0, 0, 60, 84] },
+    ]);
+    const link = {
+      role: 'Link',
+      children: [
+        { type: 'content', id: 'a' },
+        { type: 'annotation', id: 'pdfjs_internal_id_7R' },
+      ],
+    };
+    return vi
+      .spyOn(page, 'getStructTree')
+      .mockResolvedValue({ role: 'Root', children: [{ role: 'H1', children: [link] }] });
+  }
+  const heading = () => host.querySelector('.wj-pdf-structure > [role=heading]');
+  /** The place of the link in the heading. */
+  const place = () => heading()?.querySelector('[role=heading] > span > span');
+
+  it('comes with the text and the links, which leave while the page is only kept', async () => {
+    const asked = await giveStructure();
+    const unmount = mount();
+    await vi.waitFor(() => expect(heading()).not.toBeNull(), 20_000);
+    expect(canvas()?.width).toBeGreaterThan(0);
+    expect(place()?.getAttribute('aria-owns')).toBe(host.querySelector('a')?.id);
+    isNear.set(false);
+    tellChange();
+    await vi.waitFor(() => expect(host.querySelector('a')).toBeNull());
+    expect(heading()).not.toBeNull();
+    expect(place()?.hasAttribute('aria-owns')).toBe(false);
+    isNear.set(true);
+    tellChange();
+    await vi.waitFor(() => expect(place()?.hasAttribute('aria-owns')).toBe(true), 20_000);
+    expect(asked).toHaveBeenCalledOnce();
+    unmount();
+    expect(host.childElementCount).toBe(0);
+  });
+
+  it('is not a failure of the page when it cannot be read', async () => {
+    const asked = await giveStructure();
+    asked.mockRejectedValue(new Error('broken'));
+    mount();
+    await vi.waitFor(() => expect(structureWarn).toHaveBeenCalledOnce(), 20_000);
+    expect(linksWarn).not.toHaveBeenCalled();
+    expect(host.querySelector('a')).not.toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    expect(textFailed).not.toHaveBeenCalled();
   });
 });
 

@@ -30,12 +30,18 @@ description: What the keyboard does in the viewer, what a screen reader is told,
 ## With a screen reader
 
 - The document and each of its pages are regions with a name: "Report of 2026", "Page 3 of 120".
-- The text of a page is there while the page is near the window, and in the order in which the file has it. **Headings, lists, tables and the descriptions of the pictures are not told yet**, also when the file has them.
-- A link has the name that the file gives it, or the words that it covers. One without either is called "Page 12", or by its address.
+- The text of a page is there while the page is near the window, in the order that a tagged file declares, or else in the one in which it is written.
+- **Headings, lists, tables, quotes and the descriptions of the pictures are told when the file is tagged**, that is when it says what its parts are. A program that writes documents often has an option for it, such as "Document structure tags for accessibility" in Word. The viewer invents nothing: without tags there is only the text.
+- A part in another language is read in its own, when a tagged file says which it is.
+- What a tagged file marks as decoration, such as a number at the foot of each page, is not read.
+- A link has the name that the file gives it, or the words that it covers. One without either is called "Page 12", or by its address. In a tagged file it is read in its sentence, in the others after the text of its page.
 - A page that cannot be drawn says "This page cannot be shown". An app that shows a message of its own, at `pageFailed`, can take it away with an empty text, `pageNotShown: ''`.
 - A scanned page is a picture, without text to read.
+- Only the pages near the window are there. The [outline](../outline/), the [thumbnails](../thumbnails/) and the field of the page lead to the others.
+- After a link inside the document, reading goes on from the top of the page where it leads.
+- A page with more than 5,000 parts has only its text. When the structure of a page does not come in 30 seconds, or is far too large, the pages after it have only their text too.
 
 ## What was tried
 
-The automatic tests check, in Chromium, Firefox and WebKit, the way of the keyboard, the names, and the contrast of the texts in the default look, the last two with [axe](https://github.com/dequelabs/axe-core). No one has tried the viewer with a real screen
+The automatic tests check, in Chromium, Firefox and WebKit, the way of the keyboard, the names, the parts of a tagged document, and the contrast of the texts in the default look, with [axe](https://github.com/dequelabs/axe-core). No one has tried the viewer with a real screen
 reader yet.

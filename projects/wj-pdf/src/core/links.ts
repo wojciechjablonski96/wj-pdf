@@ -27,6 +27,8 @@ export interface LinkOptions {
   readonly linkToPage: (page: number) => string;
   /** Some links are missing. The page can be read without them. */
   readonly warn: (problem: string) => void;
+  /** The links are in the page, by the ids of their annotations, or it has none. */
+  readonly shown?: (links: ReadonlyMap<string, HTMLElement>) => void;
   /** Whether the document is still the open one. */
   readonly isOpen: () => boolean;
   /** In milliseconds. After it, the links known by then are shown. */
@@ -35,6 +37,7 @@ export interface LinkOptions {
 
 /** What is used of an annotation of pdf.js, which gives it without a type. Nobody has checked it. */
 interface Annotation {
+  readonly id?: string;
   readonly subtype?: string;
   readonly annotationFlags?: number;
   /** pdf.js refuses some addresses. The one that the file wrote, `unsafeUrl`, is never read. */
@@ -57,6 +60,8 @@ interface Area {
 const WHOLE: Area = { left: 0, top: 0, right: 1, bottom: 1 };
 
 interface Link {
+  /** Of its annotation: the structure of the file calls it so. */
+  readonly id: string;
   readonly box: Area;
   readonly areas: readonly Area[];
   /** What the file says of it, or an empty text. */
@@ -112,14 +117,25 @@ export function showLinks(
       warn(`Its links were not all read in ${timeLimit / 1000} seconds.`);
     }
     const shown = links.filter(({ href, target }) => href !== null || target);
-    if (!isRemoved && options.isOpen() && shown.length) {
-      layer = createLayer(shown, options);
+    if (isRemoved || !options.isOpen()) {
+      return;
+    }
+    const elements = new Map(shown.map((link) => [link, createLink(link, options)]));
+    if (elements.size) {
+      layer = createLayer(elements.values());
       host.append(layer);
     }
+    options.shown?.(new Map([...elements].map(([{ id }, element]) => [id, element])));
   };
 
   run()
-    .catch((cause: unknown) => warn(`Its links cannot be read: ${String(withoutSecrets(cause))}`))
+    .catch((cause: unknown) => {
+      warn(`Its links cannot be read: ${String(withoutSecrets(cause))}`);
+      if (!isRemoved && options.isOpen()) {
+        // The structure of the page waits for them.
+        options.shown?.(new Map());
+      }
+    })
     .finally(() => stopTimeLimit());
 
   return () => {
@@ -150,7 +166,7 @@ function linksOf(
 }
 
 function linkOf(annotation: Annotation, viewport: PageViewport): Link | null {
-  const { subtype, annotationFlags = 0, url, dest, rect } = annotation;
+  const { id = '', subtype, annotationFlags = 0, url, dest, rect } = annotation;
   if (subtype !== 'Link' || annotationFlags & HIDDEN) {
     return null;
   }
@@ -160,7 +176,9 @@ function linkOf(annotation: Annotation, viewport: PageViewport): Link | null {
     return null;
   }
   const areas = areasOf(annotation, viewport) ?? [box];
-  return areas.length ? { box, areas, name: nameOf(annotation), href, dest, target: null } : null;
+  return areas.length
+    ? { id, box, areas, name: nameOf(annotation), href, dest, target: null }
+    : null;
 }
 
 /** One for each piece of the link, for example its lines, or `null` when the file gives none. */
@@ -206,14 +224,14 @@ function nameOf({ overlaidText, contentsObj }: Annotation): string {
   return shortText(overlaidText, MAX_NAME) || shortText(contentsObj?.str, MAX_NAME);
 }
 
-function createLayer(links: readonly Link[], options: LinkOptions): HTMLElement {
+/** Only attributes are set, never HTML: the texts come from the file. */
+function createLayer(links: Iterable<HTMLElement>): HTMLElement {
   const layer = document.createElement('div');
   layer.className = LINKS_CLASS;
-  layer.append(...links.map((link) => createLink(link, options)));
+  layer.append(...links);
   return layer;
 }
 
-/** Only attributes are set, never HTML: the texts come from the file. */
 function createLink(link: Link, options: LinkOptions): HTMLElement {
   const { box, areas, href, target } = link;
   const element = document.createElement('a');

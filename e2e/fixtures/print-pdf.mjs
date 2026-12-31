@@ -1,12 +1,13 @@
-// Prints text.pdf and text-rotated.pdf in e2e/fixtures/generated/ with Chromium: `npm run fixtures`.
+// Prints text.pdf, text-rotated.pdf and tagged.pdf in e2e/fixtures/generated/ with Chromium: `npm run fixtures`.
 // The text is the same at every run, the letters are those of the machine.
 //
 // It is apart from make-pdf.mjs, because the unit tests import that one, and must not load Playwright.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, degrees } from 'pdf-lib';
 
+import { TAGGED, TWICE } from './tagged-source.mjs';
 import { partsOf } from './text-source.mjs';
 
 const FOLDER = new URL('./generated/', import.meta.url);
@@ -37,17 +38,44 @@ function sectionOf(page) {
   return `<section>${linesOf(head)}<div class="columns">${columns}</div>${linesOf(foot)}</section>`;
 }
 
-/** A4 pages with a number, two columns, and letters of several kinds. */
-export async function textPages(count = PAGES) {
-  const sections = Array.from({ length: count }, (_, index) => sectionOf(index + 1));
+async function print(html, options) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.setContent(`<html lang="en"><style>${STYLES}</style>${sections.join('')}</html>`);
-    return await page.pdf({ preferCSSPageSize: true });
+    await page.setContent(html);
+    return await page.pdf({ preferCSSPageSize: true, ...options });
   } finally {
     await browser.close();
   }
+}
+
+/** A4 pages with a number, two columns, and letters of several kinds. */
+export function textPages(count = PAGES) {
+  const sections = Array.from({ length: count }, (_, index) => sectionOf(index + 1));
+  return print(`<html lang="en"><style>${STYLES}</style>${sections.join('')}</html>`, {
+    tagged: false,
+  });
+}
+
+/** A document that says what its parts are. One of them is twice in its parent, as no browser writes. */
+export async function taggedPages() {
+  const document = await PDFDocument.load(await print(TAGGED, { tagged: true }));
+  const { context } = document;
+  const found = context
+    .enumerateIndirectObjects()
+    .find(([, object]) => object instanceof PDFDict && languageOf(object) === TWICE);
+  if (!found) {
+    throw new Error(`Chromium has written no part in the language ${TWICE}.`);
+  }
+  const [ref, element] = found;
+  const parent = context.lookup(element.get(PDFName.of('P')), PDFDict);
+  parent.lookup(PDFName.of('K'), PDFArray).push(ref);
+  return document.save();
+}
+
+function languageOf(element) {
+  const language = element.lookup(PDFName.of('Lang'));
+  return language instanceof PDFString ? language.decodeText() : null;
 }
 
 /** The first four pages of a document, each one rotated in the file by a quarter more. */
@@ -67,4 +95,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = await textPages();
   writeFileSync(new URL('text.pdf', FOLDER), text);
   writeFileSync(new URL('text-rotated.pdf', FOLDER), await rotatedPages(text));
+  writeFileSync(new URL('tagged.pdf', FOLDER), await taggedPages());
 }

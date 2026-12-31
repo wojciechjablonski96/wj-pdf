@@ -284,6 +284,15 @@
     scale(var(--min-font-size-inv));
 }
 
+/* For the screen readers only: empty elements, which own the pieces of the text. */
+.wj-pdf-structure {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  user-select: none;
+  pointer-events: none;
+}
+
 /* During a drag: over a blank the selection stays as it is. */
 .wj-pdf-selecting,
 .wj-pdf-selecting .wj-pdf-text {

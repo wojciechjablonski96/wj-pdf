@@ -1,7 +1,6 @@
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
-type TextContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>;
-type TextItem = Extract<TextContent['items'][number], { str: string }>;
+import { streamText, type TextItem } from './marked-text';
 
 /** Of a longer page only the start is searched: a file can put millions of characters in one. */
 export const MAX_TEXT = 200_000;
@@ -44,9 +43,7 @@ export async function readPage(
   signal: AbortSignal,
 ): Promise<ReadPage> {
   const page = await Promise.race([document.getPage(index + 1), aborted(signal)]);
-  const source: ReadableStream<TextContent> = page.streamTextContent();
-  // Stopped through the stream, as for the text layer.
-  const reader = source.pipeThrough(new TransformStream(), { signal }).getReader();
+  const reader = streamText(page, signal).getReader();
   const pieces: TextItem[] = [];
   let length = 0;
   while (length <= MAX_TEXT) {
@@ -62,7 +59,7 @@ export async function readPage(
     }
   }
   // Nobody waits for the rest.
-  reader.cancel().catch(() => undefined);
+  reader.cancel(new Error('The rest is not needed.')).catch(() => undefined);
   return { page, pieces, isCut: true };
 }
 

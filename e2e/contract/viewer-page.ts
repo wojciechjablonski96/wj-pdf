@@ -15,6 +15,8 @@ export const SEARCH = '/fixtures/search.pdf';
 export const OUTLINE = '/fixtures/outline.pdf';
 /** Three pages. The second one is not in the file. */
 export const BROKEN = '/fixtures/broken.pdf';
+/** It says what its parts are: see tagged-source.mjs. */
+export const TAGGED = '/fixtures/tagged.pdf';
 export const HEAVY = '/fixtures/heavy.pdf';
 
 /** The bytes of a document, as they are on the disk. */

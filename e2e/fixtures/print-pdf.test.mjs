@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { PDFDocument } from 'pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-import { rotatedPages, textPages } from './print-pdf.mjs';
+import { rotatedPages, taggedPages, textPages } from './print-pdf.mjs';
+import { TWICE } from './tagged-source.mjs';
 import { textOfPage } from './text-source.mjs';
 
 /** The size in points, without the part of a point that a browser rounds. */
@@ -37,4 +39,23 @@ test('the text of a page has a line for each line of the source', () => {
   assert.equal(lines[0], 'Page 3');
   assert.ok(lines[1].includes('\uFB03'));
   assert.equal(lines.at(-1), 'Small letters at the foot of page 3, as in a note.');
+});
+
+const elementsOf = (element) => [element, ...(element.children ?? []).flatMap(elementsOf)];
+
+test('the tagged document says what its parts are, and one of them twice', async () => {
+  const data = new Uint8Array(await taggedPages());
+  const task = getDocument({ data, verbosity: 0 });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const elements = elementsOf(await page.getStructTree());
+    const roles = new Set(elements.map(({ role }) => role));
+
+    for (const role of ['H1', 'H2', 'P', 'L', 'LI', 'Link', 'Figure']) {
+      assert.ok(roles.has(role), role);
+    }
+    assert.equal(elements.filter(({ lang }) => lang === TWICE).length, 2);
+  } finally {
+    await task.destroy();
+  }
 });

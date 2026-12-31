@@ -161,8 +161,10 @@ show, keeps its text, and its `<a>`, if any, stay after the text, as all those o
 ### A9. Language
 
 A screen reader takes the language from the parents in the DOM, and does not follow `aria-owns`. So the language of the document goes on the text layer and on the root of the tree,
-and that of a part on its element and on each piece that it owns. Never on what we say ourselves. The value is used only when `Intl.getCanonicalLocales()` accepts it; it throws on the others.
-The pieces are measured before, in the language of the document, and a test checks that they do not move.
+and that of a part on its element and on each piece that it owns, and on a link that says the same text. Never on what we say ourselves. A document that says none has an empty one
+on its text: pdf.js measures the letters so, and those of the language of the app could be wider. The value is used only when `Intl.getCanonicalLocales()` accepts it; it throws on the others.
+A browser chooses the letters by the language too: a piece said to be in Japanese or Arabic would become wider or narrower than its drawing. So the pieces in another language than the
+document are measured before and after, and their `--scale-x` corrected; all together, with two layouts. pdf.js measures the others with letters of the language of the document.
 
 ### A10. `Ctrl+A` and the copy of the whole document
 
@@ -197,11 +199,14 @@ The pieces are measured before, in the language of the document, and a test chec
   of that document would then arrive. We cannot stop it from outside. A file can do the same today with its drawings, and what it blocks is only its own worker (one for each document). So: the
   tree is asked for last, **after one that did not come in 30 seconds no other is asked for in that document**, and a test keeps the case. The app sees `pageFailed` for the pages that
   follow, and closing the document ends the worker.
+- **The page.** The same file with fewer levels ends in time, and 2.5 KB give 800,000 elements. They pass from the worker to the page of the app, about a second for each million, and we cannot
+  stop that. We read 200,000 at most, and then no other tree is asked for in that document. The time counts also when the page has left meanwhile.
 - **Ours** stops at 5,000 elements a page, after the empty parts are removed, and at 100,000 marks in the text: over either, that page has no tree and its text is as today. Our code does not call itself.
+  The marks over the limit still arrive, in parts, within the time of the text.
 - **Texts of the file** (descriptions, languages) go only in attributes, never in HTML. A description is cut at 1,000 characters.
 - **Names**: a role comes from the table above, never from the file. The ids of the file are only keys of a `Map`. When two elements claim one id, its pieces stay without an owner: a form
   in the page has numbers of its own, and a heading could take its text.
-- **Lies**: a description can say what the picture does not show. It is so in any viewer. The text of the page is never replaced.
+- **Lies**: a description can say what the picture does not show. It is so in any viewer. A text can be marked as decoration, and is then not read. On the page itself nothing changes.
 
 ## Limits, to be written in the documentation
 

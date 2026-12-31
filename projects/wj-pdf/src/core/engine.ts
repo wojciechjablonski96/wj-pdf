@@ -756,6 +756,7 @@ export class Engine {
       follow: (target) => this.followLink(document, target, () => this.focus?.give(target.index)),
       linkToPage: (page) => this.inputs?.linkToPage(page) ?? String(page),
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
+      structureWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),
     });
   }

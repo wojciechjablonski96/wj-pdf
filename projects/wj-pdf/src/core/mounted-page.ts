@@ -7,6 +7,7 @@ import { PageCanvas, TIME_LIMIT } from './page-canvas';
 import { pageSize } from './page-viewport';
 import type { RenderQueue } from './render-queue';
 import type { Signal } from './signals';
+import { StructureLayer } from './structure-layer';
 import { showText } from './text-layer';
 import { startTimeLimit } from './time-limit';
 import type { Watch } from './watch';
@@ -49,6 +50,8 @@ export interface MountOptions {
   readonly linkToPage: (page: number) => string;
   /** Some links of the page are missing. Its drawing and its text stay. */
   readonly linksWarn: (problem: string) => void;
+  /** The page does not say what its parts are. Everything else stays. */
+  readonly structureWarn: (problem: string) => void;
   /** The page stays, and its links have left the DOM. */
   readonly linksRemoved: () => void;
   /** In milliseconds: for the page to arrive, for each drawing, for the text, and for the links. */
@@ -122,12 +125,21 @@ export function mountPage(
       return;
     }
     const sheet = addSheet(host, size);
+    const structure = new StructureLayer(document, page, {
+      isOpen,
+      warn: options.structureWarn,
+      timeLimit,
+    });
     let isTextStarted = false;
     const startText = () => {
       isTextStarted = true;
       return showText(page, sheet, {
         TextLayer: options.TextLayer,
-        shown: options.textShown,
+        shown: (text) => {
+          const gone = options.textShown?.(text.container);
+          structure.addText(text);
+          return () => gone?.();
+        },
         failed: (cause) => {
           if (isOpen()) {
             options.textFailed(cause);
@@ -143,6 +155,7 @@ export function mountPage(
         follow: options.follow,
         linkToPage: options.linkToPage,
         warn: options.linksWarn,
+        shown: (links) => structure.addLinks(links),
         isOpen,
         timeLimit,
       });
@@ -174,6 +187,7 @@ export function mountPage(
         if (removeLinks) {
           removeLinks();
           removeLinks = null;
+          structure.removeLinks();
           options.linksRemoved();
         }
         removeText ??= queue.add({ kind: 'text', index, start: startText });
@@ -192,6 +206,7 @@ export function mountPage(
       stopWatch();
       removeText?.();
       removeLinks?.();
+      structure.remove();
       canvas.destroy();
       sheet.remove();
     };

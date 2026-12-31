@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-import { BROKEN, LINKS, OUTLINE, SEARCH } from './viewer-page';
+import { ROWS } from '../fixtures/tagged-source.mjs';
+import { BROKEN, LINKS, OUTLINE, SEARCH, TAGGED } from './viewer-page';
 import { test } from './viewer-test';
 
 const pageOf = (page: Page, number: number) =>
@@ -47,6 +48,12 @@ for (const scheme of ['light', 'dark']) {
     test('in the search', async ({ page, viewer }) => {
       await viewer.read({ src: SEARCH, zoom: 1, toolbar: true, searchOpen: true });
       await viewer.find({ query: 'the', highlightAll: true });
+      expect(await problemsOf(page)).toEqual([]);
+    });
+
+    test('in a document that says what its parts are', async ({ page, viewer }) => {
+      await viewer.read({ src: TAGGED, zoom: 1 });
+      await expect(pageOf(page, 1).getByRole('heading')).toHaveCount(2);
       expect(await problemsOf(page)).toEqual([]);
     });
 
@@ -99,4 +106,78 @@ test('Tab goes to the first link in the window, and not to those above it', asyn
   await scroller(page).focus();
   await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
+});
+
+test.describe('a document that says what its parts are', () => {
+  test('is read with its headings, lists, pictures and links', async ({ page, viewer }) => {
+    await viewer.read({ src: TAGGED, zoom: 1 });
+    await expect(pageOf(page, 1)).toMatchAriaSnapshot(`
+      - heading "Annual report" [level=1]
+      - paragraph:
+        - text: Read
+        - link "the site"
+        - text: before the rest.
+      - list:
+        - listitem: First point
+        - listitem:
+          - text: Second point
+          - list:
+            - listitem: Inner point
+      - heading "Figures" [level=2]
+      - img "A teal rectangle"
+      - paragraph: Una frase in italiano.
+      - paragraph:
+        - text: Go to
+        - link "the end"
+        - text: now.
+      - text: Foot of the page Une phrase deux fois.
+    `);
+    const italian = pageOf(page, 1).locator('.wj-pdf-text [lang=it]');
+    expect((await italian.allTextContents()).join('')).toBe('Una frase in italiano.');
+  });
+
+  test('has only the rows of each page in its table', async ({ page, viewer }) => {
+    await viewer.read({ src: TAGGED, zoom: 1, page: 2 });
+    const rowsOf = async (number: number) => {
+      await expect(pageOf(page, number).getByRole('table')).toHaveCount(1);
+      return pageOf(page, number).getByRole('row').count();
+    };
+    await expect(pageOf(page, 2).getByRole('columnheader')).toHaveCount(2);
+    const counts = [await rowsOf(2), await rowsOf(3)];
+    expect(Math.min(...counts)).toBeGreaterThan(1);
+    // The header is on both pages.
+    expect(counts[0] + counts[1]).toBe(ROWS + 2);
+  });
+
+  test('is searched and copied as any other', async ({ page, viewer }) => {
+    await viewer.read({ src: TAGGED, zoom: 1 });
+    await expect(pageOf(page, 1).getByRole('list')).toHaveCount(2);
+    const text = page.locator('.wj-pdf-text').first();
+    await expect(text).toContainText('Read the site before the rest.');
+    expect(await viewer.find({ query: 'the site before' })).toBe(1);
+    await expect.poll(() => viewer.marks('wj-pdf-hit')).toEqual(['the site before']);
+    await text.evaluate((element) => getSelection()?.selectAllChildren(element));
+    expect(await viewer.copied()).toContain(
+      'Read the site before the rest.\nFirst point\nSecond point',
+    );
+  });
+
+  test('has the same tree in the browser', async ({ page, viewer, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium shows its own tree');
+    await viewer.read({ src: TAGGED, zoom: 1 });
+    await expect(pageOf(page, 1).getByRole('heading')).toHaveCount(2);
+    const session = await page.context().newCDPSession(page);
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    const known = nodes
+      .filter(({ ignored }) => !ignored)
+      .map(({ role, name }) => `${role?.value} ${name?.value ?? ''}`.trim());
+    const from = known.indexOf('heading Annual report');
+    expect(from).toBeGreaterThan(-1);
+    const count = (role: string) => known.filter((node) => node.split(' ')[0] === role).length;
+    expect({ list: count('list'), item: count('listitem') }).toEqual({ list: 2, item: 3 });
+    expect(known).toContain('image A teal rectangle');
+    expect(known).toContain('link the site');
+    // The link says it: the text under it is not read a second time.
+    expect(known.filter((node) => node === 'StaticText the site')).toHaveLength(0);
+  });
 });

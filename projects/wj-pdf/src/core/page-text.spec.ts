@@ -82,6 +82,24 @@ describe('placeOf', () => {
 });
 
 describe('readPage', () => {
+  it('reads the pieces of a page, without the marks of the file', async () => {
+    const [text, after] = ['One', 'Two'].map((str) => ({ str, hasEOL: false }));
+    const mark = { type: 'beginMarkedContentProps', id: 'p1R_mc0', tag: 'P' };
+    const parts = [[mark, text], [{ type: 'endMarkedContent' }], [after]];
+    const document = await opened(textPages([[]]));
+    const page = await document.getPage(1);
+    const stream = vi.spyOn(page, 'streamTextContent').mockReturnValue(
+      new ReadableStream({
+        start: (controller) => {
+          parts.forEach((items) => controller.enqueue({ items, styles: {}, lang: null }));
+          controller.close();
+        },
+      }),
+    );
+    expect(textOf(await readPage(document, 0, never))).toBe('OneTwo');
+    expect(stream).toHaveBeenCalledWith({ includeMarkedContent: true });
+  });
+
   it('stops when the signal says so', async () => {
     const document = await opened(textPages([[]]));
     vi.spyOn(document, 'getPage').mockReturnValue(new Promise(() => undefined));

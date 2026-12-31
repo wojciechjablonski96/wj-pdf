@@ -85,6 +85,31 @@ async function shownWith(annotation: object): Promise<HTMLAnchorElement | undefi
 const placeOf = ({ style }: HTMLElement) =>
   [style.left, style.top, style.width, style.height].map((value) => Number.parseFloat(value));
 
+describe('showLinks, for the structure of the page', () => {
+  it('tells of its links by their ids, once they are in the page', async () => {
+    give({ ...WEB, id: '7R' }, { ...WEB, id: '8R', url: 'nowhere' }, { ...INSIDE, id: '9R' });
+    const told = vi.fn((shown: ReadonlyMap<string, HTMLElement>) => {
+      expect(layer()?.contains(shown.get('7R')!)).toBe(true);
+    });
+    show({ shown: told });
+    await vi.waitFor(() => expect(told).toHaveBeenCalledOnce());
+    expect([...told.mock.calls[0][0]]).toEqual([
+      ['7R', links()[0]],
+      ['9R', links()[1]],
+    ]);
+  });
+
+  it('tells also of a page without links, and of no page that has gone', async () => {
+    give();
+    const told = vi.fn();
+    show({ shown: told });
+    await vi.waitFor(() => expect(told).toHaveBeenCalledExactlyOnceWith(new Map()));
+    show({ shown: told })();
+    await pause();
+    expect(told).toHaveBeenCalledOnce();
+  });
+});
+
 describe('showLinks, which links', () => {
   it('shows the good ones of a file, in order, and none of the others', async () => {
     show();
@@ -387,12 +412,15 @@ describe('showLinks, failures and the end', () => {
     ],
   ])('says that the links cannot be read, when pdf.js refuses %s', async (_, refuse) => {
     vi.spyOn(page, 'getAnnotations').mockImplementation(refuse);
-    show();
+    const told = vi.fn();
+    show({ shown: told });
     await vi.waitFor(() =>
       expect(warned).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('bad')),
     );
     expect(warned).not.toHaveBeenCalledWith(expect.stringContaining('token'));
     expect(layer()).toBeNull();
+    // The structure of the page waits for them.
+    expect(told).toHaveBeenCalledExactlyOnceWith(new Map());
   });
 
   it('removes the links', async () => {
@@ -411,13 +439,15 @@ describe('showLinks, failures and the end', () => {
     const read = vi.spyOn(page, 'getAnnotations');
     read.mockReturnValueOnce(good.promise).mockReturnValueOnce(bad.promise);
     read.mockReturnValue(new Promise(() => undefined));
-    const all = [show(), show(), show({ timeLimit: 30 })];
+    const told = vi.fn();
+    const all = [{}, {}, { timeLimit: 30 }].map((more) => show({ shown: told, ...more }));
     all.forEach(end);
     good.resolve([WEB]);
     bad.reject(new Error('bad'));
     await pause(100);
     expect(host.childElementCount).toBe(0);
     expect(warned).not.toHaveBeenCalled();
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('does nothing when it was removed while a destination waited', async () => {
