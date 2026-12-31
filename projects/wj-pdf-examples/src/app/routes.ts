@@ -38,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./place/place').then((m) => m.Place),
   },
   {
+    path: 'layout',
+    title: 'Two pages side by side, or a grid',
+    loadComponent: () => import('./layout/layout').then((m) => m.Layout),
+  },
+  {
     path: 'search',
     title: 'A search made by the app',
     loadComponent: () => import('./search/search').then((m) => m.Search),

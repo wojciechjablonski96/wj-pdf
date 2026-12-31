@@ -122,18 +122,24 @@ export class Place {
   }
 
   /**
-   * Goes to a scroll position of the newest layout, as if the reader had scrolled there. When it is there
-   * already, as with a document that is all in the window, the page stays.
+   * Goes to a scroll position of the newest layout, as if the reader had scrolled there, for something in
+   * a page, from 0: that is the current one when its band is the first in the window. When the position is
+   * right already, as with a document that is all in the window, the band of the current page stays.
    */
-  scrollTo(top: number): void {
+  scrollTo(top: number, index: number): void {
     untracked(() => {
       const layout = this.layout();
       const position = clamp(top, 0, this.endOf(layout));
-      if (Math.abs(position - this.top()) <= ROUNDING) {
+      if (Math.abs(position - this.top()) > ROUNDING) {
+        this.awaitingRestore = true;
+        this.anchor.set(this.anchorAt(position, layout, index));
         return;
       }
-      this.awaitingRestore = true;
-      this.anchor.set(this.anchorAt(position, layout));
+      const { index: now, part, before } = this.anchor();
+      if (now !== index && bandOf(layout, now) === bandOf(layout, index)) {
+        this.awaitingRestore = true;
+        this.anchor.set(this.anchorIn(layout, index, before + part * pageHeight(layout, now)));
+      }
     });
   }
 
@@ -223,17 +229,21 @@ export class Place {
     return Math.max(0, documentHeight(layout) - this.windowHeight());
   }
 
-  private anchorAt(top: number, layout: Layout): Anchor {
+  /**
+   * The page is `wanted`, from 0, if it is in the band at that position. Who went to a page that is not
+   * the first of its band stays there, until another band comes.
+   */
+  private anchorAt(top: number, layout: Layout, wanted = this.anchor().index): Anchor {
     if (this.endOf(layout) - top <= ROUNDING) {
       // At the end the page is the last one, also when it is shorter than the window.
       const last = Math.max(0, pageCount(layout) - 1);
       return this.anchorIn(layout, last, Infinity);
     }
     const band = bandAt(layout, top);
-    // Who went to a page that is not the first of its band stays there, until another band comes.
-    const now = this.anchor().index;
-    const isHere = now < pageCount(layout) && bandOf(layout, now) === band;
-    return this.anchorIn(layout, isHere ? now : layout.firsts[band], top - layout.starts[band]);
+    const first = layout.firsts[band];
+    const isHere = (index: number) => index >= first && index < layout.firsts[band + 1];
+    const here = [wanted, this.anchor().index].find((index) => isHere(index)) ?? first;
+    return this.anchorIn(layout, here, top - layout.starts[band]);
   }
 
   /** The anchor in a page, with that many pixels of its band above the edge. */

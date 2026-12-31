@@ -1,16 +1,12 @@
 <div aria-label="Document" class="example-bar" role="group">
   <button
     type="button"
-    [attr.aria-disabled]="page() <= 1"
-    (click)="go(page() - 1, viewer.pageCount())"
+    [attr.aria-disabled]="!viewer.hasPrevious()"
+    (click)="viewer.goToPrevious()"
   >
     Previous
   </button>
-  <button
-    type="button"
-    [attr.aria-disabled]="page() >= viewer.pageCount()"
-    (click)="go(page() + 1, viewer.pageCount())"
-  >
+  <button type="button" [attr.aria-disabled]="!viewer.hasNext()" (click)="viewer.goToNext()">
     Next
   </button>
   <span>{{ page() }} of {{ viewer.pageCount() }}</span>

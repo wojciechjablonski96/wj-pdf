@@ -7,7 +7,7 @@ test('a page shows its example, with the theme that the reader chooses', async (
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(`${SITE}reading/page-and-zoom/`);
 
-  const example = page.frameLocator('iframe.example');
+  const example = page.frameLocator('iframe.example').first();
   await expect(example.locator('.wj-pdf-page canvas').first()).toBeVisible();
   await expect(example.locator('html')).toHaveCSS('color-scheme', 'light');
 

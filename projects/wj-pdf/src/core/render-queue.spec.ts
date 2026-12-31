@@ -1,9 +1,11 @@
+import type { PageRange } from './layout';
 import { RenderQueue, type RenderJob } from './render-queue';
 
 /** Lets everything that is ready run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 let current: number;
+let seen: PageRange;
 let queue: RenderQueue;
 /** What was drawn, or was being drawn, in order. */
 let started: string[];
@@ -12,7 +14,11 @@ let end: Map<string, () => void>;
 
 beforeEach(() => {
   current = 0;
-  queue = new RenderQueue(() => current);
+  seen = { first: 0, end: 0 };
+  queue = new RenderQueue(
+    () => current,
+    () => seen,
+  );
   started = [];
   cancelled = [];
   end = new Map();
@@ -58,6 +64,14 @@ describe('RenderQueue', () => {
     [3, 4, 5, 6, 7].forEach((index) => add(index));
     await finishAll();
     expect(started).toEqual(['page 5', 'page 6', 'page 4', 'page 7', 'page 3']);
+  });
+
+  it('draws what is in the window first, also when another page is nearer', async () => {
+    current = 2;
+    seen = { first: 1, end: 6 };
+    [0, 1, 2, 3, 4, 5, 6].forEach((index) => add(index));
+    await finishAll();
+    expect(started).toEqual([3, 4, 2, 5, 6, 1, 7].map((page) => `page ${page - 1}`));
   });
 
   it('draws pages before thumbnails, however far', async () => {

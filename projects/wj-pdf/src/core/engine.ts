@@ -1,5 +1,15 @@
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 
+import {
+  hasPairs,
+  spreadBands,
+  spreadSize,
+  toScroll,
+  toSpread,
+  wrappedBands,
+  type WjPdfScroll,
+  type WjPdfSpread,
+} from './bands';
 import type { LoaderConfig } from './config';
 import { positionIn, type Target } from './destinations';
 import { dataOf, fileNameOf } from './document-data';
@@ -15,6 +25,10 @@ import { Follower } from './follower';
 import { followHand, type WjPdfPointerTool } from './hand-tool';
 import { HitMarks } from './hit-marks';
 import {
+  bandCount,
+  bandLayout,
+  bandOf,
+  bandWidth,
   clampScale,
   columnLayout,
   documentHeight,
@@ -22,6 +36,9 @@ import {
   mountedPages,
   pageFitScale,
   pageHeight,
+  pageCount,
+  pageLeft,
+  pagesInWindow,
   pageTop,
   pageWidthScale,
   turned,
@@ -89,8 +106,9 @@ import { wheelZoom } from './wheel-zoom';
 import { WholeCopy, type CopyState } from './whole-copy';
 
 /**
- * 1 is 100 %. `'page-width'` fills the width of the window with page 1. `'page-fit'` shows the whole
- * current page. `'auto'` is `'page-width'`, but never more than 125 %.
+ * 1 is 100 %. `'page-width'` fills the width of the window with page 1, or with two pages as wide as it
+ * when they are side by side. `'page-fit'` shows the whole current page, and the one beside it; when the
+ * scroll is `'wrapped'`, a page as large as page 1. `'auto'` is `'page-width'`, but never more than 125 %.
  */
 export type WjPdfZoom = number | 'page-width' | 'page-fit' | 'auto';
 
@@ -132,6 +150,8 @@ export interface EngineInputs {
   /** From 1. */
   readonly page: number;
   readonly zoom: WjPdfZoom;
+  readonly scroll: WjPdfScroll;
+  readonly spread: WjPdfSpread;
   readonly rotation: WjPdfRotation;
   /** Whether Ctrl and the wheel, or the pinch of a touchpad, zoom the document. */
   readonly wheelZoom: boolean;
@@ -170,6 +190,8 @@ export interface MountedPage {
   /** From 0. */
   readonly index: number;
   readonly top: number;
+  /** For CSS. `null` when the style sheet puts it in the middle, as each page that is always alone. */
+  readonly left: string | null;
   readonly width: number;
   readonly height: number;
 }
@@ -183,6 +205,14 @@ const MAX_AUTO_ZOOM = 1.25;
 const NO_SIZES: readonly Size[] = [];
 const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
 const NONE_FAILED: ReadonlySet<number> = new Set();
+
+/** The band is in the middle of the window, or begins at its left edge when it is wider. */
+function leftIn(layout: Layout, index: number): string | null {
+  const half = bandWidth(layout, bandOf(layout, index)) / 2;
+  return layout.between === null
+    ? null
+    : `calc(max(0px, 50% - ${half}px) + ${pageLeft(layout, index)}px)`;
+}
 
 function isSamePlace(a: WjPdfPlace | null, b: WjPdfPlace | null): boolean {
   return a?.page === b?.page && a?.position === b?.position;
@@ -221,6 +251,10 @@ export class Engine {
   /** With the horizontal scrollbar, which must not change the zoom that makes it come and go. */
   private readonly fullHeight = signal(0);
   private readonly turn = signal<WjPdfRotation>(0);
+  private readonly scroll = signal<WjPdfScroll>('vertical');
+  private readonly spread = signal<WjPdfSpread>('none');
+  /** The spread in use: in the wrapped scroll the width decides which pages are side by side. */
+  private readonly pairs = computed(() => (this.scroll() === 'vertical' ? this.spread() : 'none'));
   private readonly pageColors = signal<PageColors | null>(null);
   /** The sizes that differ from that of page 1, known when each page arrives. */
   private readonly lateSizes = signal(NO_LATE_SIZES);
@@ -246,8 +280,6 @@ export class Engine {
   private scroller: HTMLElement | null = null;
   private focus: FocusKeeper | null = null;
   private closeDocument: () => void = () => undefined;
-  /** Where the last hit or note is, from 0. */
-  private hitPage = 0;
 
   private readonly ready: Signal<ReadyState | null> = computed(() => {
     const state = this.loader.state();
@@ -314,18 +346,30 @@ export class Engine {
       return 1;
     }
     if (zoom !== 'page-fit') {
-      const scale = pageWidthScale(width, sizes[0]);
+      const across = hasPairs(sizes.length, this.pairs()) ? 2 : 1;
+      const [{ width: pageWidth, height }] = sizes;
+      const scale = pageWidthScale(width, { width: across * pageWidth, height });
       return zoom === 'auto' ? Math.min(scale, MAX_AUTO_ZOOM) : scale;
     }
     const height = this.fullHeight();
-    // Not `place.page`, which needs the layout, which needs this zoom.
-    const page = sizes[Math.min(this.place.index(), sizes.length - 1)];
-    return height > 0 ? pageFitScale({ width, height }, page) : 1;
+    // Not `place.page`, which needs the layout, which needs this zoom. In the wrapped scroll the zoom
+    // decides the bands: with that of the current page, they would change while the reader scrolls.
+    const index = this.scroll() === 'wrapped' ? 0 : Math.min(this.place.index(), sizes.length - 1);
+    return height > 0 ? pageFitScale({ width, height }, spreadSize(sizes, index, this.pairs())) : 1;
   });
 
-  private readonly layout: Signal<Layout> = computed(() =>
-    columnLayout(this.sizes(), this.effectiveZoom()),
-  );
+  private readonly layout: Signal<Layout> = computed(() => {
+    const [sizes, zoom, pairs] = [this.sizes(), this.effectiveZoom(), this.pairs()];
+    if (this.scroll() === 'wrapped') {
+      return bandLayout(sizes, zoom, wrappedBands(sizes, zoom, this.windowWidth()), GAP);
+    }
+    // The pages of a spread touch: a picture on both is whole.
+    return pairs === 'none'
+      ? columnLayout(sizes, zoom)
+      : bandLayout(sizes, zoom, spreadBands(sizes.length, pairs), 0);
+  });
+  /** Whether there can be pages side by side. */
+  readonly isSideBySide: Signal<boolean> = computed(() => this.layout().between !== null);
   private readonly place: Place = new Place(this.layout, this.windowHeight);
   /** Where the reader is. `null` without a document: the start of a file on its way is no place. */
   readonly readerPlace: Signal<WjPdfPlace | null> = computed(
@@ -337,9 +381,21 @@ export class Engine {
   readonly canGoBack: Signal<boolean> = this.places.canGoBack;
   /** Who is brought somewhere by a link or by the search. */
   private readonly follower = new Follower(this.place);
-  private readonly side = new SideScroll(this.place);
+  private readonly side = new SideScroll(this.place, this.hosts);
   private readonly marks = new HitMarks();
-  private readonly queue = new RenderQueue(() => untracked(this.place.page) - 1);
+  private readonly seen = computed(() =>
+    pagesInWindow(this.layout(), this.place.top(), this.windowHeight()),
+  );
+  private readonly queue = new RenderQueue(
+    () => untracked(this.place.page) - 1,
+    () => untracked(this.seen),
+  );
+
+  /** The first page of the band after the current one, and of the one before, from 1. */
+  private readonly next = computed(() => this.beside(1));
+  private readonly previous = computed(() => this.beside(-1));
+  readonly hasNext: Signal<boolean> = computed(() => this.next() !== null);
+  readonly hasPrevious: Signal<boolean> = computed(() => this.previous() !== null);
 
   private readonly range = computed(
     () => mountedPages(this.layout(), this.place.top(), this.windowHeight()),
@@ -368,6 +424,7 @@ export class Engine {
         pages.push({
           index,
           top: pageTop(layout, index),
+          left: leftIn(layout, index),
           width: width * zoom,
           height: height * zoom,
         });
@@ -568,7 +625,7 @@ export class Engine {
         // Only the height: a new width would make a layout that is not in the DOM.
         this.windowHeight.set(this.scroller.clientHeight);
         this.restore(this.scroller);
-        this.scrollAside(this.scroller);
+        this.side.apply(this.scroller, this.layout());
         this.focus?.check();
       }
     });
@@ -592,6 +649,15 @@ export class Engine {
     });
   }
 
+  /** Goes to the first page of the next band. Returns whether there was one. */
+  goToNext(): boolean {
+    return this.turnTo(untracked(this.next));
+  }
+
+  goToPrevious(): boolean {
+    return this.turnTo(untracked(this.previous));
+  }
+
   /**
    * Goes back to where the last jump began, or stops the one that is on its way. Returns whether there
    * was something to do.
@@ -609,6 +675,7 @@ export class Engine {
         if (to !== 'here') {
           this.place.returnTo(to);
           this.settle();
+          this.showSide(to.index);
           if (isFocusInPage) {
             this.focus?.give(this.place.page() - 1);
           }
@@ -711,6 +778,7 @@ export class Engine {
         this.go(this.place.index() + 1);
       }
     }
+    this.arrange(inputs);
     this.turn.set(toRotation(inputs.rotation));
     this.areAddressesLinks.set(inputs.textLinks);
     this.isHand.set(inputs.pointerTool === 'hand');
@@ -732,6 +800,16 @@ export class Engine {
     }
     this.waitingGoTo?.();
     this.waitingGoTo = null;
+  }
+
+  private arrange({ scroll, spread }: EngineInputs): void {
+    const before = this.layout();
+    this.scroll.set(toScroll(scroll));
+    this.spread.set(toSpread(spread));
+    if (this.scroller && this.layout() !== before) {
+      // Another page can come on its left. It is applied after the render, with the pages in their places.
+      this.side.ask(this.scroller, this.place.index(), null);
+    }
   }
 
   private open({ src, password }: EngineInputs): void {
@@ -769,8 +847,39 @@ export class Engine {
 
   private go(page: number, position = 0): void {
     this.forgetMoves();
+    this.goToStart(page, position);
+  }
+
+  private goToStart(page: number, position = 0): void {
     this.place.goTo(page, position);
     this.settle();
+    this.showSide(untracked(this.place.index));
+  }
+
+  /** Brings a page, from 0, or a part of it, into the window from the side. */
+  private showSide(index: number, part: PagePart | null = null): void {
+    if (this.scroller) {
+      this.side.ask(this.scroller, index, part);
+      // Until then the pages in the DOM are where another layout put them. `keepPlace` does it after.
+      if (this.place.isRendered()) {
+        this.side.apply(this.scroller, this.layout());
+      }
+    }
+  }
+
+  private beside(step: 1 | -1): number | null {
+    const layout = this.layout();
+    // Without a document the page is 1, and there are no bands.
+    const band = pageCount(layout) ? bandOf(layout, this.place.page() - 1) + step : -1;
+    return band >= 0 && band < bandCount(layout) ? layout.firsts[band] + 1 : null;
+  }
+
+  private turnTo(page: number | null): boolean {
+    if (page === null || !this.scroller) {
+      return false;
+    }
+    untracked(() => this.go(page));
+    return true;
   }
 
   /** The reader goes somewhere else: what is on its way must not bring them back. */
@@ -875,17 +984,13 @@ export class Engine {
     }
     const part = page && partIn(pageViewport(page, 1, this.turn()));
     this.side.forget();
-    if (!part || this.zoom() === 'page-fit') {
-      this.place.goTo(index + 1);
-      this.settle();
+    // In the wrapped scroll it is page 1 that fits, and this one can be larger.
+    if (!part || (this.zoom() === 'page-fit' && this.scroll() !== 'wrapped')) {
+      this.goToStart(index + 1);
       return;
     }
     this.goToPart(index, part);
-    if (this.scroller) {
-      this.hitPage = index;
-      this.side.ask(this.scroller, part);
-      this.scrollAside(this.scroller);
-    }
+    this.showSide(index, part);
   }
 
   /** The place under a point of the window, where the reader sees a page that has arrived. */
@@ -938,15 +1043,10 @@ export class Engine {
     const height = this.windowHeight() || this.fullHeight();
     const line = pageTop(layout, index) + ((top + bottom) / 2) * pageHeight(layout, index);
     const inWindow = (line - this.place.top()) / height;
-    if (!(inWindow > 0.25 && inWindow < 0.75)) {
-      this.place.scrollTo(line - height / 2);
-    }
+    const isNear = inWindow > 0.25 && inWindow < 0.75;
+    // Also without a move: the current page may be the one beside.
+    this.place.scrollTo(isNear ? this.place.top() : line - height / 2, index);
     this.settle();
-  }
-
-  private scrollAside(scroller: HTMLElement): void {
-    const host = [...this.hosts].find(([, index]) => index === this.hitPage)?.[0];
-    this.side.apply(scroller, host);
   }
 
   /** Goes where a link says, or to the start of its page when that is not known. */

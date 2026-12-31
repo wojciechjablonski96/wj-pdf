@@ -554,6 +554,27 @@ describe('Place, with more pages in a band', () => {
     expect(reader.scrollTop).toBe(1600 + SPACE + SPACE + 1400);
   });
 
+  it('is at the page of what was looked for, while its band is the first in the window', () => {
+    const reader = spreads(21);
+    reader.place.scrollTo(STEP + 300, 2);
+    reader.render();
+    expect(reader.scrollTop).toBe(STEP + 300);
+    expect(reader.place.page()).toBe(3);
+    // It is in the window, but another band is before it.
+    reader.place.scrollTo(STEP + 300, 4);
+    expect(reader.place.page()).toBe(3);
+    reader.place.scrollTo(STEP + 400, 4);
+    reader.render();
+    expect(reader.place.page()).toBe(3);
+    reader.scrollTo(STEP + 300);
+    // In the same place, in the page beside, which is lower.
+    reader.place.scrollTo(STEP + 300, 1);
+    reader.render();
+    expect(reader.scrollTop).toBe(STEP + 300);
+    expect(reader.place.page()).toBe(2);
+    expect(reader.place.position()).toBeCloseTo(300 / 600, 1);
+  });
+
   it('does not go to the next page when that one is alone again', () => {
     const reader = spreads(21);
     reader.goTo(2);

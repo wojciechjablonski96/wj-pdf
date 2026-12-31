@@ -1,3 +1,4 @@
+import type { WjPdfScroll, WjPdfSpread } from './bands';
 import type { WjPdfCommands } from './commands';
 import type { WjPdfZoom } from './engine';
 import type { WjPdfPointerTool } from './hand-tool';
@@ -16,6 +17,10 @@ export interface WjPdfDefaults {
    * viewer is made, and not again.
    */
   readonly zoom?: WjPdfZoom;
+  /** How the pages follow each other at the start, `vertical` when it is absent. It is read as `zoom`. */
+  readonly scroll?: WjPdfScroll;
+  /** Which pages are side by side at the start, `none` when it is absent. It is read as `zoom`. */
+  readonly spread?: WjPdfSpread;
   /** The tool of the pointer at the start, `text` when it is absent. It is read as `zoom`. */
   readonly pointerTool?: WjPdfPointerTool;
   /** The colours of the pages, those of the file when it is absent. */

@@ -3,10 +3,13 @@ import {
   bandOf,
   clampScale,
   columnLayout,
+  bandWidth,
   documentHeight,
   mountedPages,
   pageCount,
   pageFitScale,
+  pageLeft,
+  pagesInWindow,
   pageHeight,
   pageTop,
   pageWidthScale,
@@ -96,11 +99,36 @@ describe('layout', () => {
       expect([1, 2].map((index) => pageHeight(layout, index))).toEqual([600, 800]);
     });
 
+    it('puts the pages of a band one after the other', () => {
+      const lefts = (between: number) => {
+        const spaced = bandLayout(layout.sizes, 0.5, [0, 1, 3], between);
+        return {
+          pages: [0, 1, 2, 3, 4].map((index) => pageLeft(spaced, index)),
+          bands: [0, 1, 2].map((band) => bandWidth(spaced, band)),
+        };
+      };
+      expect(lefts(0)).toEqual({ pages: [0, 0, 400, 0, 300], bands: [300, 700, 700] });
+      expect(lefts(16)).toEqual({ pages: [0, 0, 416, 0, 316], bands: [300, 716, 716] });
+    });
+
+    it('tells the pages in the window', () => {
+      expect(pagesInWindow(layout, 0, 700)).toEqual({ first: 0, end: 1 });
+      expect(pagesInWindow(layout, 0, 900)).toEqual({ first: 0, end: 3 });
+      expect(pagesInWindow(layout, 1700, 400)).toEqual({ first: 3, end: 5 });
+      expect(pagesInWindow(layout, 0, 0)).toEqual({ first: 0, end: 0 });
+    });
+
     it('mounts whole bands', () => {
       expect(mountedPages(layout, 0, 700)).toEqual({ first: 0, end: 3 });
       expect(mountedPages(layout, 0, 900)).toEqual({ first: 0, end: 5 });
       expect(mountedPages(layout, 1700, 400)).toEqual({ first: 1, end: 5 });
     });
+  });
+
+  it('has the width of a page in a band of one', () => {
+    const layout = columnLayout(pages(2, LANDSCAPE), 2);
+    expect(layout.between).toBeNull();
+    expect([bandWidth(layout, 1), pageLeft(layout, 1)]).toEqual([1600, 0]);
   });
 
   it('mounts nothing in a window without height', () => {

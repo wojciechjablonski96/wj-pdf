@@ -6,7 +6,11 @@ import {
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
-/** Buttons made with the public members of the viewer only. */
+/**
+ * Buttons made with the public members of the viewer only. Those that can do nothing now have
+ * `aria-disabled`, not `disabled`: the browser would take the focus away from who has just pressed them
+ * with the keyboard.
+ */
 @Component({
   selector: 'example-own-toolbar',
   imports: [PercentPipe, WjPdfViewer],
@@ -17,14 +21,6 @@ export class OwnToolbar {
   protected readonly zoom = signal<WjPdfZoom>('page-width');
   protected readonly rotation = signal<WjPdfRotation>(0);
   protected readonly message = signal('');
-
-  /**
-   * The buttons at the ends have `aria-disabled`, not `disabled`: the browser would take the focus away
-   * from who has just pressed them with the keyboard.
-   */
-  protected go(page: number, pageCount: number): void {
-    if (page >= 1 && page <= pageCount) this.page.set(page);
-  }
 
   protected turn(): void {
     this.rotation.update((rotation) => ((rotation + 90) % 360) as WjPdfRotation);

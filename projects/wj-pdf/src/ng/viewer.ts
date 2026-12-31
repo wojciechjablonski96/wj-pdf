@@ -18,6 +18,7 @@ import {
   type Signal,
 } from '@angular/core';
 
+import type { WjPdfScroll, WjPdfSpread } from '../core/bands';
 import type { LoaderConfig } from '../core/config';
 import {
   Engine,
@@ -83,6 +84,13 @@ export class WjPdfViewer {
   readonly page = model(1);
   /** The zoom, which the reader changes with Ctrl and the wheel. Bind it both ways to have zoom controls. */
   readonly zoom = model<WjPdfZoom>(this.defaults().zoom ?? 'page-width');
+  /** How the pages follow each other: one under the other, or in a grid with as many side by side as fit. */
+  readonly scroll = model<WjPdfScroll>(this.defaults().scroll ?? 'vertical');
+  /**
+   * Whether the pages are in pairs, as in an open book, and which ones are on the left: `odd` has pages 1
+   * and 2 together, `even` leaves page 1 alone, as a cover. It counts only when `scroll` is `vertical`.
+   */
+  readonly spread = model<WjPdfSpread>(this.defaults().spread ?? 'none');
   /** Turns every page, clockwise, on top of the rotation written in the file. The toolbar changes it. */
   readonly rotation = model<WjPdfRotation>(0);
   /** Whether Ctrl and the wheel, or a pinch on a touchpad, zoom the document and not the whole app. */
@@ -176,6 +184,9 @@ export class WjPdfViewer {
    * a document.
    */
   readonly place: Signal<WjPdfPlace | null> = this.engine.readerPlace;
+  /** Whether there is a page after those that are side by side: see `goToNext()`. */
+  readonly hasNext: Signal<boolean> = this.engine.hasNext;
+  readonly hasPrevious: Signal<boolean> = this.engine.hasPrevious;
   /** Whether there is a place to go back to: see `back()`. */
   readonly canGoBack: Signal<boolean> = this.engine.canGoBack;
   /** A download is on its way: the file is given to the reader when all of it has arrived. */
@@ -222,6 +233,8 @@ export class WjPdfViewer {
         password: this.password(),
         page: this.page(),
         zoom: this.zoom(),
+        scroll: this.scroll(),
+        spread: this.spread(),
         rotation: this.rotation(),
         wheelZoom: this.wheelZoom(),
         textLinks: this.textLinks() ?? this.defaults().textLinks ?? false,
@@ -251,6 +264,19 @@ export class WjPdfViewer {
    */
   goTo(page: number, position?: number, options?: WjPdfGoToOptions): void {
     this.engine.goTo(page, position, options);
+  }
+
+  /**
+   * Goes to the next page, or to the next pair or line when there are pages side by side. Whether it went
+   * there.
+   */
+  goToNext(): boolean {
+    return this.engine.goToNext();
+  }
+
+  /** As `goToNext()`, the other way. */
+  goToPrevious(): boolean {
+    return this.engine.goToPrevious();
   }
 
   /**

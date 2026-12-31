@@ -30,7 +30,17 @@ Node 24 on the development machine, a layout by rows against the one of today. M
 
 A layout by bands takes up to four times the one of today, and still less than 0.3 ms with 5,000 pages, where a frame is 16.7 ms. It is computed at a change of zoom, of size or of turn, and also at a change of page with the zoom `page-fit` or the scroll `page`: never at each scroll.
 
-Not measured: the pages in the DOM of the wrapped scroll at a very small zoom, the end of a gesture of the wheel (L9), what a browser does with a whole screen inside another (L12), and the presentation on Android. Each is tried at the start of its pull request.
+Measured with the second pull request, in Chromium: a document of 2,000 pages of 298 by 420 points in the wrapped scroll, in a window of 1,280 by 900 pixels, with a scroll of 60 pixels at each frame.
+
+| Layout            | Pages in the DOM | A frame, 95th percentile |
+| :---------------- | ---------------: | -----------------------: |
+| Vertical, 100 %   |                3 |                  17.9 ms |
+| Wrapped, 25 %     |               70 |                  17.7 ms |
+| Wrapped, 10 %     |              286 |     24 ms, at most 40 ms |
+
+At 10 % all the pages are drawn after about three seconds.
+
+Not measured: the end of a gesture of the wheel (L9), what a browser does with a whole screen inside another (L12), and the presentation on Android. Each is tried at the start of its pull request.
 
 ## The API
 
@@ -75,7 +85,7 @@ The two methods are new against R21: with two pages side by side, `page + 1` can
 - A band is in the middle of the window, and begins at its left edge when it is wider, as a page today. The vertical layout of single pages keeps its CSS. In the other layouts the engine gives each page its distance from the left of the band, and the width of the band: `left: calc(max(0px, 50% - band / 2) + distance)`. A change of the width of the window needs no new layout, except in the wrapped scroll.
 - The pages of a band have their top edges on one line.
 - In the scroll `page`, a band that is lower than the window is in the middle of its height, by CSS: `top` is the same `max()`, on a content that is as high as the window at least.
-- In an app that is written from right to left, page 1 stays on the left: the direction of the interface says nothing of the document. The layouts with a distance set `direction: ltr` on the scroller. A style cannot give back the direction from before, so the engine reads that of the viewer, which is the parent, and gives it to each page with `dir`, for its messages and the notes.
+- In an app that is written from right to left, page 1 stays on the left: the direction of the interface says nothing of the document. The layouts with a distance set `direction: ltr` on the scroller, and the style sheet gives the pages theirs back with `:dir(rtl)`, which reads the `dir` of the app and not the style: for their messages and the notes.
 
 **L5. What the zooms mean.** `page-width` is that of page 1, or of twice its width where a spread counts (L3). `auto` is the same, at most 125 %. `page-fit` is the largest at which the band of the current page is whole. In the wrapped scroll the band depends on the zoom, and with pages of different sizes a zoom of the current page would move all the bands during a scroll: there `page-fit` follows page 1. With `page-width` the wrapped scroll looks like the vertical one, since one page fills the width: the documentation says so.
 
@@ -90,9 +100,9 @@ A page can be shorter than its neighbour, and the edge can be below its end. The
 - `scrolled({ top, left })` and `restore({ top, left })` take and give both; in the vertical scrolls `left` is given back as it came.
 - **Two marks are the same place** (`isAt`) when they have the same band and the same line, on each axis. The band counts because in the scroll `page` every band begins at the same line: without it, `back()` would lose the jumps from the top of a page to the top of another.
 
-**What goes to a place in the page** (a hit, a note, an entry of the outline, a link) says the page and the part first, and then how far from the edge it wants it. Today a hit gives a line in pixels, and the page is read back from it: with a spread, a hit on the right page would say the left one, and in the scroll `page` a line cannot name another band. `page` is the page of the hit.
+**What goes to a place in the page** (a hit, a note, an entry of the outline, a link) says the page and the part first, and then how far from the edge it wants it. Today a hit gives a line in pixels, and the page is read back from it: with a spread, a hit on the right page would say the left one, and in the scroll `page` a line cannot name another band. `page` is the page of the hit when its band is the first in the window; otherwise it is the page at the top, as today.
 
-**Sideways, in a band wider than the window.** Every move to a page brings its left edge into view when it is not seen; a hit or a note, its own part, whatever the width of its page. A new band in the scroll `page` begins at its left edge, or at that of the page that was asked for. In the horizontal scroll this is the work of the place, and `SideScroll` is off.
+**Sideways, in a band wider than the window.** Every move to a page beside another brings its left edge into view when it is not seen; a hit or a note, its own part, whatever the width of its page. The edge counts as seen in the left half of the window, or when the whole page is in the window: farther to the right, the reader sees above all the page before. A page that is alone in its band moves nothing while it is in the middle of the window, as today: who reads one page after the other at a large zoom keeps their column. After the page on the right of a pair, a cover alone would be out of the window: then its left edge is brought into view. A change of the scroll or of the spread is a move too, because another page can come on the left of the current one. A change of the zoom is not: it keeps the horizontal scroll, as today. A new band in the scroll `page` begins at its left edge, or at that of the page that was asked for. In the horizontal scroll this is the work of the place, and `SideScroll` is off.
 
 **L8. The scroll `page` has only one band in the height of the content.** The layout knows the current page, as the zoom `page-fit` does today. A scroll inside a band never leaves it, and its end is the end of the document only in the last band.
 
@@ -175,7 +185,7 @@ Who uses a screen reader, whose keys never reach the page, has three buttons at 
 ## Risks
 
 - **The centre of the engine changes.** So the first pull request has the bands with the vertical layout only. The contract tests and those of the engine pass without a change; in `layout.spec.ts`, `place.spec.ts` and `places.spec.ts` only the set-up changes, with the same numbers expected. The bench runs on it and on `main`, one after the other, and the 95th percentile of a frame stays within 1.1 times. R13 wants the bench on each change, so the later ones run it too, with the vertical scroll.
-- **Many pages in the DOM.** In the wrapped scroll at a zoom of 10 %, a window of 1,280 by 800 pixels has about 170 pages, a very large screen more than 1,000. The second pull request begins with a trial on 2,000 small pages. Only if the numbers ask for it, a remedy is chosen then; the text stays in any case, because screen readers and the search need it.
+- **Many pages in the DOM.** In the wrapped scroll at a zoom of 10 %, a window of 1,280 by 800 pixels has about 170 pages, a very large screen more than 1,000. The trial on 2,000 small pages (see what was measured) asks for no remedy: every page keeps its text, which screen readers and the search need.
 - **The time of a turn**, in `page` and in the presentation, is measured with the heavy document: the next band must be drawn before the reader asks for it, when they stay a second on a page.
 - **Safari** goes past the ends of a scroll and comes back: as today, a position past the end is the end, on both axes. The contract tests run in the three browsers.
 - **The whole screen in the tests.** If a browser of Playwright refuses it, its test checks that `present()` says `false` and nothing changes, and the rest is tested with a false whole screen in the unit tests.
@@ -189,16 +199,17 @@ Who uses a screen reader, whose keys never reach the page, has three buttons at 
 ## Pull requests
 
 1. **Bands in the engine**, vertical only (L1 and L6). `refactor:`, no change of the API.
-2. **The spreads, the wrapped scroll and one page at a time** (L3 to L10, the lists of L15), with the documentation, an example, and contract tests from outside for each row of R21.
-3. **The presentation** (L12 to L14, its entry of L15), its page in the documentation, contract tests.
-4. **The horizontal scroll** (L2, L11): the only one with a second axis, and nothing else needs it.
+2. **The spreads and the wrapped scroll** (L3 to L7, L10, the lists of L15, `goToNext()` and `goToPrevious()`), with the documentation, an example, and contract tests from outside for each row of R21.
+3. **One page at a time** (L8, L9), its value in the list of L15 and in the documentation.
+4. **The presentation** (L12 to L14, its entry of L15), its page in the documentation, contract tests.
+5. **The horizontal scroll** (L2, L11): the only one with a second axis, and nothing else needs it.
 
 ## Tests that decide
 
 - For each layout: go to page 40 and a half of it, change the zoom, the width of the window, the turn, and then each other layout: `viewer.place` is the same, within the rounding of the browser. The exception is the page shorter than its neighbour (L6).
 - In `page`: to the bottom of a tall page in the middle of the document, alone and in a spread, and `page` stays. A link from the top of a page to the top of another, then `back()`.
 - `[(page)]="3"` stays 3 with `spread="even"`, where 2 and 3 are together, and after a small scroll in that band; at 200 %, page 3 is what is seen.
-- A hit, a note and an entry of the outline are in the window in each layout, also on the right page of a spread larger than the window; `page` is theirs. A link, for the height.
+- A hit, a note and an entry of the outline are in the window in each layout, also on the right page of a spread larger than the window. A link, for the height.
 - Each row of the table of L9, with the events of the browser; a field and a note keep their keys, a link its `Enter`.
 - The presentation from the menu with `Enter`, then the space bar: it turns. Each row of the table of L13. The models have not changed, not even after `Ctrl` and the wheel. The place is the one from before. A click on a link follows the link.
 - Print, and the copy of the whole document, give the same in each layout.

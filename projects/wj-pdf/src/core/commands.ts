@@ -18,6 +18,8 @@ export interface WjPdfCommands {
   readonly zoom?: boolean;
   /** The two turns. On by default. */
   readonly rotation?: boolean;
+  /** The list of the scrolls and that of the pages side by side, in the menu. On by default. */
+  readonly layout?: boolean;
   /**
    * The hand that moves the document with the mouse, in the menu. It is not shown where there are only
    * fingers, which already move it. On by default.
@@ -49,6 +51,7 @@ const DEFAULTS: ShownCommands = {
   back: true,
   zoom: true,
   rotation: true,
+  layout: true,
   pointerTool: true,
   notes: false,
   fullscreen: true,
@@ -71,6 +74,7 @@ export function shownCommands(
     back: isShown('back'),
     zoom: isShown('zoom'),
     rotation: isShown('rotation'),
+    layout: isShown('layout'),
     pointerTool: isShown('pointerTool'),
     notes: isShown('notes'),
     fullscreen: isShown('fullscreen'),

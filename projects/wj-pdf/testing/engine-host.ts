@@ -40,6 +40,8 @@ export class EngineHost {
     password: null,
     page: 1,
     zoom: 1,
+    scroll: 'vertical',
+    spread: 'none',
     rotation: 0,
     wheelZoom: true,
     textLinks: false,
@@ -161,6 +163,7 @@ export class EngineHost {
       return false;
     }
     this.rendered = { height, pages };
+    this.scroller.classList.toggle('wj-pdf-side-by-side', this.engine.isSideBySide());
     this.content.className = `wj-pdf-content wj-pdf-turned-${this.engine.rotation()}`;
     this.content.style.height = `${height}px`;
     this.content.style.setProperty('--wj-pdf-zoom', String(this.engine.effectiveZoom()));
@@ -168,6 +171,7 @@ export class EngineHost {
     for (const page of pages) {
       const { style } = this.hosts.get(page.index)?.element ?? this.addHost(page.index);
       style.top = `${page.top}px`;
+      style.left = page.left ?? '';
       style.width = `${page.width}px`;
       style.height = `${page.height}px`;
     }

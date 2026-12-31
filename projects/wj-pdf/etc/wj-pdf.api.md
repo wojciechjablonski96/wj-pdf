@@ -47,6 +47,7 @@ export interface WjPdfCommands {
     readonly back?: boolean;
     readonly download?: boolean;
     readonly fullscreen?: boolean;
+    readonly layout?: boolean;
     readonly notes?: boolean;
     readonly openFile?: boolean;
     readonly page?: boolean;
@@ -73,6 +74,8 @@ export interface WjPdfDefaults {
     readonly pageColors?: WjPdfPageColors | null;
     readonly pointerTool?: WjPdfPointerTool;
     readonly printOptions?: WjPdfPrintOptions;
+    readonly scroll?: WjPdfScroll;
+    readonly spread?: WjPdfSpread;
     readonly textLinks?: boolean;
     readonly zoom?: WjPdfZoom;
 }
@@ -563,6 +566,9 @@ export interface WjPdfRequest {
 export type WjPdfRotation = 0 | 90 | 180 | 270;
 
 // @public
+export type WjPdfScroll = 'vertical' | 'wrapped';
+
+// @public
 export interface WjPdfSearch {
     readonly current: Signal<number | null>;
     readonly highlightAll: WritableSignal<boolean>;
@@ -637,6 +643,9 @@ export interface WjPdfSignature {
 // @public (undocumented)
 export type WjPdfSource = string | URL | Uint8Array | WjPdfRequest;
 
+// @public
+export type WjPdfSpread = 'none' | 'odd' | 'even';
+
 // @public (undocumented)
 export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 
@@ -701,6 +710,8 @@ export interface WjPdfTexts {
     readonly drawSignature: string;
     // (undocumented)
     readonly enterFullscreen: string;
+    // (undocumented)
+    readonly evenSpread: string;
     // (undocumented)
     readonly exitFullscreen: string;
     // (undocumented)
@@ -788,6 +799,8 @@ export interface WjPdfTexts {
     readonly noOutline: string;
     // (undocumented)
     readonly noResults: string;
+    // (undocumented)
+    readonly noSpread: string;
     readonly notDrawn: string;
     readonly noteColor: string;
     readonly noteComment: string;
@@ -808,6 +821,7 @@ export interface WjPdfTexts {
     readonly noteTools: string;
     readonly notHighlighted: string;
     readonly notWritten: string;
+    readonly oddSpread: string;
     // (undocumented)
     readonly openFile: string;
     readonly otherColor: string;
@@ -857,6 +871,7 @@ export interface WjPdfTexts {
     readonly rotateClockwise: string;
     // (undocumented)
     readonly rotateCounterclockwise: string;
+    readonly scroll: string;
     readonly search: string;
     readonly searchCount: (current: string, count: string) => string;
     readonly searchField: string;
@@ -890,6 +905,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly smallerNote: string;
     // (undocumented)
+    readonly spread: string;
+    // (undocumented)
     readonly textNote: string;
     // (undocumented)
     readonly textTool: string;
@@ -903,7 +920,10 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly undone: string;
     // (undocumented)
+    readonly verticalScroll: string;
+    // (undocumented)
     readonly wholeWord: string;
+    readonly wrappedScroll: string;
     // (undocumented)
     readonly written: string;
     readonly yellow: string;
@@ -1036,6 +1056,11 @@ export class WjPdfViewer {
     getAttachment(id: string): Promise<Uint8Array | null>;
     getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number, options?: WjPdfGoToOptions): void;
+    goToNext(): boolean;
+    goToPrevious(): boolean;
+    readonly hasNext: Signal<boolean>;
+    // (undocumented)
+    readonly hasPrevious: Signal<boolean>;
     readonly label: InputSignal<string | null>;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
     readonly notes: WjPdfNotes;
@@ -1059,9 +1084,11 @@ export class WjPdfViewer {
     readonly properties: Signal<WjPdfFileProperties | null>;
     resetFileLayers(): void;
     readonly rotation: ModelSignal<WjPdfRotation>;
+    readonly scroll: ModelSignal<WjPdfScroll>;
     readonly search: WjPdfSearch;
     selectAll(): void;
     setFileLayer(id: string, visible: boolean): void;
+    readonly spread: ModelSignal<WjPdfSpread>;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;
@@ -1087,6 +1114,16 @@ export class WjPdfViewer {
         };
         "zoom": {
             "alias": "zoom";
+            "required": false;
+            "isSignal": true;
+        };
+        "scroll": {
+            "alias": "scroll";
+            "required": false;
+            "isSignal": true;
+        };
+        "spread": {
+            "alias": "spread";
             "required": false;
             "isSignal": true;
         };
@@ -1128,6 +1165,8 @@ export class WjPdfViewer {
     }, {
         "page": "pageChange";
         "zoom": "zoomChange";
+        "scroll": "scrollChange";
+        "spread": "spreadChange";
         "rotation": "rotationChange";
         "pointerTool": "pointerToolChange";
         "loaded": "loaded";

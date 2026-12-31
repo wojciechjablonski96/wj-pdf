@@ -168,6 +168,17 @@ describe('Engine, showing a hit', () => {
     expect(host.told('pageChanged')).toEqual([5]);
   });
 
+  it('is seen in a grid whose zoom fits page 1, on a page that is higher than the window', async () => {
+    const file = new TextDecoder('latin1').decode(textPages([[], [['needle', at(40, 5)]]]));
+    const src = Uint8Array.from(file.replace('600 800', '600 080'), (byte) => byte.charCodeAt(0));
+    const host = await opened({ src, zoom: 'page-fit', scroll: 'wrapped' });
+    await searched(host);
+    await next(host);
+    const { y } = currentIn(host);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(WINDOW);
+  });
+
   it('brings it into the window from the side too', async () => {
     const host = await opened({ zoom: 4 });
     await searched(host);

@@ -15,7 +15,7 @@ test('the list opens each example, with its title', async ({ example, page }) =>
   // An address that does not exist goes to the list.
   await example.page.goto('#/nothing');
   const links = page.getByRole('link');
-  await expect(links).toHaveCount(12);
+  await expect(links).toHaveCount(13);
 
   for (const title of await links.allTextContents()) {
     await page.getByRole('link', { name: title }).click();
@@ -86,6 +86,26 @@ test('toolbar: opens a file of the reader, and says when it cannot', async ({ ex
   await choose('good.pdf', await readFile(join(file, '../sample.pdf')));
   await expect(page.getByRole('alert')).toHaveCount(0);
   await example.expectPage(COVER);
+});
+
+test('layout: a book, one page, and a grid', async ({ example, page }) => {
+  await example.open('layout');
+  await example.expectPage(COVER);
+  const left = async () => {
+    const boxes = await page.locator('.wj-pdf-page').all();
+    const places = await Promise.all(boxes.map((box) => box.boundingBox()));
+    return new Set(places.map((place) => Math.round(place?.x ?? 0))).size;
+  };
+  // The cover is in the middle, and the pages of a pair are on its sides.
+  await expect.poll(left).toBe(3);
+  await example.button('Next').click();
+  await example.expectPage(CONTENTS);
+  await example.button('One page').click();
+  await expect.poll(left).toBe(1);
+  await example.expectPage(CONTENTS);
+  await example.button('Grid').click();
+  await expect(example.button('Grid')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(left).toBeGreaterThan(3);
 });
 
 test('own toolbar: every button works', async ({ example, page }) => {

@@ -77,6 +77,15 @@
   position: relative;
 }
 
+/*
+ * With pages side by side, page 1 is on the left whatever the direction of the app: that says nothing of
+ * the document. The pages have it back, for their notes and messages. `:dir()` reads the `dir` of the
+ * HTML, which this rule does not change.
+ */
+.wj-pdf-side-by-side {
+  direction: ltr;
+}
+
 /* In the middle of the window, or from its left edge when it is wider. */
 .wj-pdf-page {
   position: absolute;
@@ -106,6 +115,16 @@
 /* Its ring is that of the window. */
 .wj-pdf-page:focus {
   outline: var(--page-edge);
+}
+
+/* The engine says where each one begins. */
+.wj-pdf-side-by-side .wj-pdf-page {
+  right: auto;
+  margin-inline: 0;
+}
+
+.wj-pdf-side-by-side:where(:dir(rtl)) .wj-pdf-page {
+  direction: rtl;
 }
 
 /* Paper, before its drawing. */

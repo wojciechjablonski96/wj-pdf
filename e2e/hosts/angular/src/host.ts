@@ -23,9 +23,11 @@ import {
   type WjPdfPointerTool,
   type WjPdfPrintOptions,
   type WjPdfRotation,
+  type WjPdfScroll,
   type WjPdfSidePanelTab,
   type WjPdfSignature,
   type WjPdfSource,
+  type WjPdfSpread,
   type WjPdfZoom,
 } from '@wojciechjablonski/pdf-viewer-angular';
 
@@ -48,6 +50,8 @@ const DEFAULTS: Required<HostInputs> = {
   password: null,
   page: 1,
   zoom: 'page-width',
+  scroll: 'vertical',
+  spread: 'none',
   rotation: 0,
   wheelZoom: true,
   textLinks: null,
@@ -86,6 +90,8 @@ export class Host implements HostApi {
   protected readonly password = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly zoom = signal<WjPdfZoom>('page-width');
+  protected readonly scroll = signal<WjPdfScroll>('vertical');
+  protected readonly spread = signal<WjPdfSpread>('none');
   protected readonly rotation = signal<WjPdfRotation>(0);
   protected readonly wheelZoom = signal(true);
   protected readonly textLinks = signal<boolean | undefined>(undefined);
@@ -135,13 +141,15 @@ export class Host implements HostApi {
   set(inputs: HostInputs): void {
     const { password, page, zoom, rotation, wheelZoom, textLinks, printOptions, thumbnails } =
       inputs;
-    const { pointerTool, pageColors } = inputs;
+    const { pointerTool, pageColors, scroll, spread } = inputs;
     void this.setSource(inputs);
     this.setToolbar(inputs);
     this.setPanel(inputs);
     if (password !== undefined) this.password.set(password);
     if (page !== undefined) this.page.set(page);
     if (zoom !== undefined) this.zoom.set(zoom);
+    if (scroll !== undefined) this.scroll.set(scroll);
+    if (spread !== undefined) this.spread.set(spread);
     if (rotation !== undefined) this.rotation.set(rotation);
     if (wheelZoom !== undefined) this.wheelZoom.set(wheelZoom);
     if (textLinks !== undefined) this.textLinks.set(textLinks ?? undefined);
@@ -162,6 +170,8 @@ export class Host implements HostApi {
     return {
       page: this.page(),
       zoom: this.zoom(),
+      scroll: this.scroll(),
+      spread: this.spread(),
       rotation: this.rotation(),
       pointerTool: this.pointerTool(),
       status: viewer?.status() ?? 'idle',
@@ -172,6 +182,8 @@ export class Host implements HostApi {
       effectiveZoom: viewer?.effectiveZoom() ?? 1,
       place: viewer?.place() ?? null,
       canGoBack: viewer?.canGoBack() ?? false,
+      hasNext: viewer?.hasNext() ?? false,
+      hasPrevious: viewer?.hasPrevious() ?? false,
       downloading: viewer?.downloading() ?? false,
       printing: viewer?.printing() ?? null,
       focused: viewer?.focused() ?? false,
@@ -206,6 +218,14 @@ export class Host implements HostApi {
 
   back(): boolean {
     return this.viewer()?.back() ?? false;
+  }
+
+  goToNext(): boolean {
+    return this.viewer()?.goToNext() ?? false;
+  }
+
+  goToPrevious(): boolean {
+    return this.viewer()?.goToPrevious() ?? false;
   }
 
   selectAll(): void {

@@ -255,7 +255,7 @@
           <button
             class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
             type="button"
-            [attr.aria-disabled]="!rules.canGoBack()"
+            [attr.aria-disabled]="!rules.canGoToFirst()"
             (click)="closeAfter(rules.goToFirst())"
           >
             <wj-pdf-icon name="first" />{{ texts().firstPage }}
@@ -263,7 +263,7 @@
           <button
             class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
             type="button"
-            [attr.aria-disabled]="!rules.canGoOn()"
+            [attr.aria-disabled]="!rules.canGoToLast()"
             (click)="closeAfter(rules.goToLast())"
           >
             <wj-pdf-icon name="last" />{{ texts().lastPage }}
@@ -289,6 +289,44 @@
           >
             <wj-pdf-icon name="counterclockwise" />{{ texts().rotateCounterclockwise }}
           </button>
+        }
+        @if (shown().layout) {
+          <label class="wj-pdf-toolbar-choice">
+            <wj-pdf-icon name="scroll" />{{ texts().scroll }}
+            <select
+              #scrolls
+              class="wj-pdf-toolbar-list"
+              [attr.aria-label]="texts().scroll"
+              (change)="rules.takeScroll(scrolls.value)"
+            >
+              <option value="vertical" [selected]="rules.scroll() === 'vertical'">
+                {{ texts().verticalScroll }}
+              </option>
+              <option value="wrapped" [selected]="rules.scroll() === 'wrapped'">
+                {{ texts().wrappedScroll }}
+              </option>
+            </select>
+          </label>
+          <label class="wj-pdf-toolbar-choice">
+            <wj-pdf-icon name="spread" />{{ texts().spread }}
+            <select
+              #spreads
+              class="wj-pdf-toolbar-list"
+              [attr.aria-label]="texts().spread"
+              [disabled]="!rules.canSpread()"
+              (change)="rules.takeSpread(spreads.value)"
+            >
+              <option value="none" [selected]="rules.spread() === 'none'">
+                {{ texts().noSpread }}
+              </option>
+              <option value="odd" [selected]="rules.spread() === 'odd'">
+                {{ texts().oddSpread }}
+              </option>
+              <option value="even" [selected]="rules.spread() === 'even'">
+                {{ texts().evenSpread }}
+              </option>
+            </select>
+          </label>
         }
         @if (shown().pointerTool) {
           <button

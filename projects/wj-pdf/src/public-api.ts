@@ -1,3 +1,4 @@
+export type { WjPdfScroll, WjPdfSpread } from './core/bands';
 export type { WjPdfCommands } from './core/commands';
 export type { WjPdfConfig, WjPdfDefaults } from './core/config';
 export type {
