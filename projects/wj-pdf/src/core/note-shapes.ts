@@ -188,5 +188,5 @@ export function movedBy(
     return { x: rounded(note.x + across), y: rounded(note.y + upwards) };
   }
   const moved = (value: number, at: number) => rounded(value + (at % 2 ? upwards : across));
-  return { lines: note.lines.map((line) => line.map(moved)) };
+  return { lines: note.lines.map((line) => line.map((value, at) => moved(value, at))) };
 }

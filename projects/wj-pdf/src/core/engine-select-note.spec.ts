@@ -100,6 +100,25 @@ describe('a click', () => {
     expect(frame(host)!.getAttribute('role')).toBe('group');
   });
 
+  it('leaves the place clicked in the text, which Safari forgets with the focus', async () => {
+    const host = await opened([highlight('a')]);
+    const words = host.scroller.appendChild(document.createTextNode('some words'));
+    const selection = document.getSelection()!;
+    selection.collapse(words, 4);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === frame(host)) {
+        selection.removeAllRanges();
+      }
+    });
+    click(host, 320, 210);
+    expect(focus.mock.contexts).toContain(frame(host));
+    focus.mockRestore();
+    expect(host.engine.notes.selected()).toBe('a');
+    expect([selection.anchorNode, selection.anchorOffset]).toEqual([words, 4]);
+  });
+
   it('on a link is of the link', async () => {
     const host = await opened([picture('a')]);
     const layer = host.host(1)!.appendChild(document.createElement('div'));

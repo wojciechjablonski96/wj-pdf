@@ -18,6 +18,20 @@ export interface NoteInput {
   };
 }
 
+/**
+ * Gives the focus to a note, and leaves the place that the reader has clicked in the text: Safari forgets
+ * it, and then `Shift` with a click has nowhere to select from.
+ */
+function focusOn(view: NotesView): void {
+  const selection = document.getSelection();
+  const node = selection?.anchorNode;
+  const offset = selection?.anchorOffset;
+  view.focus();
+  if (node && !selection.anchorNode) {
+    selection.collapse(node, offset);
+  }
+}
+
 /** Selects the note that the reader clicks, and undoes with the keys. Returns what stops it. */
 export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput): () => void {
   const stop = new AbortController();
@@ -41,8 +55,8 @@ export function followNotes(scroller: HTMLElement, { views, notes }: NoteInput):
     const view = place && views.get(place.page);
     const id = view ? view.noteAt(place.x, place.y) : null;
     select(id);
-    if (id !== null) {
-      view?.focus();
+    if (view && id !== null) {
+      focusOn(view);
     }
   };
   const pressed = (event: KeyboardEvent) => {
