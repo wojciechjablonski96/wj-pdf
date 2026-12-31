@@ -38,11 +38,13 @@ The [plan](docs/wj-pdf-plan.md) says what comes next.
    When the public API changes, `npm run api:pdf` updates its report. When a guide or an example changes, run
    `npm run build:docs` and `npm run test:examples -- --project=chromium`.
 
-Four rules have no exception:
+Five rules have no exception:
 
 - The library depends only on Angular (`core`, `common`), `pdfjs-dist` and `tslib`.
 - `projects/wj-pdf/src/core/` imports no framework, except in `signals.ts`: React and Vue will use it too.
 - No code or text comes from another viewer, and nothing from the viewer that pdf.js ships.
+- Sizes are in `rem`, so that the viewer grows with the letters of the reader. `px` is only for thin lines, such as
+  borders and shadows, and for what is measured on the page of the PDF. Stylelint checks it.
 - What the mouse does, the keyboard does too. Drawing a line is the one thing that needs a pointer.
 
 ## Open the pull request
