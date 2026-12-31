@@ -23,6 +23,8 @@ const QUAD = 8;
 export interface LinkOptions {
   /** The reader follows a link inside the document. */
   readonly follow: (target: Target) => void;
+  /** The name of a link to a page, from 1, when the file gives none. */
+  readonly linkToPage: (page: number) => string;
   /** Some links are missing. The page can be read without them. */
   readonly warn: (problem: string) => void;
   /** Whether the document is still the open one. */
@@ -111,11 +113,7 @@ export function showLinks(
     }
     const shown = links.filter(({ href, target }) => href !== null || target);
     if (!isRemoved && options.isOpen() && shown.length) {
-      layer = createLayer(shown, (target) => {
-        if (options.isOpen()) {
-          options.follow(target);
-        }
-      });
+      layer = createLayer(shown, options);
       host.append(layer);
     }
   };
@@ -208,15 +206,15 @@ function nameOf({ overlaidText, contentsObj }: Annotation): string {
   return shortText(overlaidText, MAX_NAME) || shortText(contentsObj?.str, MAX_NAME);
 }
 
-function createLayer(links: readonly Link[], follow: (target: Target) => void): HTMLElement {
+function createLayer(links: readonly Link[], options: LinkOptions): HTMLElement {
   const layer = document.createElement('div');
   layer.className = LINKS_CLASS;
-  layer.append(...links.map((link) => createLink(link, follow)));
+  layer.append(...links.map((link) => createLink(link, options)));
   return layer;
 }
 
 /** Only attributes are set, never HTML: the texts come from the file. */
-function createLink(link: Link, follow: (target: Target) => void): HTMLElement {
+function createLink(link: Link, options: LinkOptions): HTMLElement {
   const { box, areas, href, target } = link;
   const element = document.createElement('a');
   element.draggable = false;
@@ -224,11 +222,13 @@ function createLink(link: Link, follow: (target: Target) => void): HTMLElement {
   if (target) {
     const page = target.index + 1;
     element.href = `#page=${page}`;
-    element.ariaLabel = link.name || String(page);
+    element.ariaLabel = link.name || options.linkToPage(page);
     // Never in a new tab, where the app would start again from its first page.
     element.addEventListener('click', (event) => {
       event.preventDefault();
-      follow(target);
+      if (options.isOpen()) {
+        options.follow(target);
+      }
     });
     element.addEventListener('auxclick', (event) => {
       if (event.button === 1) {

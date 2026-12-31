@@ -1,55 +1,95 @@
+import type { PageHosts } from './selected-pages';
+
 /**
- * Gives the focus to the scroller when what had it leaves the DOM with its page. The browser gives it
- * to the `body`, where the keys scroll nothing (D15).
+ * Gives the focus to the scroller when what had it leaves the DOM with its page or its row: the browser
+ * gives it to the `body`, where the keys scroll nothing (D15). And to the page where a link leads. It
+ * never scrolls.
  */
 export class FocusKeeper {
   /** What has the focus in a page. */
   private focused: Element | null = null;
+  /** The page, from 0, that gets the focus as soon as it is in the DOM. */
+  private expected: number | null = null;
+  /**
+   * What has a `tabindex` of ours. Only while it has the focus: a page with one from the start would
+   * have the focus at each click on its text, and lose it when it leaves. Without one, some browsers
+   * let `Tab` stop on what scrolls when it has nothing else to stop on.
+   */
+  private helped: HTMLElement | null = null;
   private readonly stop = new AbortController();
-  /** The scroller has a `tabindex` of ours. */
-  private isHelped = false;
 
-  constructor(private readonly scroller: HTMLElement) {
+  constructor(
+    private readonly scroller: HTMLElement,
+    /** The pages, if links lead to them. */
+    private readonly hosts: PageHosts = new Map(),
+  ) {
     const { signal } = this.stop;
     scroller.addEventListener('focusin', ({ target }) => this.received(target), { signal });
     scroller.addEventListener('focusout', () => this.lost(), { signal });
   }
 
-  /** Something may have left the DOM. */
+  /** The reader has followed a link in a page: the focus goes where they are now. */
+  give(index: number): void {
+    this.expected = index;
+    this.deliver();
+  }
+
+  /** The reader goes somewhere else. */
+  forget(): void {
+    this.expected = null;
+  }
+
+  /** Something may have come in the DOM, or left it. */
   check(): void {
-    if (!this.focused || this.focused.isConnected) {
-      return;
-    }
-    this.focused = null;
-    const { activeElement, body } = document;
-    if (!activeElement || activeElement === body) {
-      this.giveToScroller();
+    this.deliver();
+    if (this.focused && !this.focused.isConnected) {
+      this.focused = null;
+      if (isNowhere()) {
+        this.giveTo(this.scroller);
+      }
     }
   }
 
   destroy(): void {
     this.stop.abort();
     this.focused = null;
+    this.expected = null;
     this.endHelp();
   }
 
-  /**
-   * A `tabindex` lets it have the focus in any browser. Not for longer: without one, some browsers let
-   * `Tab` stop on what scrolls when it has nothing else to stop on, as a document without links.
-   */
-  private giveToScroller(): void {
-    if (!this.scroller.hasAttribute('tabindex')) {
-      this.scroller.tabIndex = -1;
-      this.isHelped = true;
+  private deliver(): void {
+    const host = [...this.hosts].find(([, index]) => index === this.expected)?.[0];
+    if (!host) {
+      return;
     }
-    this.scroller.focus({ preventScroll: true });
+    this.expected = null;
+    // The reader may be somewhere else by now.
+    if (isNowhere() || this.scroller.contains(this.active())) {
+      this.giveTo(host);
+    }
+  }
+
+  private giveTo(element: HTMLElement): void {
+    const before = this.helped;
+    if (!element.hasAttribute('tabindex')) {
+      element.tabIndex = -1;
+      this.helped = element;
+    }
+    element.focus({ preventScroll: true });
+    // Not before: it may have the focus until now.
+    if (before !== this.helped) {
+      before?.removeAttribute('tabindex');
+    }
   }
 
   private endHelp(): void {
-    if (this.isHelped) {
-      this.isHelped = false;
-      this.scroller.removeAttribute('tabindex');
-    }
+    this.helped?.removeAttribute('tabindex');
+    this.helped = null;
+  }
+
+  /** Not `:focus`, which matches nothing while the reader is in another window. */
+  private active(): Element | null {
+    return (this.scroller.getRootNode() as Document | ShadowRoot).activeElement;
   }
 
   private received(target: EventTarget | null): void {
@@ -60,15 +100,20 @@ export class FocusKeeper {
   private lost(): void {
     const { focused } = this;
     queueMicrotask(() => {
-      // Not `:focus`, which matches nothing while the reader is in another window.
-      const { activeElement } = this.scroller.getRootNode() as Document | ShadowRoot;
+      const active = this.active();
       // Still there, so the reader took the focus away.
-      if (focused?.isConnected && this.focused === focused && activeElement !== focused) {
+      if (focused?.isConnected && this.focused === focused && active !== focused) {
         this.focused = null;
+        this.expected = null;
       }
-      if (activeElement !== this.scroller) {
+      if (active !== this.helped) {
         this.endHelp();
       }
     });
   }
+}
+
+function isNowhere(): boolean {
+  const { activeElement, body } = document;
+  return !activeElement || activeElement === body;
 }

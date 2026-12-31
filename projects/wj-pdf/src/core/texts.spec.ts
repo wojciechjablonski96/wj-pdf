@@ -1,4 +1,4 @@
-import { resolveTexts, type WjPdfTexts } from './texts';
+import { resolveTexts, resolveViewerTexts, type WjPdfTexts } from './texts';
 import { WJ_PDF_IT } from './texts-it';
 
 describe('resolveTexts', () => {
@@ -6,6 +6,8 @@ describe('resolveTexts', () => {
     const texts = resolveTexts();
     expect(texts.nextPage).toBe('Next page');
     expect(texts.pageCount('1,200')).toBe('of 1,200');
+    expect(texts.documentPage('3', '1,200')).toBe('Page 3 of 1,200');
+    expect(texts.linkToPage('4')).toBe('Page 4');
   });
 
   it('replaces only what the app gives', () => {
@@ -23,6 +25,13 @@ describe('resolveTexts', () => {
     expect(resolveTexts(texts).page).toBe('Page');
   });
 
+  it('gives the viewer only its own', () => {
+    const texts = resolveViewerTexts({ document: 'Documento', nextPage: 'Avanti' });
+    expect(texts.document).toBe('Documento');
+    expect(texts.linkToPage('4')).toBe('Page 4');
+    expect(Object.keys(texts)).toEqual(['document', 'documentPage', 'linkToPage', 'pageNotShown']);
+  });
+
   it('has all the texts in Italian', () => {
     const english = resolveTexts();
     const same = (Object.keys(english) as (keyof WjPdfTexts)[]).filter(
@@ -32,5 +41,7 @@ describe('resolveTexts', () => {
     expect(same).toEqual(['zoom']);
     expect(Object.keys(WJ_PDF_IT).sort()).toEqual(Object.keys(english).sort());
     expect(WJ_PDF_IT.pageCount('120')).toBe('di 120');
+    expect(WJ_PDF_IT.documentPage('3', '120')).toBe('Pagina 3 di 120');
+    expect(WJ_PDF_IT.linkToPage('4')).toBe('Pagina 4');
   });
 });

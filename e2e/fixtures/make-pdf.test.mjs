@@ -6,6 +6,7 @@ import { FORBIDDEN_LINKS, SHOWN_LINKS } from './links-source.mjs';
 import { NEEDLES } from './search-source.mjs';
 import { ENTRIES } from './outline-source.mjs';
 import {
+  brokenPages,
   heavyPages,
   linkPages,
   mixedPages,
@@ -24,6 +25,14 @@ test('the mixed document has 500 pages of three sizes, and a link', async () => 
 
 test('the small document has 3 pages', async () => {
   assert.equal((await PDFDocument.load(await smallPages())).getPageCount(), 3);
+});
+
+test('the broken document has 3 pages, but not the second one', async () => {
+  const document = await PDFDocument.load(await brokenPages());
+  const pages = document.catalog.Pages().Kids();
+
+  assert.equal(pages.size(), 3);
+  assert.equal(document.context.lookup(pages.get(1)), undefined);
 });
 
 test('the document of links has the good and the bad ones on its first page, and a table of contents', async () => {

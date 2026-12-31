@@ -316,7 +316,8 @@ async function lookOf(page: Page) {
   const look = {
     background: await styleOf(bar(page), 'background-color'),
     text: await styleOf(bar(page), 'color'),
-    border: await styleOf(field(page), 'border-top-color'),
+    border: await styleOf(menu(page), 'border-top-color'),
+    fieldBorder: await styleOf(field(page), 'border-top-color'),
     hover: await styleOf(button(page, 'Next page'), 'background-color'),
     active,
     field: await styleOf(field(page), 'background-color'),
@@ -329,6 +330,7 @@ const LIGHT = {
   background: 'rgb(249, 249, 251)',
   text: 'rgb(27, 27, 31)',
   border: 'rgb(207, 207, 216)',
+  fieldBorder: 'rgb(133, 133, 143)',
   hover: 'rgba(0, 0, 0, 0.06)',
   active: 'rgb(219, 227, 246)',
   field: 'rgb(255, 255, 255)',
@@ -342,6 +344,7 @@ test('the look of the toolbar follows the app', async ({ page, viewer }) => {
     background: 'rgb(43, 42, 51)',
     text: 'rgb(236, 236, 241)',
     border: 'rgb(74, 74, 85)',
+    fieldBorder: 'rgb(130, 130, 142)',
     hover: 'rgba(255, 255, 255, 0.09)',
     active: 'rgb(58, 70, 104)',
     field: 'rgb(31, 31, 38)',
@@ -354,12 +357,14 @@ test('the look of the toolbar follows the app', async ({ page, viewer }) => {
       --wj-pdf-toolbar-hover-background: rgb(4 0 0);
       --wj-pdf-toolbar-active-background: rgb(5 0 0);
       --wj-pdf-toolbar-field-background: rgb(6 0 0);
+      --wj-pdf-toolbar-field-border-color: rgb(7 0 0);
     }`,
   });
   expect(await lookOf(page)).toEqual({
     background: 'rgb(1, 0, 0)',
     text: 'rgb(2, 0, 0)',
     border: 'rgb(3, 0, 0)',
+    fieldBorder: 'rgb(7, 0, 0)',
     hover: 'rgb(4, 0, 0)',
     active: 'rgb(5, 0, 0)',
     field: 'rgb(6, 0, 0)',
@@ -375,6 +380,7 @@ test('the toolbar has the Material theme', async ({ page, viewer }) => {
     background: 'rgb(40, 0, 0)',
     text: 'rgb(50, 0, 0)',
     border: 'rgb(20, 0, 0)',
+    fieldBorder: 'rgb(30, 0, 0)',
     active: 'rgb(60, 0, 0)',
     field: 'rgba(0, 0, 0, 0)',
   });

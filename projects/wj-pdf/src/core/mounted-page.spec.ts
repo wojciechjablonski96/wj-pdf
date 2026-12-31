@@ -18,6 +18,7 @@ const textFailed = vi.fn<(cause: unknown) => void>();
 const follow = vi.fn();
 const linksWarn = vi.fn<(problem: string) => void>();
 const linksRemoved = vi.fn();
+const notShown = vi.fn<(isNotShown: boolean) => void>();
 const sized = vi.fn();
 const unmounts: (() => void)[] = [];
 
@@ -60,6 +61,7 @@ afterEach(() => {
   follow.mockReset();
   linksWarn.mockReset();
   linksRemoved.mockReset();
+  notShown.mockReset();
   sized.mockReset();
   vi.restoreAllMocks();
 });
@@ -78,6 +80,8 @@ function mount(options: Partial<MountOptions> = {}, index = 0): () => void {
     follow,
     linksWarn,
     linksRemoved,
+    linkToPage: String,
+    notShown,
     ...options,
   });
   unmounts.push(unmount);
@@ -606,6 +610,44 @@ describe('mountPage, a page that waits', () => {
     // The failure is told only once, but the page waits no more.
     await vi.waitFor(() => expect(isWaiting()).toBe(false));
     expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('says that it is not shown, until a new try', async () => {
+    const render = await brokenPage();
+    mount();
+    // `false` first: the page may have failed before, and be mounted again.
+    await vi.waitFor(() => expect(notShown.mock.calls).toEqual([[false], [true]]));
+    scale.set(2);
+    tellChange();
+    expect(notShown.mock.calls).toEqual([[false], [true], [false]]);
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(notShown).toHaveBeenLastCalledWith(true));
+    move(false);
+    expect(notShown).toHaveBeenLastCalledWith(false);
+  });
+
+  it('is still shown when only a new drawing fails', async () => {
+    mount();
+    await drawn(793);
+    const page = await pdf.getPage(1);
+    vi.spyOn(page, 'render').mockImplementation(() => {
+      throw new Error('no drawing');
+    });
+    scale.set(2);
+    tellChange();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(notShown.mock.calls).toEqual([[false]]);
+  });
+
+  it('says nothing of it for a closed document, nor when it is unmounted', async () => {
+    const answer = heldPage();
+    const unmount = mount();
+    await vi.waitFor(() => expect(notShown.mock.calls).toEqual([[false]]));
+    isOpen = false;
+    answer.reject(new Error('closed'));
+    await pause(0);
+    unmount();
+    expect(notShown.mock.calls).toEqual([[false]]);
   });
 
   it('waits only while it is near', async () => {

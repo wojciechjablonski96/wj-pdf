@@ -1,0 +1,57 @@
+import { LINKS_CLASS } from './links';
+import type { PageHosts } from './selected-pages';
+
+/** In milliseconds: longer than a browser takes to move the focus after the key. */
+const MOVED = 100;
+
+/**
+ * From the scroller, or from a page, `Tab` goes to the first link that is in the window or after it: the
+ * links above are out of the order for that one key. From a link the browser decides (D15). Returns what
+ * stops it.
+ */
+export function followTab(scroller: HTMLElement, hosts: PageHosts): () => void {
+  let restore: () => void = () => undefined;
+
+  const skipAbove = () => {
+    const { top } = scroller.getBoundingClientRect();
+    const skipped = [...scroller.querySelectorAll<HTMLElement>(`.${LINKS_CLASS} > a`)].filter(
+      (link) => link.getBoundingClientRect().bottom <= top,
+    );
+    skipped.forEach((link) => (link.tabIndex = -1));
+    const moved = new AbortController();
+    restore = () => {
+      restore = () => undefined;
+      moved.abort();
+      clearTimeout(timer);
+      skipped.forEach((link) => link.removeAttribute('tabindex'));
+    };
+    const timer = setTimeout(() => restore(), MOVED);
+    scroller.addEventListener('focusout', () => restore(), { signal: moved.signal });
+  };
+
+  const pressed = (event: KeyboardEvent) => {
+    const { target } = event;
+    const isPage = target instanceof HTMLElement && hosts.has(target);
+    if (!isPlainTab(event) || (target !== scroller && !isPage)) {
+      return;
+    }
+    restore();
+    if (isPage) {
+      // The reader may have scrolled back: the links before this page can be in the window.
+      scroller.focus({ preventScroll: true });
+    }
+    skipAbove();
+  };
+
+  scroller.addEventListener('keydown', pressed);
+  return () => {
+    scroller.removeEventListener('keydown', pressed);
+    restore();
+  };
+}
+
+/** `Tab` that nobody has taken. With Alt too: Safari on a Mac wants it to reach the links. */
+function isPlainTab(event: KeyboardEvent): boolean {
+  const { key, shiftKey, ctrlKey, metaKey, defaultPrevented } = event;
+  return key === 'Tab' && !(shiftKey || ctrlKey || metaKey || defaultPrevented);
+}

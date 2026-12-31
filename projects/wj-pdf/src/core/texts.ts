@@ -56,9 +56,32 @@ export interface WjPdfTexts {
   readonly outline: string;
   readonly noOutline: string;
   readonly outlineFailed: string;
+  /** The name of the document, when the app gives no `label`. */
+  readonly document: string;
+  /** The name of a page of the document, for screen readers. */
+  readonly documentPage: (page: string, count: string) => string;
+  /** The name of a link to a page, when the file gives none. */
+  readonly linkToPage: (page: string) => string;
+  /** In the place of a page that cannot be drawn. With an empty text there is nothing. */
+  readonly pageNotShown: string;
 }
 
-const ENGLISH: WjPdfTexts = {
+/** Those of the viewer itself. */
+export type ViewerTexts = Pick<
+  WjPdfTexts,
+  'document' | 'documentPage' | 'linkToPage' | 'pageNotShown'
+>;
+
+const VIEWER: ViewerTexts = {
+  document: 'PDF document',
+  documentPage: (page, count) => `Page ${page} of ${count}`,
+  linkToPage: (page) => `Page ${page}`,
+  pageNotShown: 'This page cannot be shown',
+};
+
+/** A function: an app with the viewer alone does not carry it. */
+const english = (): WjPdfTexts => ({
+  ...VIEWER,
   toolbar: 'PDF toolbar',
   previousPage: 'Previous page',
   nextPage: 'Next page',
@@ -99,15 +122,24 @@ const ENGLISH: WjPdfTexts = {
   outline: 'Outline',
   noOutline: 'This document has no outline',
   outlineFailed: 'The outline cannot be read',
-};
+});
 
 /**
  * The texts of the app, and in English those that it does not give, or that are of another type: a
  * file of translations has no functions, and an app may have nothing until it has arrived.
  */
 export function resolveTexts(texts?: Partial<WjPdfTexts> | null): WjPdfTexts {
+  return complete(english(), texts);
+}
+
+/** As `resolveTexts`, for the viewer alone. */
+export function resolveViewerTexts(texts?: Partial<WjPdfTexts> | null): ViewerTexts {
+  return complete(VIEWER, texts);
+}
+
+function complete<T extends Partial<WjPdfTexts>>(all: T, texts?: Partial<WjPdfTexts> | null): T {
   const given = Object.entries(texts ?? {}).filter(
-    ([name, text]) => typeof text === typeof ENGLISH[name as keyof WjPdfTexts],
+    ([name, text]) => typeof text === typeof all[name as keyof T],
   );
-  return { ...ENGLISH, ...Object.fromEntries(given) };
+  return { ...all, ...Object.fromEntries(given) };
 }

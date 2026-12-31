@@ -41,6 +41,7 @@ export class EngineHost {
     zoom: 1,
     rotation: 0,
     wheelZoom: true,
+    linkToPage: (page) => `Page ${page}`,
   };
   private readonly checks = new Set<Check>();
   private readonly hosts = new Map<number, Host>();
@@ -66,6 +67,7 @@ export class EngineHost {
       pageFailed: (event) => this.events.push(['pageFailed', event]),
     });
     this.scroller.className = 'wj-pdf-scroller';
+    this.scroller.tabIndex = 0;
     this.content.className = 'wj-pdf-content';
     this.scroller.append(this.content);
     this.resize(1000, 700);

@@ -263,27 +263,46 @@ describe('Engine, the focus', () => {
     await host.until(() => expect(host.host(1)).toBeUndefined());
   };
 
-  it('goes to the scroller when its page leaves, and does not scroll', async () => {
+  it('goes to the page where a link leads, and does not scroll', async () => {
     const host = await opened();
     focusLink(host);
     linkOf(host, 'A named place').click();
     await host.until(() => expect(host.host(1)).toBeUndefined());
-    expect(document.activeElement).toBe(host.scroller);
+    expect(document.activeElement).toBe(host.host(30));
     expect(Math.abs(host.scroller.scrollTop - topOf(30, 0.5))).toBeLessThan(2);
     // Only once: then the reader may take it away.
-    host.scroller.blur();
-    await leave(host);
-    host.engine.goTo(1);
+    host.host(30)!.blur();
     await settled(host);
+    host.engine.goTo(1);
+    await host.until(() => expect(host.host(30)).toBeUndefined());
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('stays while its page does', async () => {
+  it('goes to the page also when it is the same one', async () => {
     const host = await opened();
     focusLink(host);
     linkOf(host, 'Lower in this page').click();
     await settled(host);
+    expect(document.activeElement).toBe(host.host(1));
+  });
+
+  it('does not go to the page of a link when the app has gone to another', async () => {
+    const host = await opened();
+    focusLink(host);
+    const page = await pageOfLink(host);
+    const answer = heldPages(host);
+    linkOf(host, 'A named place').click();
+    host.engine.goTo(2);
+    answer.resolve(page);
+    await settled(host);
     expect(document.activeElement).toBe(linkOf(host, 'A named place'));
+  });
+
+  it('goes to the scroller when its page leaves without a link', async () => {
+    const host = await opened();
+    focusLink(host);
+    await leave(host);
+    expect(document.activeElement).toBe(host.scroller);
   });
 
   it('goes to the scroller when only the links leave', async () => {
@@ -329,33 +348,20 @@ describe('Engine, the focus', () => {
     await visitAnotherWindow();
     await leave(host);
     expect(document.activeElement).toBe(host.scroller);
-    await visitAnotherWindow();
-    expect(host.scroller.getAttribute('tabindex')).toBe('-1');
   });
 
-  it.each([
-    ['none', null, '-1'],
-    ['one of the app', '0', '0'],
-  ])('leaves the tabindex of the scroller as it was: %s', async (_, before, during) => {
+  it('leaves the links above the window with one Tab, while it is attached', async () => {
     const host = await opened();
-    const tabindex = () => host.scroller.getAttribute('tabindex');
-    if (before) {
-      host.scroller.setAttribute('tabindex', before);
-    }
-    focusLink(host);
-    await leave(host);
-    expect(document.activeElement).toBe(host.scroller);
-    expect(tabindex()).toBe(during);
-    host.scroller.blur();
-    await settled(host);
-    expect(tabindex()).toBe(before);
-
-    host.engine.goTo(1);
-    await host.until(() => expect(linksOf(host)).not.toHaveLength(0));
-    focusLink(host);
-    await leave(host);
-    host.unmount();
-    expect(tabindex()).toBe(before);
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      host.scroller.dispatchEvent(event);
+    };
+    host.scroller.scrollTop = 600;
+    host.scroller.focus();
+    press();
+    expect(linkOf(host, 'A named place').tabIndex).toBe(-1);
+    linkOf(host, 'A named place').focus();
+    expect(linkOf(host, 'A named place').tabIndex).toBe(0);
   });
 });
 

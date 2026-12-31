@@ -42,4 +42,8 @@ export const WJ_PDF_IT: WjPdfTexts = {
   outline: 'Indice',
   noOutline: 'Questo documento non ha un indice',
   outlineFailed: "L'indice non può essere letto",
+  document: 'Documento PDF',
+  documentPage: (page, count) => `Pagina ${page} di ${count}`,
+  linkToPage: (page) => `Pagina ${page}`,
+  pageNotShown: 'Questa pagina non può essere mostrata',
 };

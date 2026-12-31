@@ -45,6 +45,7 @@ import { dropSelection, followSelection } from './selection';
 import { SideScroll } from './side-scroll';
 import { batch, computed, signal, untracked, type Signal } from './signals';
 import { copyOf, isSameSource } from './source';
+import { followTab } from './tab-order';
 import { Thumbnails } from './thumbnails';
 import type { Watch } from './watch';
 import { wheelZoom } from './wheel-zoom';
@@ -82,6 +83,8 @@ export interface EngineInputs {
   readonly rotation: WjPdfRotation;
   /** Whether Ctrl and the wheel, or the pinch of a touchpad, zoom the document. */
   readonly wheelZoom: boolean;
+  /** The name of a link to a page, from 1, when the file gives none. */
+  readonly linkToPage: (page: number) => string;
 }
 
 /** What the component gives back to the app. */
@@ -110,6 +113,7 @@ const DRAWING_WAIT = 500;
 
 const NO_SIZES: readonly Size[] = [];
 const NO_LATE_SIZES: ReadonlyMap<number, Size> = new Map();
+const NONE_FAILED: ReadonlySet<number> = new Set();
 
 function isSameRange(a: PageRange, b: PageRange): boolean {
   return a.first === b.first && a.end === b.end;
@@ -145,6 +149,7 @@ export class Engine {
   private readonly exchange = new PageExchange();
   /** The pages that the selection of the reader keeps in the DOM, wherever the window is. */
   private readonly selected = signal(NO_PAGES);
+  private readonly failedPages = signal(NONE_FAILED);
   /** The hosts of the component, and their pages. */
   private readonly hosts = new Map<HTMLElement, number>();
   private readonly fileDownload = new Download();
@@ -168,6 +173,9 @@ export class Engine {
   private readonly document: Signal<PDFDocumentProxy | null> = computed(
     () => this.ready()?.document ?? null,
   );
+
+  /** The pages, from 0, that are an empty paper, and that nothing will fill. */
+  readonly pagesNotShown: Signal<ReadonlySet<number>> = this.failedPages;
 
   readonly status: Signal<WjPdfStatus> = computed(() => this.loader.state().status);
   readonly error: Signal<WjPdfError | null> = computed(() => {
@@ -317,7 +325,7 @@ export class Engine {
   attach(scroller: HTMLElement): () => void {
     return untracked(() => {
       const drawScale = new DrawScale();
-      const focus = new FocusKeeper(scroller);
+      const focus = new FocusKeeper(scroller, this.hosts);
       this.scroller = scroller;
       this.focus = focus;
       batch(() => {
@@ -329,6 +337,7 @@ export class Engine {
         this.followWindow(scroller),
         this.followWheel(scroller),
         this.followSelection(scroller),
+        followTab(scroller, this.hosts),
         ...this.startWatches(drawScale),
       ];
       let isAttached = true;
@@ -461,6 +470,7 @@ export class Engine {
     this.closeDocument();
     this.closeDocument = () => undefined;
     this.lateSizes.set(NO_LATE_SIZES);
+    this.failedPages.set(NONE_FAILED);
     // It would fall on the next document.
     this.selected.set(NO_PAGES);
     if (this.scroller) {
@@ -490,6 +500,7 @@ export class Engine {
     this.search.forgetMove();
     this.outline.forgetMove();
     this.side.forget();
+    this.focus?.forget();
   }
 
   private followLink(document: PDFDocumentProxy, target: Target, arrived?: () => void): void {
@@ -739,7 +750,9 @@ export class Engine {
           `The text of page ${index + 1} cannot be selected: ${String(withoutSecrets(cause))}`,
         ),
       textShown: (text) => this.marks.add(index, text),
-      follow: (target) => this.followLink(document, target),
+      notShown: (isNotShown) => this.keepNotShown(index, isNotShown),
+      follow: (target) => this.followLink(document, target, () => this.focus?.give(target.index)),
+      linkToPage: (page) => this.inputs?.linkToPage(page) ?? String(page),
       linksWarn: (problem) => this.config.warn?.(`Page ${index + 1}: ${problem}`),
       linksRemoved: () => this.focus?.check(),
     });
@@ -748,6 +761,16 @@ export class Engine {
   /** Whether a page, from 0, is in the DOM to be drawn. */
   private isRead(index: number): boolean {
     return isIn(untracked(this.range), index) && [...this.hosts.values()].includes(index);
+  }
+
+  private keepNotShown(index: number, isNotShown: boolean): void {
+    untracked(() => {
+      const failed = new Set(this.failedPages());
+      if (failed.has(index) !== isNotShown) {
+        failed[isNotShown ? 'add' : 'delete'](index);
+        this.failedPages.set(failed);
+      }
+    });
   }
 
   /** A new layout only when the size, as the file gives it, is not the one in use. */

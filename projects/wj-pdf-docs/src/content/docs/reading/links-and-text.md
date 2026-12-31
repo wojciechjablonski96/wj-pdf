@@ -13,7 +13,8 @@ longer than 8,192 characters.
 - **A shown link can still go anywhere.** Its text can name another site, it can cover the whole page, and its address can be in your app, where the reader is signed in. So the app must not change data at a `GET`.
 - A link inside the document does not change the address of the app. The browser can still open it in a new tab from its menu, and there the app starts as usual.
 - "Next page" and other commands of the file, attachments, and web addresses written as plain text are not links here.
-- When the link with the focus leaves with its page, the focus goes to the pages, so the arrows scroll from there.
+- After a link inside the document, the focus is on the page where it leads: `Tab` and the arrows go on from there. When the link with the focus leaves with its page, the focus goes to the whole document. See
+  [Accessibility](../accessibility/).
 
 ### Ask before leaving
 

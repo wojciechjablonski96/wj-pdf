@@ -16,6 +16,7 @@
   --wj-pdf-toolbar-hover-background: #ffffff24;
   --wj-pdf-toolbar-active-background: #ffffff38;
   --wj-pdf-toolbar-field-background: #173a29;
+  --wj-pdf-toolbar-field-border-color: #6d9a80;
   --wj-pdf-selection-background: rgb(35 128 80 / 30%);
   --wj-pdf-focus-ring-color: light-dark(#1f7a4d, #9ad9b5);
 }

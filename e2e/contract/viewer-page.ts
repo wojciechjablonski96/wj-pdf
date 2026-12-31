@@ -13,6 +13,8 @@ export const ROTATED = '/fixtures/text-rotated.pdf';
 export const LINKS = '/fixtures/links.pdf';
 export const SEARCH = '/fixtures/search.pdf';
 export const OUTLINE = '/fixtures/outline.pdf';
+/** Three pages. The second one is not in the file. */
+export const BROKEN = '/fixtures/broken.pdf';
 export const HEAVY = '/fixtures/heavy.pdf';
 
 /** The bytes of a document, as they are on the disk. */
@@ -412,7 +414,6 @@ export class ViewerPage {
       page.classList.add('wj-pdf-waiting');
       const light = getComputedStyle(page, '::before').backgroundImage;
       page.classList.toggle('wj-pdf-waiting', isWaiting);
-      scroller.tabIndex = 0;
       scroller.focus();
       const ring = getComputedStyle(scroller.parentElement!, '::after');
       return {

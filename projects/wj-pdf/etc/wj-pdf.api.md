@@ -218,6 +218,8 @@ export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 export interface WjPdfTexts {
     // (undocumented)
     readonly closeSearch: string;
+    readonly document: string;
+    readonly documentPage: (page: string, count: string) => string;
     // (undocumented)
     readonly download: string;
     // (undocumented)
@@ -230,6 +232,7 @@ export interface WjPdfTexts {
     readonly highlightAll: string;
     // (undocumented)
     readonly lastPage: string;
+    readonly linkToPage: (page: string) => string;
     readonly loading: string;
     // (undocumented)
     readonly matchAccents: string;
@@ -253,6 +256,7 @@ export interface WjPdfTexts {
     readonly pageCount: (count: string) => string;
     // (undocumented)
     readonly pageFit: string;
+    readonly pageNotShown: string;
     // (undocumented)
     readonly pageWidth: string;
     // (undocumented)
@@ -363,6 +367,7 @@ export class WjPdfViewer {
     readonly failed: OutputEmitterRef<WjPdfError>;
     getData(): Promise<Uint8Array | null>;
     goTo(page: number, position?: number): void;
+    readonly label: InputSignal<string | null>;
     readonly loaded: OutputEmitterRef<WjPdfLoaded>;
     readonly outline: WjPdfDocumentOutline;
     readonly page: ModelSignal<number>;
@@ -408,6 +413,11 @@ export class WjPdfViewer {
         };
         "wheelZoom": {
             "alias": "wheelZoom";
+            "required": false;
+            "isSignal": true;
+        };
+        "label": {
+            "alias": "label";
             "required": false;
             "isSignal": true;
         };

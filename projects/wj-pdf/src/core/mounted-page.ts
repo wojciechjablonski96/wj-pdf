@@ -34,12 +34,19 @@ export interface MountOptions {
   /** The page is not drawn until now. Told once; the page may still be drawn later. */
   readonly failed: (cause: unknown) => void;
   readonly TextLayer: typeof TextLayer;
+  /**
+   * Whether the reader sees an empty paper that nothing will fill: the last try has failed, and no
+   * drawing is in view. Told at the start, and at each change until the page is unmounted.
+   */
+  readonly notShown: (isNotShown: boolean) => void;
   /** The text of the page is in the DOM. Returns what to call when it goes away. */
   readonly textShown?: (text: HTMLElement) => () => void;
   /** The text of the page cannot be read. Its drawing stays. */
   readonly textFailed: (cause: unknown) => void;
   /** The reader follows a link inside the document. */
   readonly follow: (target: Target) => void;
+  /** The name of a link to a page, from 1, when the file gives none. */
+  readonly linkToPage: (page: number) => string;
   /** Some links of the page are missing. Its drawing and its text stay. */
   readonly linksWarn: (problem: string) => void;
   /** The page stays, and its links have left the DOM. */
@@ -74,15 +81,23 @@ export function mountPage(
   const { queue, scale, isNear, watch, isOpen, timeLimit = TIME_LIMIT } = options;
   let isMounted = true;
   let isTold = false;
+  let isNotShown: boolean | null = null;
   let release: () => void = () => undefined;
   const arrived = queue.expect();
 
   const state = { isNear: false, isExpected: true, isInView: false };
   const change = (changed: Partial<typeof state>) => {
     // The host may already have another page.
-    if (isMounted) {
-      Object.assign(state, changed);
-      host.classList.toggle(WAITING, state.isNear && state.isExpected && !state.isInView);
+    if (!isMounted) {
+      return;
+    }
+    Object.assign(state, changed);
+    const isEmpty = state.isNear && !state.isInView;
+    host.classList.toggle(WAITING, isEmpty && state.isExpected);
+    const isLost = isEmpty && !state.isExpected && isOpen();
+    if (isLost !== isNotShown) {
+      isNotShown = isLost;
+      options.notShown(isLost);
     }
   };
   const failed = (cause: unknown) => {
@@ -126,6 +141,7 @@ export function mountPage(
     const startLinks = () =>
       showLinks(document, page, sheet, {
         follow: options.follow,
+        linkToPage: options.linkToPage,
         warn: options.linksWarn,
         isOpen,
         timeLimit,

@@ -12,6 +12,7 @@ const codeOf = (folder: string) =>
 test('an app without the toolbar and the panel does not carry them, nor their texts', () => {
   const [app, viewerOnly] = ['dist/host-angular', 'dist/host-angular-viewer'].map(codeOf);
   expect(viewerOnly).toContain('wj-pdf-viewer');
+  expect(viewerOnly).toContain('This page cannot be shown');
   for (const part of [
     'wj-pdf-toolbar',
     'wj-pdf-search-bar',

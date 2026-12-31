@@ -13,8 +13,9 @@
   position: relative;
 }
 
-/* For two rings: around the window, and around a link. */
+/* For two rings, around the window and around a link, and for what is behind the pages. */
 .wj-pdf-viewer {
+  --window: var(--global--wj-pdf-background, light-dark(#e9e9ee, #1b1b1f));
   --focus-ring: 2px solid var(--global--wj-pdf-focus-ring-color, light-dark(#3b5ba9, #a9c0f5));
 }
 
@@ -31,7 +32,7 @@
   /* Without the space of the scrollbar, a page as wide as the window can show and hide it for ever. */
   scrollbar-gutter: stable;
   scrollbar-color: var(--global--wj-pdf-scrollbar-color, light-dark(#80808a, #70707a) transparent);
-  background: var(--global--wj-pdf-background, light-dark(#e9e9ee, #1b1b1f));
+  background: var(--window);
 
   /* It would be under the pages: the ring is below. */
   outline: none;
@@ -43,12 +44,16 @@
   inset: 0;
 }
 
-/* A browser may give the focus of the keyboard to what scrolls. */
-.wj-pdf-viewer:has(> .wj-pdf-scroller:focus-visible)::after {
+/*
+ * Around the window also when a page has the focus, after a link: the edges of a page can be all out of
+ * the window. The second line is for the paper, on which the first one is not always seen.
+ */
+.wj-pdf-viewer:has(> .wj-pdf-scroller:focus-visible, .wj-pdf-page:focus-visible)::after {
   position: absolute;
   inset: 0;
   outline: var(--focus-ring);
   outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--window);
   pointer-events: none;
   content: '';
 }
@@ -70,7 +75,9 @@
   overflow: clip;
 
   /* An outline takes no room from the drawing, and stays when the system forces its colours. */
-  outline: 1px solid var(--global--wj-pdf-page-border-color, light-dark(#0000001a, #ffffff1f));
+  --page-edge: 1px solid var(--global--wj-pdf-page-border-color, light-dark(#0000001a, #ffffff1f));
+
+  outline: var(--page-edge);
   border-radius: var(--global--wj-pdf-page-border-radius, 2px);
   box-shadow: var(
     --global--wj-pdf-page-shadow,
@@ -80,6 +87,11 @@
 
   /* Paper is white for everybody. */
   forced-color-adjust: none;
+}
+
+/* Its ring is that of the window. */
+.wj-pdf-page:focus {
+  outline: var(--page-edge);
 }
 
 /* Paper, before its drawing. */
@@ -145,6 +157,22 @@
 
 /* Only the text over it is selected. */
 .wj-pdf-sheet > canvas {
+  user-select: none;
+}
+
+/* In the middle of a page that cannot be drawn, on the paper, which is white in any scheme. */
+.wj-pdf-page-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 16px;
+  color: #595959;
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+  text-align: center;
   user-select: none;
 }
 
@@ -331,7 +359,8 @@
 /* The colours of the system, which here also win over those of the app. */
 @media (forced-colors: active) {
   .wj-pdf-page {
-    outline-color: CanvasText;
+    --page-edge: 1px solid CanvasText;
+
     box-shadow: none;
   }
 

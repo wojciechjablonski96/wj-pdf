@@ -70,7 +70,8 @@ test.describe('the keyboard', () => {
     await viewer.link('A named place').focus();
     await page.keyboard.press('Enter');
     await arrivedAt(viewer, 30, 0.5);
-    await expect.poll(() => isOnScroller(page)).toBe(true);
+    // To go on from there, with the keyboard or with a screen reader.
+    await expect(page.getByRole('region', { name: 'Page 30 of' })).toBeFocused();
     const before = await scrolled(page);
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => scrolled(page)).toBeGreaterThan(before);
@@ -87,8 +88,7 @@ test.describe('the keyboard', () => {
   });
 });
 
-test('Tab reaches a document without links', async ({ browserName, page, viewer }) => {
-  test.skip(browserName === 'webkit', 'WebKit never gives the focus to what scrolls');
+test('Tab reaches a document without links', async ({ page, viewer }) => {
   await viewer.read({ src: SMALL, zoom: 1 });
   await expect(page.locator('.wj-pdf-sheet > canvas').first()).toBeVisible();
   await page.keyboard.press('Tab');

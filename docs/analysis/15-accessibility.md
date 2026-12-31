@@ -92,8 +92,8 @@ The focus goes to the page where the link leads: the screen reader says "Page 30
 
 ### A4. `Tab` between the links
 
-From the scroller, `Tab` goes to the first link that is in the window or after it. The links above the window are taken out of the order for that one key, and put back in the
-next task, after the browser has moved the focus. From a page (A3) the scroller gets the focus first, so that a reader who has scrolled back does not miss the links in view.
+From the scroller, `Tab` goes to the first link that is in the window or after it. The links above the window are taken out of the order for that one key, and put back when the
+focus has moved, or 100 ms later. `Option+Tab` does the same: Safari on a Mac wants it to reach the links. From a page (A3) the scroller gets the focus first, so that a reader who has scrolled back does not miss the links in view.
 From a link, and with `Shift`, the browser decides, and the order is that of the pages.
 
 **After the last link in the DOM, `Tab` leaves the viewer**, also when a far page has more. To know where the next one is, we would have to read all the pages between, and

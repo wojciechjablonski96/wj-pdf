@@ -46,6 +46,7 @@ function show(options: Partial<LinkOptions> = {}, shown = page): () => void {
     follow: followed,
     warn: warned,
     isOpen: () => isOpen,
+    linkToPage: (number) => `To page ${number}`,
     ...options,
   });
   removes.push(remove);
@@ -261,8 +262,8 @@ describe('showLinks, names', () => {
     expect(host.querySelector('img')).toBeNull();
   });
 
-  it('is the number of the page for a link inside the document', async () => {
-    expect((await shownWith(INSIDE))?.getAttribute('aria-label')).toBe('3');
+  it('is what the app says of the page for a link inside the document', async () => {
+    expect((await shownWith(INSIDE))?.getAttribute('aria-label')).toBe('To page 3');
   });
 
   it('is cut when it is long', async () => {

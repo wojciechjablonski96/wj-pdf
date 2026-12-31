@@ -229,6 +229,7 @@ describe('Engine, life', () => {
           zoom: 2,
           rotation: 0,
           wheelZoom: true,
+          linkToPage: String,
         }),
       () => engine.goTo(3),
       () => engine.keepPlace(),

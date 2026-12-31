@@ -31,8 +31,10 @@ import type { WjPdfPasswordRequest, WjPdfSource, WjPdfStatus } from '../core/loa
 import type { WjPdfDocumentOutline } from '../core/outline';
 import type { WjPdfRotation } from '../core/rotation';
 import type { WjPdfSearch } from '../core/search';
+import { injectLocale } from './locale';
 import { PageHost } from './page-host';
 import { warnWhen, WJ_PDF_CONFIG } from './provide';
+import { injectViewerTexts } from './texts';
 import { watchIn } from './watch';
 
 function injectConfig(): LoaderConfig {
@@ -71,6 +73,8 @@ export class WjPdfViewer {
   readonly rotation = model<WjPdfRotation>(0);
   /** Whether Ctrl and the wheel, or a pinch on a touchpad, zoom the document and not the whole app. */
   readonly wheelZoom = input(true);
+  /** The name of the document for screen readers, such as its title. Without one it is "PDF document". */
+  readonly label = input<string | null>(null);
 
   /** The document is open. */
   readonly loaded = output<WjPdfLoaded>();
@@ -94,6 +98,10 @@ export class WjPdfViewer {
 
   /** @internal */
   protected readonly engine = new Engine(injectConfig(), watchIn(inject(Injector)), this.events);
+
+  /** @internal */
+  protected readonly texts = injectViewerTexts();
+  private readonly numbers = new Intl.NumberFormat(injectLocale());
 
   readonly status: Signal<WjPdfStatus> = this.engine.status;
   /** Why the document could not be opened. */
@@ -122,6 +130,8 @@ export class WjPdfViewer {
         zoom: this.zoom(),
         rotation: this.rotation(),
         wheelZoom: this.wheelZoom(),
+        // Read when a page gets its links.
+        linkToPage: (page) => this.texts().linkToPage(this.format(page)),
       }),
     );
     // Neither of these runs on the server.
@@ -171,5 +181,10 @@ export class WjPdfViewer {
    */
   download(fileName?: string): Promise<boolean> {
     return this.engine.download(fileName);
+  }
+
+  /** @internal */
+  protected format(value: number): string {
+    return this.numbers.format(value);
   }
 }

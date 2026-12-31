@@ -23,6 +23,7 @@ Inputs. Those in `[( )]` are bound both ways:
 | `[(zoom)]`       | `WjPdfZoom`           | `'page-width'` | The zoom                                                                                   |
 | `[(rotation)]`   | `WjPdfRotation`       | `0`            | Turns every page clockwise, on top of the rotation in the file                             |
 | `[wheelZoom]`    | `boolean`             | `true`         | Ctrl and the wheel, or a pinch on a trackpad, zoom the document. `false` leaves them to the browser |
+| `[label]`        | `string \| null`      | `null`         | The name of the document for screen readers. Without one it is the text `document`. See [Accessibility](../reading/accessibility/) |
 
 Outputs:
 
@@ -196,6 +197,10 @@ All are `boolean`, and can be missing.
 | `outline`                | `Outline`, the outline and its tab            |
 | `noOutline`              | `This document has no outline`                |
 | `outlineFailed`          | `The outline cannot be read`                  |
+| `document`               | `PDF document`, for screen readers, when the app gives no `label` |
+| `documentPage`           | `Page 3 of 120`, for screen readers: a function of the two numbers |
+| `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
+| `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
 
 ### `WJ_PDF_IT`
 

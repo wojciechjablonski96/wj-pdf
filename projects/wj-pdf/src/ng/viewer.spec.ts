@@ -484,7 +484,6 @@ describe('WjPdfViewer, its look', () => {
       expect(light.getPropertyValue('--light')).toBe(providers.length > 0 ? '' : 'rgb(5 0 0)');
       const selection = getComputedStyle(find('.wj-pdf-text > span'), '::selection');
       expect(selection.backgroundColor).toBe('rgb(6, 0, 0)');
-      find('.wj-pdf-scroller').tabIndex = 0;
       find('.wj-pdf-scroller').focus();
       expect(getComputedStyle(find('wj-pdf-viewer'), '::after').outlineColor).toBe('rgb(8, 0, 0)');
     },

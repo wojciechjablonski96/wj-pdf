@@ -35,6 +35,7 @@ export default defineConfig({
             'reading/thumbnails',
             'reading/links-and-text',
             'reading/place',
+            'reading/accessibility',
           ],
         },
         { label: 'Toolbar', items: ['toolbar/ready', 'toolbar/own'] },

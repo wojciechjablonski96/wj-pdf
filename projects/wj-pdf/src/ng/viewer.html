@@ -1,4 +1,10 @@
-<div #scroller class="wj-pdf-scroller">
+<div
+  #scroller
+  class="wj-pdf-scroller"
+  role="region"
+  tabindex="0"
+  [attr.aria-label]="label() || texts().document"
+>
   <div
     class="wj-pdf-content"
     [class]="`wj-pdf-turned-${engine.rotation()}`"
@@ -8,12 +14,18 @@
     @for (page of engine.pages(); track page.index) {
       <div
         class="wj-pdf-page"
+        role="region"
+        [attr.aria-label]="texts().documentPage(format(page.index + 1), format(engine.pageCount()))"
         [engine]="engine"
         [style.height.px]="page.height"
         [style.top.px]="page.top"
         [style.width.px]="page.width"
         [wjPdfPage]="page.index"
-      ></div>
+      >
+        @if (texts().pageNotShown && engine.pagesNotShown().has(page.index)) {
+          <p class="wj-pdf-page-message">{{ texts().pageNotShown }}</p>
+        }
+      </div>
     }
   </div>
 </div>

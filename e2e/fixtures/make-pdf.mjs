@@ -6,7 +6,7 @@
 // `qpdf --encrypt sesame owner 256 -- generated/small.pdf encrypted.pdf`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRef, PDFString, StandardFonts, degrees, rgb } from 'pdf-lib';
 
 import { FORBIDDEN, SHOWN_LINKS, TARGETS } from './links-source.mjs';
 import { ENTRIES, OUTLINE_PAGES, TURNED_PAGE } from './outline-source.mjs';
@@ -90,6 +90,14 @@ export async function smallPages() {
     document.addPage(size).drawText(`Page ${index + 1}`, { x: 40, y: 500, size: 48, font });
   });
   return document.save();
+}
+
+/** Three pages of A4: the second one is not in the file, and no viewer can draw it. */
+export async function brokenPages() {
+  const document = await PDFDocument.create();
+  [1, 2, 3].forEach(() => document.addPage(A4));
+  document.catalog.Pages().Kids().set(1, PDFRef.of(9999));
+  return document.save({ useObjectStreams: false });
 }
 
 /** Pages of 800 by 600 CSS pixels with a black square: quick to open, and easy to count with. */
@@ -323,6 +331,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(FOLDER, { recursive: true });
   writeFileSync(new URL('small.pdf', FOLDER), await smallPages());
   writeFileSync(new URL('mixed.pdf', FOLDER), await mixedPages());
+  writeFileSync(new URL('broken.pdf', FOLDER), await brokenPages());
   writeFileSync(new URL('heavy.pdf', FOLDER), await heavyPages());
   writeFileSync(new URL('links.pdf', FOLDER), await linkPages());
   writeFileSync(new URL('search.pdf', FOLDER), await searchPages());
