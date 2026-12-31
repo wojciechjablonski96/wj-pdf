@@ -129,7 +129,8 @@ test('own toolbar: every button works', async ({ example, page }) => {
 test('search: finds, goes on, and says how many', async ({ example, page }) => {
   await example.open('search');
   await example.expectPage(COVER);
-  const found = page.getByRole('status');
+  // The other one is that of the viewer.
+  const found = page.getByRole('status').first();
   await page.getByLabel('Find').fill('two waves');
   await expect(found).toHaveText(/^1 of \d+, page \d+$/);
   await page.keyboard.press('Enter');
@@ -200,7 +201,7 @@ test('password: asks again after a wrong one', async ({ example, page }) => {
 test('bytes: the app reads the document itself', async ({ example, page }) => {
   await example.open('bytes');
   await example.expectPage(COVER);
-  await expect(page.getByRole('status')).toContainText(/The app has read [\d,]+ bytes/);
+  await expect(page.getByRole('status').first()).toContainText(/The app has read [\d,]+ bytes/);
 });
 
 test('errors: says what went wrong, and opens another', async ({ example, page }) => {

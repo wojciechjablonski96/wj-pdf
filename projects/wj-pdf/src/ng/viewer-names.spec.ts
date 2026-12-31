@@ -25,7 +25,7 @@ class App {
 
 const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 10 });
 
-async function opened(texts?: () => Partial<WjPdfTexts>) {
+async function opened(texts?: () => Partial<WjPdfTexts>, src = '/wj-test/fifty.pdf') {
   TestBed.configureTestingModule({
     providers: [
       provideWjPdf({ assets: '/wj-test/pdfjs/', texts }),
@@ -34,6 +34,7 @@ async function opened(texts?: () => Partial<WjPdfTexts>) {
   });
   const fixture = TestBed.createComponent(App);
   const app = fixture.componentInstance;
+  app.src.set(src);
   await until(() => expect(app.viewer().status()).toBe('ready'));
   await frames(5);
   const root = fixture.nativeElement as HTMLElement;
@@ -41,6 +42,7 @@ async function opened(texts?: () => Partial<WjPdfTexts>) {
     app,
     scroller: root.querySelector<HTMLElement>('.wj-pdf-scroller')!,
     pages: () => [...root.querySelectorAll('.wj-pdf-page')],
+    status: () => root.querySelector('[role=status]')!,
     lines: () => [...root.querySelectorAll('.wj-pdf-page-message')],
   };
 }
@@ -99,6 +101,43 @@ describe('WjPdfViewer, its names', () => {
   it('can always have the focus of the keyboard', async () => {
     const { scroller } = await opened();
     expect(scroller.getAttribute('tabindex')).toBe('0');
+  });
+});
+
+describe('WjPdfViewer, a copy of the whole document', () => {
+  function copy(scroller: Element): void {
+    const clipboardData = new DataTransfer();
+    const init = { bubbles: true, cancelable: true, clipboardData };
+    scroller.dispatchEvent(new ClipboardEvent('copy', init));
+  }
+
+  it('is told to the reader, in the language of the app', async () => {
+    let end: () => void = () => undefined;
+    const write = vi.spyOn(navigator.clipboard, 'write');
+    write.mockImplementation(() => new Promise((_, refuse) => (end = () => refuse(new Error()))));
+    const texts = signal<Partial<WjPdfTexts>>({});
+    const { app, scroller, status } = await opened(() => texts(), '/wj-test/mixed.pdf');
+    expect(status().textContent).toBe('');
+    await until(() => expect(scroller.querySelector('.wj-pdf-text > span')).toBeTruthy());
+    app.viewer().selectAll();
+    copy(scroller);
+    await frames(3);
+    expect(status().textContent).toBe('Copying');
+    expect(getComputedStyle(scroller.querySelector('.wj-pdf-text > span')!).cursor).toBe(
+      'progress',
+    );
+    end();
+    await until(() =>
+      expect(status().textContent).toMatch(/^Copied\. Pages without their text: \d+$/),
+    );
+    expect(scroller.classList.contains('wj-pdf-copying')).toBe(false);
+    texts.set(WJ_PDF_IT);
+    await frames(3);
+    expect(status().textContent).toMatch(/^Copiato\. Pagine senza il loro testo: \d+$/);
+    app.src.set('/wj-test/small.pdf');
+    await until(() => expect(app.viewer().pageCount()).toBe(3));
+    await frames(3);
+    expect(status().textContent).toBe('');
   });
 });
 

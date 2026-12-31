@@ -8,6 +8,7 @@ describe('resolveTexts', () => {
     expect(texts.pageCount('1,200')).toBe('of 1,200');
     expect(texts.documentPage('3', '1,200')).toBe('Page 3 of 1,200');
     expect(texts.linkToPage('4')).toBe('Page 4');
+    expect(texts.copiedPart('3')).toBe('Copied. Pages without their text: 3');
   });
 
   it('replaces only what the app gives', () => {
@@ -29,7 +30,15 @@ describe('resolveTexts', () => {
     const texts = resolveViewerTexts({ document: 'Documento', nextPage: 'Avanti' });
     expect(texts.document).toBe('Documento');
     expect(texts.linkToPage('4')).toBe('Page 4');
-    expect(Object.keys(texts)).toEqual(['document', 'documentPage', 'linkToPage', 'pageNotShown']);
+    expect(Object.keys(texts)).toEqual([
+      'document',
+      'documentPage',
+      'linkToPage',
+      'pageNotShown',
+      'copying',
+      'copied',
+      'copiedPart',
+    ]);
   });
 
   it('has all the texts in Italian', () => {
@@ -43,5 +52,6 @@ describe('resolveTexts', () => {
     expect(WJ_PDF_IT.pageCount('120')).toBe('di 120');
     expect(WJ_PDF_IT.documentPage('3', '120')).toBe('Pagina 3 di 120');
     expect(WJ_PDF_IT.linkToPage('4')).toBe('Pagina 4');
+    expect(WJ_PDF_IT.copiedPart('3')).toBe('Copiato. Pagine senza il loro testo: 3');
   });
 });

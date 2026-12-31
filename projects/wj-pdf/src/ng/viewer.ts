@@ -3,6 +3,7 @@ import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
@@ -103,6 +104,19 @@ export class WjPdfViewer {
   protected readonly texts = injectViewerTexts();
   private readonly numbers = new Intl.NumberFormat(injectLocale());
 
+  /** @internal */
+  protected readonly copyText = computed(() => {
+    const copy = this.engine.copy();
+    const { copying, copied, copiedPart } = this.texts();
+    if (!copy) {
+      return '';
+    }
+    if (copy.isRunning) {
+      return copying;
+    }
+    return copy.missing ? copiedPart(this.format(copy.missing)) : copied;
+  });
+
   readonly status: Signal<WjPdfStatus> = this.engine.status;
   /** Why the document could not be opened. */
   readonly error: Signal<WjPdfError | null> = this.engine.error;
@@ -154,6 +168,14 @@ export class WjPdfViewer {
    */
   pageSize(page: number): WjPdfPageSize | null {
     return this.engine.pageSize(page);
+  }
+
+  /**
+   * Selects the whole document, and nothing of the app, as `Ctrl+A` does with the focus in the viewer. A
+   * copy then has the text of all the pages.
+   */
+  selectAll(): void {
+    this.engine.selectAll();
   }
 
   /**

@@ -218,6 +218,9 @@ export type WjPdfStatus = 'idle' | 'loading' | 'password' | 'ready' | 'failed';
 export interface WjPdfTexts {
     // (undocumented)
     readonly closeSearch: string;
+    readonly copied: string;
+    readonly copiedPart: (missing: string) => string;
+    readonly copying: string;
     readonly document: string;
     readonly documentPage: (page: string, count: string) => string;
     // (undocumented)
@@ -379,6 +382,7 @@ export class WjPdfViewer {
     readonly progress: Signal<number | null>;
     readonly rotation: ModelSignal<WjPdfRotation>;
     readonly search: WjPdfSearch;
+    selectAll(): void;
     readonly src: InputSignal<WjPdfSource | null>;
     // (undocumented)
     readonly status: Signal<WjPdfStatus>;

@@ -293,6 +293,24 @@
   pointer-events: none;
 }
 
+/* Only for screen readers. Not selected with the app around it. */
+.wj-pdf-spoken {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* The text of the whole document is being read for a copy. */
+.wj-pdf-scroller.wj-pdf-copying,
+.wj-pdf-scroller.wj-pdf-copying * {
+  cursor: progress;
+}
+
 /* During a drag: over a blank the selection stays as it is. */
 .wj-pdf-selecting,
 .wj-pdf-selecting .wj-pdf-text {

@@ -57,6 +57,7 @@ Methods:
 | Method                  | Gives                         | What it does                                                                                         |
 | :---------------------- | :---------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `goTo(page, position?)` | Nothing                       | Goes to a page, from 1, and to a part of its height, from 0 to 1                                     |
+| `selectAll()`           | Nothing                       | Selects the whole document, as `Ctrl+A` does with the focus in the viewer. See [Selecting and copying](../reading/links-and-text/#selecting-and-copying) |
 | `download(fileName?)`   | `Promise<boolean>`            | Gives the file to the reader, and says whether it did. See [Download](../document/download/)         |
 | `getData()`             | `Promise<Uint8Array \| null>` | The bytes of the file, as it was opened. `null` without a document, or when it is closed meanwhile   |
 | `pageSize(page)`        | `WjPdfPageSize \| null`      | The size of a page, from 1. That of page 1 until it has arrived; `null` when there is no such page    |
@@ -201,6 +202,9 @@ All are `boolean`, and can be missing.
 | `documentPage`           | `Page 3 of 120`, for screen readers: a function of the two numbers |
 | `linkToPage`             | `Page 12`, for a link that has no name: a function of the number |
 | `pageNotShown`           | `This page cannot be shown`, in the place of a page that failed. With an empty text there is nothing |
+| `copying`                | `Copying`, for screen readers, while the text of the whole document is read for a copy |
+| `copied`                 | `Copied`, for screen readers, after it        |
+| `copiedPart`             | `Copied. Pages without their text: 3`, the same when some have none: a function of the number |
 
 ### `WJ_PDF_IT`
 

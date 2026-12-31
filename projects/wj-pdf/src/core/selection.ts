@@ -1,6 +1,14 @@
 import type { PageRange } from './layout';
 import { LINKS_CLASS } from './links';
-import { pagesToKeep, selectedText, TEXT_CLASS, type PageHosts } from './selected-pages';
+import { isAllSelected, isSelectAllKey, selectAll } from './select-all';
+import {
+  NO_PAGES,
+  pagesToKeep,
+  selectedText,
+  TEXT_CLASS,
+  type PageHosts,
+  type SelectedText,
+} from './selected-pages';
 
 /** On the scroller during a drag: the browser finds only the text to select, and never a blank. */
 export const SELECTING_CLASS = 'wj-pdf-selecting';
@@ -10,10 +18,14 @@ export const DRAGGING_CLASS = 'wj-pdf-dragging';
 
 export interface SelectionOptions {
   readonly hosts: PageHosts;
+  /** Of the document, or 0 without one. */
+  readonly pageCount: () => number;
   /** The pages that must stay mounted, at each change of the selection. */
   readonly changed: (pages: PageRange) => void;
   /** A copy was made without the text of this many pages. */
   readonly missing: (count: number) => void;
+  /** In the event of a copy of the whole document, which has the text of the mounted pages. */
+  readonly allCopied: (first: SelectedText) => void;
 }
 
 function isOnText(target: EventTarget | null): boolean {
@@ -76,7 +88,7 @@ function followDrag(scroller: HTMLElement, signal: AbortSignal): void {
 
 /** Follows the selection of the browser in a viewer, and writes the copied text. Returns what stops it. */
 export function followSelection(scroller: HTMLElement, options: SelectionOptions): () => void {
-  const { hosts, changed, missing } = options;
+  const { hosts, pageCount, changed, missing, allCopied } = options;
   const stop = new AbortController();
   const { signal } = stop;
 
@@ -89,23 +101,35 @@ export function followSelection(scroller: HTMLElement, options: SelectionOptions
     if (event.defaultPrevented || !event.clipboardData || !isInside) {
       return;
     }
-    const copy = selectedText(selection, hosts);
+    const isAll = isAllSelected(selection, scroller) && pageCount() > 0;
+    const copy = selectedText(selection, hosts, isAll ? { first: 0, end: pageCount() } : undefined);
     // An empty copy would clear the clipboard.
     if (copy.text) {
       event.clipboardData.setData('text/plain', copy.text);
       event.preventDefault();
-      if (copy.missing) {
-        missing(copy.missing);
-      }
+    }
+    if (isAll) {
+      allCopied(copy);
+    } else if (copy.text && copy.missing) {
+      missing(copy.missing);
+    }
+  };
+
+  const moved = () => {
+    const selection = document.getSelection();
+    // The ends of the whole document are in no page: none has to stay.
+    changed(isAllSelected(selection, scroller) ? NO_PAGES : pagesToKeep(selection, hosts));
+  };
+  const pressed = (event: KeyboardEvent) => {
+    if (pageCount() > 0 && isSelectAllKey(event)) {
+      event.preventDefault();
+      selectAll(scroller);
     }
   };
 
   scroller.addEventListener('copy', copied, { signal });
-  document.addEventListener(
-    'selectionchange',
-    () => changed(pagesToKeep(document.getSelection(), hosts)),
-    { signal },
-  );
+  scroller.addEventListener('keydown', pressed, { signal });
+  document.addEventListener('selectionchange', moved, { signal });
   followDrag(scroller, signal);
   return () => stop.abort();
 }

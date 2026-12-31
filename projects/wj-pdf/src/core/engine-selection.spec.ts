@@ -157,15 +157,50 @@ describe('Engine, selection', () => {
     expect(pagesOf(other).slice(0, 2)).toEqual([2, 99]);
   });
 
+  /** What the reader does with Ctrl+C. */
+  function copy(target: Element): DataTransfer {
+    const clipboardData = new DataTransfer();
+    const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData });
+    target.dispatchEvent(event);
+    return clipboardData;
+  }
+
+  it('copies the text of the whole document, and keeps none of its pages', async () => {
+    const write = vi.spyOn(navigator.clipboard, 'write').mockResolvedValue();
+    const warn = vi.fn();
+    const host = mounted(MIXED, warn);
+    host.engine.selectAll();
+    expect(document.getSelection()!.isCollapsed).toBe(true);
+    await letterOf(host, 1);
+    host.engine.selectAll();
+    await goTo(host, 100);
+    await letterOf(host, 100);
+    expect(pagesOf(host)).not.toContain(1);
+    copy(host.scroller);
+    expect(host.engine.copy()).toEqual({ isRunning: true, missing: 0 });
+    const [[[item]]] = write.mock.calls;
+    const text = await (await item.getType('text/plain')).text();
+    const { pageCount, search } = host.engine;
+    expect(pageCount()).toBe(500);
+    expect(search.status()).toBe('idle');
+    const last = await letterOf(host, 100);
+    expect(text).toContain(last.textContent);
+    expect(text.split('\n').length).toBeGreaterThanOrEqual(500);
+    await host.until(() => expect(host.engine.copy()?.isRunning).toBe(false));
+    expect(host.engine.copy()).toEqual({ isRunning: false, missing: 0 });
+    expect(warn).not.toHaveBeenCalled();
+    host.give({ src: SMALL });
+    expect(host.engine.copy()).toBeNull();
+    expect(document.getSelection()!.rangeCount).toBe(0);
+  });
+
   it('warns of the pages that are missing from a copy', async () => {
     const warn = vi.fn();
     const host = mounted(SMALL, warn);
     await selectPages(host, 1, 3);
     await host.until(() => expect(layerOf(host, 2)?.textContent).toBe('Page 2'));
     layerOf(host, 2)!.remove();
-    const clipboardData = new DataTransfer();
-    const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData });
-    layerOf(host, 3)!.dispatchEvent(event);
+    const clipboardData = copy(layerOf(host, 3)!);
     expect(clipboardData.getData('text/plain')).toBe('age 1\nPa');
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       'The copied text is without 1 of the selected pages: their text is not ready, or cannot be read.',

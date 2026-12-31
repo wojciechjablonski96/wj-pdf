@@ -40,6 +40,7 @@ import { Place } from './place';
 import { RenderQueue } from './render-queue';
 import { isUpwards, toRotation, type WjPdfRotation } from './rotation';
 import { Search, type WjPdfHit } from './search';
+import { selectAll } from './select-all';
 import { NO_PAGES } from './selected-pages';
 import { dropSelection, followSelection } from './selection';
 import { SideScroll } from './side-scroll';
@@ -49,6 +50,7 @@ import { followTab } from './tab-order';
 import { Thumbnails } from './thumbnails';
 import type { Watch } from './watch';
 import { wheelZoom } from './wheel-zoom';
+import { WholeCopy, type CopyState } from './whole-copy';
 
 /**
  * 1 is 100 %. `'page-width'` fills the width of the window with page 1. `'page-fit'` shows the whole
@@ -153,6 +155,7 @@ export class Engine {
   /** The hosts of the component, and their pages. */
   private readonly hosts = new Map<HTMLElement, number>();
   private readonly fileDownload = new Download();
+  private readonly wholeCopy: WholeCopy;
 
   /** The last ones received, also while not attached. */
   private inputs: EngineInputs | null = null;
@@ -284,6 +287,9 @@ export class Engine {
   readonly outline: Outline;
   private readonly thumbnails: Thumbnails;
 
+  /** The copy of the whole document, for the reader who does not see it. `null` when there is none. */
+  readonly copy: Signal<CopyState | null>;
+
   private readonly scale = computed(() => this.drawScale()?.value() ?? 0);
   /** The zoom to draw for, or 0 for a viewer that was never seen. */
   private readonly zoomToDraw = computed(() => (this.windowWidth() > 0 ? this.effectiveZoom() : 0));
@@ -311,6 +317,12 @@ export class Engine {
       follow: (document, target, arrived) => this.followLink(document, target, arrived),
       warn: config.warn,
     });
+    this.wholeCopy = new WholeCopy({
+      document: () => untracked(this.document),
+      drawn: () => this.queue.rest(DRAWING_WAIT),
+      missing: (count) => this.warnOfCopy(count),
+    });
+    this.copy = this.wholeCopy.state;
     this.thumbnails = new Thumbnails({
       document: () => untracked(this.document),
       rotation: () => untracked(this.turn),
@@ -383,6 +395,13 @@ export class Engine {
   /** The size of a page, from 1, that of page 1 until it is known. `null` when there is no such page. */
   pageSize(page: number): WjPdfPageSize | null {
     return this.sizes()[page - 1] ?? null;
+  }
+
+  /** Selects the whole document, and nothing of the app. Without one it does nothing. */
+  selectAll(): void {
+    if (this.scroller && untracked(this.document)) {
+      selectAll(this.scroller);
+    }
   }
 
   /** Keeps a small drawing of a page, from 1, in an element of the app. Returns what takes it away. */
@@ -469,6 +488,7 @@ export class Engine {
 
   private close(): void {
     this.forgetMoves();
+    this.wholeCopy.forget();
     this.closeDocument();
     this.closeDocument = () => undefined;
     this.lateSizes.set(NO_LATE_SIZES);
@@ -670,18 +690,23 @@ export class Engine {
   private followSelection(scroller: HTMLElement): () => void {
     return followSelection(scroller, {
       hosts: this.hosts,
+      pageCount: () => untracked(this.pageCount),
       changed: (pages) => {
         // Compared here: a drag inside a page must not make a layout.
         if (!isSameRange(pages, untracked(this.selected))) {
           this.selected.set(pages);
         }
       },
-      missing: (count) =>
-        this.config.warn?.(
-          `The copied text is without ${count} of the selected pages: ` +
-            'their text is not ready, or cannot be read.',
-        ),
+      missing: (count) => this.warnOfCopy(count),
+      allCopied: (first) => this.wholeCopy.start(first),
     });
+  }
+
+  private warnOfCopy(missing: number): void {
+    this.config.warn?.(
+      `The copied text is without ${missing} of the selected pages: ` +
+        'their text is not ready, or cannot be read.',
+    );
   }
 
   private startWatches(drawScale: DrawScale): (() => void)[] {

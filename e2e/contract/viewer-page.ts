@@ -156,6 +156,10 @@ export class ViewerPage {
     ] as const);
   }
 
+  selectAll(): Promise<void> {
+    return this.page.evaluate(() => window.host.selectAll());
+  }
+
   download(fileName?: string): Promise<boolean> {
     return this.page.evaluate((given) => window.host.download(given), fileName);
   }
@@ -343,6 +347,22 @@ export class ViewerPage {
     });
     await this.page.keyboard.press('ControlOrMeta+C');
     return copy.evaluate(({ text }) => text);
+  }
+
+  /**
+   * What replaces the text of a copy when it is ready. Only Chromium lets a test read the clipboard: the
+   * page keeps here what the viewer gives it. Called before the copy.
+   */
+  async laterCopies(): Promise<() => Promise<string[]>> {
+    const copies = await this.page.evaluateHandle(() => {
+      const texts: string[] = [];
+      navigator.clipboard.write = async ([item]) => {
+        const blob = await item.getType('text/plain');
+        texts.push(await blob.text());
+      };
+      return texts;
+    });
+    return () => copies.jsonValue();
   }
 
   /**

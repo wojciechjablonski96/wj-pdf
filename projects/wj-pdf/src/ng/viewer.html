@@ -2,6 +2,7 @@
   #scroller
   class="wj-pdf-scroller"
   role="region"
+  [class.wj-pdf-copying]="engine.copy()?.isRunning"
   [attr.aria-label]="label() || texts().document"
 >
   <div
@@ -28,3 +29,4 @@
     }
   </div>
 </div>
+<p class="wj-pdf-spoken" role="status">{{ copyText() }}</p>

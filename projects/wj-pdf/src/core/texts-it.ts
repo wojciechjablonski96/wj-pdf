@@ -46,4 +46,7 @@ export const WJ_PDF_IT: WjPdfTexts = {
   documentPage: (page, count) => `Pagina ${page} di ${count}`,
   linkToPage: (page) => `Pagina ${page}`,
   pageNotShown: 'Questa pagina non può essere mostrata',
+  copying: 'Copia in corso',
+  copied: 'Copiato',
+  copiedPart: (missing) => `Copiato. Pagine senza il loro testo: ${missing}`,
 };

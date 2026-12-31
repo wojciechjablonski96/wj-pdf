@@ -1,4 +1,6 @@
 import type { PageRange } from './layout';
+import { selectAll } from './select-all';
+import type { SelectedText } from './selected-pages';
 import { DRAGGING_CLASS, dropSelection, followSelection, SELECTING_CLASS } from './selection';
 
 let app: HTMLElement;
@@ -8,6 +10,8 @@ let hosts: Map<HTMLElement, number>;
 let stop: () => void;
 const changed = vi.fn<(pages: PageRange) => void>();
 const missing = vi.fn<(count: number) => void>();
+const allCopied = vi.fn<(first: SelectedText) => void>();
+let pageCount: number;
 
 beforeEach(() => {
   app = document.body.appendChild(document.createElement('div'));
@@ -17,7 +21,14 @@ beforeEach(() => {
   scroller = app.querySelector('.scroller')!;
   page = app.querySelector('.page')!;
   hosts = new Map([[page, 3]]);
-  stop = followSelection(scroller, { hosts, changed, missing });
+  pageCount = 10;
+  stop = followSelection(scroller, {
+    hosts,
+    pageCount: () => pageCount,
+    changed,
+    missing,
+    allCopied,
+  });
 });
 
 afterEach(() => {
@@ -110,6 +121,52 @@ describe('followSelection, the copy', () => {
       span(0).addEventListener('copy', () => copied.preventDefault(), { once: true }),
     );
     expect(event.clipboardData!.types).toHaveLength(0);
+  });
+});
+
+describe('followSelection, the whole document', () => {
+  function press(): KeyboardEvent {
+    const init = { key: 'a', ctrlKey: true, bubbles: true, cancelable: true };
+    const event = new KeyboardEvent('keydown', init);
+    span(0).dispatchEvent(event);
+    return event;
+  }
+
+  it('is selected with its key, and keeps no page', async () => {
+    expect(press().defaultPrevented).toBe(true);
+    expect(String(document.getSelection())).not.toContain('of the app');
+    tell();
+    expect(changed).toHaveBeenLastCalledWith({ first: 0, end: 0 });
+    // Once the reader has changed it, it is like any other.
+    document.getSelection()!.extend(span(1).firstChild!, 2);
+    tell();
+    expect(changed).toHaveBeenLastCalledWith({ first: 3, end: 4 });
+    copy();
+    expect(allCopied).not.toHaveBeenCalled();
+  });
+
+  it('is copied with the pages of the DOM, and tells of the others', () => {
+    press();
+    const event = copy();
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.clipboardData!.getData('text/plain')).toBe('first\nlast');
+    expect(allCopied).toHaveBeenCalledExactlyOnceWith({ text: 'first\nlast', missing: 9 });
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it('is copied also while no page of the DOM has a text', () => {
+    layer().remove();
+    selectAll(scroller);
+    expect(copy(page).defaultPrevented).toBe(false);
+    expect(allCopied).toHaveBeenCalledExactlyOnceWith({ text: '', missing: 10 });
+  });
+
+  it('is left to the browser without a document', () => {
+    pageCount = 0;
+    expect(press().defaultPrevented).toBe(false);
+    selectAll(scroller);
+    copy();
+    expect(allCopied).not.toHaveBeenCalled();
   });
 });
 

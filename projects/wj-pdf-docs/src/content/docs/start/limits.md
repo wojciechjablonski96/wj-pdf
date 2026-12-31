@@ -21,7 +21,7 @@ The [plan](https://github.com/wojciechjablonski96/wj-pdf/blob/main/docs/wj-pdf-p
 ## Selecting and copying
 
 - A selection can go over many pages, and the first 50 are copied.
-- `Ctrl+A` selects only the pages that are near the window, not the whole document.
+- `Ctrl+A` selects the whole document, and all of it is copied, when the focus is in the viewer. Elsewhere in your app it is the browser's, and has only the pages near the window.
 - The copy is plain text. A scanned page is a picture: it has no text to select.
 
 [Links and text](../../reading/links-and-text/) has the rest.

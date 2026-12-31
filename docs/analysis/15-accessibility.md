@@ -180,6 +180,8 @@ document are measured before and after, and their `--scale-x` corrected; all tog
 - **The reader is told**, by the pointer and by a `role="status"` in the viewer: copying, copied, copied without so many pages.
 - It stops when the document is closed, when the viewer goes away, with a second copy, and with a `copy` or `cut` anywhere in the app. What the app writes in the clipboard by code, and a copy
   in another program, cannot be seen: it also stops when the window loses the focus, and the first text stays.
+- Decided while it was written: after two pages in a row that did not come in time the reading ends, and the rest is counted, or a stuck file would keep the reader for hours. The text that
+  is read takes the place of the first only when it is longer. A page of which only a part was read counts among those without their text.
 
 ## Texts
 

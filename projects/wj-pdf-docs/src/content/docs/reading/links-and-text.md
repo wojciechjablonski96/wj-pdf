@@ -39,8 +39,11 @@ export class App {
 ## Selecting and copying
 
 - A selection can go over many pages. The first 50 are copied, counted from where the reader began; the browser may colour the text of others too.
-- `Ctrl+A` does not reach the whole document yet: only the pages around the window, and those that the last selection kept. The first 50 are counted from the first of them.
-- The copy is plain text, without fonts and sizes. A page whose text is not ready yet, or cannot be read, is missing from it, with a warning in the console in development mode.
+- `Ctrl+A`, or `Cmd+A`, selects the whole document and nothing of your app, when the focus is in the viewer: after a click on a page, for example. `viewer.selectAll()` does the same from a button of yours. A copy then has **all the pages**.
+- That copy has at once the text of the pages near the window, and that of the whole document takes its place when it is read: about two seconds for 500 pages. Meanwhile the pointer shows that something is on its way, and a screen reader says "Copying", then "Copied".
+- The first text stays when the reader goes to another window before the end, when your app is not served with HTTPS, or when the browser refuses. Another copy in the page stops this one.
+- A copy of the whole document has up to 200,000 characters of each page and 30 million in all. A page that does not come in 30 seconds is left out.
+- The copy is plain text, without fonts and sizes. A page whose text is not ready yet, or cannot be read, is missing from it, with a warning in the console in development mode. After a copy of the whole document a screen reader says how many.
 - When the selection begins or ends outside the viewer, the browser copies it by itself: only the pages in the DOM, with no new line between two of them.
 - Inside a shadow root, such as that of a component with `ViewEncapsulation.ShadowDom`, all copies are the browser's, and the selected pages are not kept.
 - A drag that starts on a link selects nothing, as in any web page. One that starts elsewhere goes through the links.

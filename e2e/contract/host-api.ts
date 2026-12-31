@@ -109,6 +109,7 @@ export interface HostApi {
   set(inputs: HostInputs): void;
   get(): HostState;
   goTo(page: number, position?: number): void;
+  selectAll(): void;
   /** Resolves to what the viewer answers. */
   download(fileName?: string): Promise<boolean>;
   search(asked: HostSearch): void;

@@ -98,6 +98,51 @@ test.describe('copy', () => {
   });
 });
 
+test.describe('the whole document', () => {
+  const whole = same(pages(1, 120).join('\n'));
+
+  test('is copied after Ctrl+A in the viewer, wherever the reader goes', async ({
+    page,
+    viewer,
+  }) => {
+    await viewer.read({ src: TEXT, page: 5, zoom: 1 });
+    await viewer.drawnWithText(5);
+    const copies = await viewer.laterCopies();
+    await page.locator('.wj-pdf-scroller').focus();
+    await page.keyboard.press('ControlOrMeta+A');
+    await viewer.goTo(60);
+    await viewer.drawnWithText(60);
+    // It is not kept in the DOM, as the end of another selection would be.
+    await expect(page.getByRole('region', { name: 'Page 5 of 120' })).toHaveCount(0);
+    // At once, the pages that are there.
+    const first = same(await viewer.copied());
+    expect(first).toContain(same(textOfPage(60)));
+    expect(first).not.toContain('Page 5\n');
+    const status = page.locator('.wj-pdf-viewer [role=status]');
+    await expect(status).toHaveText('Copied', { timeout: 30_000 });
+    expect((await copies()).map(same)).toEqual([whole]);
+  });
+
+  test('is selected by the app too, and nothing of the app', async ({ page, viewer }) => {
+    await viewer.read({ src: SMALL, zoom: 0.25, toolbar: true });
+    await expect(page.getByText('Page 3', { exact: true })).toBeAttached();
+    await viewer.selectAll();
+    expect(same(await viewer.copied())).toBe('Page 1\nPage 2\nPage 3');
+  });
+
+  test('takes its place in the clipboard', async ({ browserName, context, page, viewer }) => {
+    test.skip(browserName !== 'chromium', 'The others let no test read the clipboard');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await viewer.read({ src: TEXT, zoom: 1 });
+    await viewer.drawnWithText(1);
+    await viewer.selectAll();
+    await page.keyboard.press('ControlOrMeta+C');
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    expect(same(await clipboard())).toMatch(/^Page 1\n/);
+    await expect.poll(async () => same(await clipboard()), { timeout: 30_000 }).toBe(whole);
+  });
+});
+
 test.describe('a drag', () => {
   for (const [name, isPastTheEnd] of [
     ['over the space between the lines', false],

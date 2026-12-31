@@ -190,6 +190,15 @@ describe('selectedText', () => {
     expect(text).toBe(range(1, 51).map(page).join('\n'));
   });
 
+  it('has the pages that it is asked for, when they are more', () => {
+    addPages(...range(1, 53));
+    const all = select([content, 0], [content, 52]);
+    expect(selectedText(all, hosts, { first: 0, end: 60 })).toEqual({
+      text: range(1, 53).map(page).join('\n'),
+      missing: 8,
+    });
+  });
+
   it('counts the pages without a text yet, also those that are not mounted', () => {
     addPages(1, 2, 5);
     hostOf(2).querySelector('.wj-pdf-text')!.remove();

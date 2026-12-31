@@ -15,7 +15,7 @@ export interface SelectedText {
 }
 
 /** From the start of the first range to the end of the last: Firefox can have several. */
-function wholeRange(selection: Selection | null): Range | null {
+export function rangeOf(selection: Selection | null): Range | null {
   if (!selection?.rangeCount) {
     return null;
   }
@@ -46,7 +46,7 @@ function isInText(node: Node): boolean {
  * the viewer or one whose page has left the DOM, counts as the last mounted page on that side.
  */
 export function pagesToKeep(selection: Selection | null, hosts: PageHosts): PageRange {
-  const range = wholeRange(selection);
+  const range = rangeOf(selection);
   if (!selection || !range || (range.collapsed && !isInText(range.startContainer))) {
     return NO_PAGES;
   }
@@ -82,17 +82,28 @@ function textIn(layer: Element, range: Range): string {
   return text.replaceAll('\0', '');
 }
 
-/** The selected text of the pages of `pagesToKeep`, with a new line between two pages. */
-export function selectedText(selection: Selection | null, hosts: PageHosts): SelectedText {
-  const range = wholeRange(selection);
+/** The texts of the pages, with a new line between two of them. */
+export function joinPages(texts: readonly string[]): string {
+  return texts
+    .filter(Boolean)
+    .map((text, index, all) => (index && !all[index - 1].endsWith('\n') ? `\n${text}` : text))
+    .join('');
+}
+
+/** The selected text of the pages, with a new line between two of them. */
+export function selectedText(
+  selection: Selection | null,
+  hosts: PageHosts,
+  { first, end } = pagesToKeep(selection, hosts),
+): SelectedText {
+  const range = rangeOf(selection);
   if (!range || range.collapsed) {
     return { text: '', missing: 0 };
   }
-  const { first, end } = pagesToKeep(selection, hosts);
   const layers = new Map(
     [...hosts].map(([host, index]) => [index, host.querySelector(`.${TEXT_CLASS}`)]),
   );
-  let text = '';
+  const texts: string[] = [];
   let missing = 0;
   for (let index = first; index < end; index++) {
     const layer = layers.get(index);
@@ -100,8 +111,7 @@ export function selectedText(selection: Selection | null, hosts: PageHosts): Sel
       missing++;
       continue;
     }
-    const added = textIn(layer, range);
-    text += added && text && !text.endsWith('\n') ? `\n${added}` : added;
+    texts.push(textIn(layer, range));
   }
-  return { text, missing };
+  return { text: joinPages(texts), missing };
 }

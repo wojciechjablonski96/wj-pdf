@@ -152,6 +152,10 @@ export class Host implements HostApi {
     this.viewer()?.goTo(page, position);
   }
 
+  selectAll(): void {
+    this.viewer()?.selectAll();
+  }
+
   async download(fileName?: string): Promise<boolean> {
     return (await this.viewer()?.download(fileName)) ?? false;
   }
