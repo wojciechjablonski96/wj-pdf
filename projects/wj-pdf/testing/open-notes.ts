@@ -19,6 +19,7 @@ export function openNotes(document: PDFDocumentProxy | null = documentOf()) {
     layerName: () => word,
     show: ({ id }) => shown.push(id),
     placeAt: (x, y) => ({ page: 1, x, y, rotation: 0 }),
+    picture: async (file) => (file.size ? NEW.picture : null),
     write: async (all) => {
       written.push(all.map(({ id }) => id));
       return new Uint8Array(all.length);

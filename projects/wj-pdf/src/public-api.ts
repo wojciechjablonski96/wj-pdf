@@ -10,6 +10,7 @@ export type {
   WjPdfNewNoteLayer,
   WjPdfNote,
   WjPdfNoteAccess,
+  WjPdfNoteButton,
   WjPdfNoteChange,
   WjPdfNoteCommon,
   WjPdfNoteDefault,

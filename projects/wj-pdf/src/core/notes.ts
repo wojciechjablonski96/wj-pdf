@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
+import type { NewPicture } from './new-picture';
 import { checkLayer, checkNote, isName, isRecord, weightOf } from './note-check';
 import { NoteHistory, touches } from './note-history';
 import { fill, FORMAT, openData, VERSION, type DocumentMark } from './note-reader';
@@ -31,6 +32,7 @@ import {
   type Signal,
   type WritableSignal,
 } from './signals';
+import { authorOf, showCurrentLayer } from './tool-notes';
 
 /**
  * The notes over the open document. Another document forgets them. A method that cannot do what it
@@ -94,6 +96,14 @@ export interface WjPdfNotes {
   placeAt(clientX: number, clientY: number): WjPdfNotePlace | null;
 
   /**
+   * Puts the picture in this file, a PNG, a JPEG or a WebP, in the middle of what the reader sees, and
+   * selects it. The current layer is shown. The picture is drawn again, without what else is in the
+   * file, and a large one is made smaller. Resolves to the `id` of its note, or to `null` when the
+   * file is not such a picture, when it is too large, or when there is no page or no room for it.
+   */
+  addPicture(file: Blob, options?: { readonly alt?: string }): Promise<string | null>;
+
+  /**
    * One step of the undo for all that `run` does before it returns, or none with `undo: false`. What
    * comes after an `await` in it is not in the step.
    */
@@ -132,6 +142,8 @@ export interface NotesOptions {
   /** Brings the reader to a note, which is in a layer that is shown, and the focus too if it is asked. */
   readonly show: (note: WjPdfNote, isFocused: boolean) => void;
   readonly placeAt: (clientX: number, clientY: number) => WjPdfNotePlace | null;
+  /** What a note of the picture in this file has, in the middle of what the reader sees. */
+  readonly picture: (file: Blob) => Promise<NewPicture | null>;
   /** The file of the document of this moment, with these notes. */
   readonly write: (notes: readonly WjPdfNote[]) => Promise<Uint8Array | null>;
 }
@@ -459,6 +471,19 @@ export class Notes implements WjPdfNotes {
 
   placeAt(clientX: number, clientY: number): WjPdfNotePlace | null {
     return this.act(null, () => this.options.placeAt(clientX, clientY));
+  }
+
+  async addPicture(file: Blob, options?: { readonly alt?: string } | null): Promise<string | null> {
+    const state = untracked(this.state);
+    const picture = state && (await this.options.picture(file));
+    // Another document may have come meanwhile.
+    if (!picture || state !== untracked(this.state)) {
+      return null;
+    }
+    showCurrentLayer(this);
+    const id = this.add({ ...picture, ...authorOf(this), alt: options?.alt });
+    if (id !== null) this.select(id);
+    return id;
   }
 
   edit(run: () => void, { undo = true }: { readonly undo?: boolean } = {}): void {

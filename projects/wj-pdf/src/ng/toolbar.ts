@@ -20,7 +20,7 @@ import { shownCommands, type WjPdfCommands } from '../core/commands';
 import type { WjPdfError } from '../core/errors';
 import { FullScreen } from '../core/full-screen';
 import { NoteCommands } from '../core/note-commands';
-import type { WjPdfNoteTool } from '../core/note-types';
+import type { WjPdfNoteButton } from '../core/note-types';
 import { SearchRules } from '../core/search-rules';
 import { Toolbar, ZOOM_PERCENTS } from '../core/toolbar';
 import { Icon } from './icon';
@@ -68,8 +68,8 @@ export class WjPdfToolbar {
   readonly fileName = input<string | null>(null);
   /** Whether the downloaded file has the notes that are shown, if there are any. */
   readonly downloadNotes = input(true);
-  /** The tools of the command `notes`, in this order. Without them, all. */
-  readonly noteTools = input<readonly WjPdfNoteTool[] | null>(null);
+  /** The buttons of the command `notes`, in this order. Without them, all. */
+  readonly noteTools = input<readonly WjPdfNoteButton[] | null>(null);
   /** Whether the search bar is open. Without the command `search` it is always `false`. */
   readonly searchOpen = model(false);
   /**

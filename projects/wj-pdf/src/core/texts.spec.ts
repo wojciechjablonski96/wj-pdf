@@ -67,6 +67,19 @@ describe('resolveTexts', () => {
     ]);
   });
 
+  it.each([
+    ['English', resolveTexts()],
+    ['Italian', WJ_PDF_IT],
+  ])('says the numbers and the names that it is given, in %s', (_, texts) => {
+    for (const [key, text] of Object.entries(texts)) {
+      if (typeof text === 'function') {
+        const given = ['first', 'second'].slice(0, text.length);
+        const said = (text as (...given: string[]) => string)(...given);
+        given.forEach((each) => expect(said, key).toContain(each));
+      }
+    }
+  });
+
   it('has all the texts in Italian', () => {
     const english = resolveTexts();
     const same = (Object.keys(english) as (keyof WjPdfTexts)[]).filter(

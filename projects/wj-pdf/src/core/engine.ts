@@ -33,6 +33,7 @@ import {
 } from './loader';
 import { mountPage } from './mounted-page';
 import { partOfNote } from './note-shapes';
+import type { NewPicture, View } from './new-picture';
 import type { WjPdfNote, WjPdfNotePlace } from './note-types';
 import { NoteFocus } from './note-focus';
 import { followNotes } from './note-input';
@@ -361,6 +362,7 @@ export class Engine {
       layerName: () => this.inputs?.noteLayer() ?? '',
       show: (note, isFocused) => this.showNote(note, isFocused),
       placeAt: (x, y) => this.placeAt(x, y),
+      picture: (file) => this.newPicture(file),
       write: (notes) => this.withNotes(notes),
     });
     this.wholeCopy = new WholeCopy({
@@ -697,6 +699,28 @@ export class Engine {
       }
     }
     return null;
+  }
+
+  /** What a note of the picture in this file has, in the middle of what the reader sees. */
+  private async newPicture(file: Blob): Promise<NewPicture | null> {
+    const part = await import('./new-picture').catch((cause: unknown) => {
+      this.config.warn?.(`The picture cannot be added: ${String(cause)}`);
+    });
+    return part ? part.newPicture(file, () => this.view()) : null;
+  }
+
+  private view(): View | null {
+    const pages = Array.from(this.hosts, ([host, index]) => ({
+      page: this.arrivedPages.get(index),
+      box: host.getBoundingClientRect(),
+    }));
+    return (
+      this.scroller && {
+        window: windowOf(this.scroller),
+        turn: this.turn(),
+        pages: pages.filter((one): one is View['pages'][number] => !!one.page),
+      }
+    );
   }
 
   private goToPart(index: number, { top, bottom }: PagePart): void {

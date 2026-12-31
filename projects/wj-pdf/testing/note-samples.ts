@@ -5,7 +5,9 @@ const NOW = '2026-12-31T10:00:00.000Z';
 export const LINE = [10, 720, 110, 720, 10, 700, 110, 700];
 
 /** One of each kind, with all that it needs and nothing more. */
-export const NEW: Readonly<Record<'highlight' | 'text' | 'drawing' | 'picture', WjPdfNewNote>> = {
+export const NEW: {
+  readonly [K in WjPdfNewNote['kind']]: Extract<WjPdfNewNote, { readonly kind: K }>;
+} = {
   highlight: { kind: 'highlight', page: 1, quads: [LINE], text: 'words' },
   text: { kind: 'text', page: 1, x: 10, y: 20, text: 'Hello' },
   drawing: { kind: 'drawing', page: 2, lines: [[1, 2, 3, 4]] },

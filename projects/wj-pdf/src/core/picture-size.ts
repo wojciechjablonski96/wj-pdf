@@ -1,5 +1,11 @@
 import type { Size } from './layout';
 
+/**
+ * In pixels. Of a picture that declares more, nothing is read: it could fill the memory. A page does not
+ * show it either.
+ */
+export const MAX_DECLARED = 64_000_000;
+
 /** Some bytes of a file, or `null` when they are not all there. */
 type Bytes = (at: number, count: number) => Uint8Array | null;
 
@@ -146,6 +152,19 @@ function webpSize(bytes: Bytes): Size | null {
 }
 
 const READERS = { png: pngSize, jpeg: jpegSize, webp: webpSize };
+
+/** The kind of picture that these bytes are, and how many pixels it declares: as `pictureSize()`. */
+export function pictureIn(file: Uint8Array): { readonly type: string; readonly size: Size } | null {
+  const bytes: Bytes = (at, count) =>
+    at + count > file.length ? null : file.slice(at, at + count);
+  for (const [name, sizeIn] of Object.entries(READERS)) {
+    const size = sizeIn(bytes);
+    if (size && size.width > 0 && size.height > 0) {
+      return { type: `image/${name}`, size };
+    }
+  }
+  return null;
+}
 
 /**
  * How many pixels a picture declares, read from its first bytes: a small file can declare a picture that

@@ -77,7 +77,7 @@ Methods:
 | `[fullscreenElement]` | `HTMLElement \| null`   | `null`   | What to show on the whole screen: the element with the toolbar and the viewer. Without it there is no such command |
 | `[fileName]`          | `string \| null`        | `null`   | The name of the downloaded file. Without it, the one in the address when it ends in `.pdf`, or `document.pdf` |
 | `[downloadNotes]`     | `boolean`               | `true`   | Whether the downloaded file has the [notes](../reading/notes/#a-pdf-with-the-notes) that are shown      |
-| `[noteTools]`         | `readonly WjPdfNoteTool[] \| null` | `null` | Which tools for the notes it shows with the command `notes`, in this order. Without it, all |
+| `[noteTools]`         | `readonly WjPdfNoteButton[] \| null` | `null` | Which buttons for the notes it shows with the command `notes`, in this order. Without it, all |
 | `[(searchOpen)]`    | `boolean`               | `false`  | Whether the search bar is open. Without the command `search` it is always `false`                     |
 | `[(sidePanelOpen)]` | `boolean`               | `false`  | Whether the panel of the app is open. The button shows it and changes it; the app shows the panel     |
 
@@ -222,6 +222,7 @@ All are `boolean`, and can be missing.
 | `noteMenu`, `moveNoteTo` | `Options of the note`, its button, and `Move to`, over the names of the other layers |
 | `layerDeleted`, `moved` | `Layer deleted` and `Moved`: what was done, for screen readers |
 | `highlightTool`, `textTool`, `drawingTool` | `Highlight`, `Write` and `Draw`, the buttons of the tools |
+| `addPicture`, `pictureNotAdded` | `Add a picture`, the button, and what it says of a file that it cannot add |
 | `noteColor`, `noteThickness`, `noteOpacity`, `noteSize` | `Colour`, `Thickness`, `Opacity` and `Size`, what a new note begins with |
 | `undo`, `redo` | `Undo` and `Redo`, the buttons for the notes |
 | `outline`                | `Outline`, the outline and its tab            |
@@ -428,6 +429,7 @@ Signals to write:
 | `moveLayer(id, index)` | `boolean` | Puts it at this place, from 0, the lowest |
 | `removeLayer(id)` | `boolean` | Takes it away with its notes |
 | `add(note)` | `string \| null` | Adds a note over the others of its layer, or of the current one, and gives its `id` |
+| `addPicture(file, options?)` | `Promise<string \| null>` | Puts the PNG, the JPEG or the WebP in this `Blob` in the middle of what the reader sees, selects it, and gives its `id`. `{ alt }` describes it. `null` when it cannot be added |
 | `change(id, change)` | `boolean` | Makes all of the change, or nothing. With `layer` the note goes to another one |
 | `remove(id)` | `boolean` | Takes a note away |
 | `selected()` | `string \| null` | The id of the selected note, the one with the frame |
@@ -602,6 +604,14 @@ Each member is optional. Without a list there are the five colours of the librar
 | `highlight` | `{ color, opacity }` | `#ffdd57`, 1 |
 | `text` | `{ color, size }` | `#000000`, 14 |
 | `drawing` | `{ color, opacity, thickness }` | `#e03131`, 1, 2 |
+
+### `WjPdfNoteButton`
+
+What `[noteTools]` of the toolbar takes: each [`WjPdfNoteTool`](#wjpdfnotetool), for the button that takes that tool, and
+
+| Value | What the button does |
+| :- | :- |
+| `'picture'` | Adds a picture from a file |
 
 ### `WjPdfNoteTool`
 

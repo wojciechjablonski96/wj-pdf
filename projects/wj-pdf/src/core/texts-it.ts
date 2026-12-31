@@ -43,6 +43,9 @@ export const WJ_PDF_IT: WjPdfTexts = {
   highlightTool: 'Evidenzia',
   textTool: 'Scrivi',
   drawingTool: 'Disegna',
+  addPicture: "Aggiungi un'immagine",
+  pictureNotAdded:
+    "L'immagine non è stata aggiunta. Deve essere PNG, JPEG o WebP, non troppo grande, con una pagina in vista.",
   noteColor: 'Colore',
   noteThickness: 'Spessore',
   noteOpacity: 'Opacità',

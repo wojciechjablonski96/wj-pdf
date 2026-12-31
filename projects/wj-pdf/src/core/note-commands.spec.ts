@@ -1,13 +1,13 @@
 import { NoteCommands, type NotesViewer } from './note-commands';
 import { NOTE_STYLE } from './note-style';
-import type { WjPdfNoteColors, WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
+import type { WjPdfNoteButton, WjPdfNoteColors, WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
 import { computed, signal } from './signals';
 import { resolveViewerTexts } from './texts';
 
 const TEXTS = resolveViewerTexts();
 
 /** A viewer with a document, and `steps` things to undo. */
-function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
+function rules(wanted: readonly WjPdfNoteButton[] | null = null) {
   const status = signal<ReturnType<NotesViewer['status']>>('ready');
   const tool = signal<WjPdfNoteTool | null>(null);
   const style = signal<WjPdfNoteStyle>(NOTE_STYLE);
@@ -22,6 +22,8 @@ function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
     }
     return canMove;
   };
+  const addPicture = vi.fn<NotesViewer['notes']['addPicture']>(async () => 'new');
+  const goTo = vi.fn<NotesViewer['notes']['goTo']>(() => true);
   const viewer: NotesViewer = {
     status,
     notes: {
@@ -32,11 +34,13 @@ function rules(wanted: readonly WjPdfNoteTool[] | null = null) {
       canRedo: computed(() => undone() > 0),
       undo: () => move(steps, undone),
       redo: () => move(undone, steps),
+      addPicture,
+      goTo,
     },
   };
   const tools = signal(wanted);
   const commands = new NoteCommands(signal(viewer), tools);
-  return { commands, status, tool, style, colors, steps, tools };
+  return { commands, status, tool, style, colors, steps, tools, addPicture, goTo };
 }
 
 function key(init: KeyboardEventInit, on: HTMLElement = document.body): KeyboardEvent {
@@ -50,18 +54,18 @@ const undoKeys = { key: 'z', code: 'KeyZ', ctrlKey: true };
 describe('NoteCommands, the tools', () => {
   it('has all of them, or those that the app wants, in its order', () => {
     const { commands, tools } = rules();
-    expect(commands.tools()).toEqual(['highlight', 'text', 'drawing']);
-    tools.set(['drawing', 'highlight', 'drawing']);
-    expect(commands.tools()).toEqual(['drawing', 'highlight']);
+    expect(commands.buttons()).toEqual(['highlight', 'text', 'drawing', 'picture']);
+    tools.set(['picture', 'drawing', 'highlight', 'drawing']);
+    expect(commands.buttons()).toEqual(['picture', 'drawing', 'highlight']);
     tools.set([]);
-    expect(commands.tools()).toEqual([]);
+    expect(commands.buttons()).toEqual([]);
   });
 
   it('leaves out what is not a tool, and takes what is not a list as nothing said', () => {
-    const { commands, tools } = rules(['eraser', 'text'] as unknown as WjPdfNoteTool[]);
-    expect(commands.tools()).toEqual(['text']);
-    tools.set('text' as unknown as WjPdfNoteTool[]);
-    expect(commands.tools()).toHaveLength(3);
+    const { commands, tools } = rules(['eraser', 'text'] as unknown as WjPdfNoteButton[]);
+    expect(commands.buttons()).toEqual(['text']);
+    tools.set('text' as unknown as WjPdfNoteButton[]);
+    expect(commands.buttons()).toHaveLength(4);
   });
 
   it('takes a tool, changes it, and puts it down', () => {
@@ -129,16 +133,51 @@ describe('NoteCommands, the tools', () => {
 
   it('has an icon and a name for each', () => {
     const { commands } = rules();
-    expect(commands.tools().map((tool) => commands.icon(tool))).toEqual([
+    expect(commands.buttons().map((button) => commands.icon(button))).toEqual([
       'highlight',
       'text',
       'drawing',
+      'picture',
     ]);
-    expect(commands.tools().map((tool) => commands.text(tool))).toEqual([
+    expect(commands.buttons().map((button) => commands.text(button))).toEqual([
       'highlightTool',
       'textTool',
       'drawingTool',
+      'addPicture',
     ]);
+  });
+});
+
+describe('NoteCommands, a picture', () => {
+  const file = new Blob(['picture']);
+
+  it('is added without a tool, and gets the focus', async () => {
+    const { addPicture, commands, goTo, tool } = rules();
+    commands.toggle('drawing');
+    const adding = commands.addPicture(file);
+    expect(tool()).toBeNull();
+    expect(await adding).toBe(true);
+    expect(addPicture).toHaveBeenCalledExactlyOnceWith(file);
+    expect(goTo).toHaveBeenCalledExactlyOnceWith('new', { focus: true });
+    expect(commands.said()).toBeNull();
+  });
+
+  it('does not take the focus from who has taken a tool meanwhile', async () => {
+    const { commands, goTo } = rules();
+    const adding = commands.addPicture(file);
+    commands.toggle('text');
+    expect(await adding).toBe(true);
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('says that it cannot be added, also twice', async () => {
+    const { addPicture, commands, goTo } = rules();
+    addPicture.mockResolvedValue(null);
+    expect(await commands.addPicture(file)).toBe(false);
+    expect(commands.said()).toEqual({ text: 'pictureNotAdded', count: 1 });
+    await commands.addPicture(file);
+    expect(commands.said()).toEqual({ text: 'pictureNotAdded', count: 2 });
+    expect(goTo).not.toHaveBeenCalled();
   });
 });
 

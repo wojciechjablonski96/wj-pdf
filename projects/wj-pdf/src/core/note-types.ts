@@ -166,6 +166,9 @@ export interface WjPdfNoteStyle {
 /** What the reader writes notes with. */
 export type WjPdfNoteTool = 'highlight' | 'text' | 'drawing';
 
+/** A button of the toolbar for the notes: one that takes a tool, or the one that adds a picture. */
+export type WjPdfNoteButton = WjPdfNoteTool | 'picture';
+
 /** The notes of a document as plain data, to save. */
 export interface WjPdfNotesData {
   readonly format: 'wj-pdf-notes';

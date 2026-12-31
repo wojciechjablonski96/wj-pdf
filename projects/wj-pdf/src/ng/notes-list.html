@@ -159,10 +159,11 @@
                 [title]="label.name"
                 (click)="viewer().notes.goTo(row.note.id, { focus: true })"
               >
-                <span
-                  class="wj-pdf-notes-color"
-                  [style.background]="row.note.kind === 'picture' ? null : row.note.color"
-                ></span>
+                @if (row.note.kind === 'picture') {
+                  <wj-pdf-icon name="picture" />
+                } @else {
+                  <span class="wj-pdf-notes-color" [style.background]="row.note.color"></span>
+                }
                 <span class="wj-pdf-notes-words">
                   {{ label.words }}
                   @if (label.comment && !isWriting) {

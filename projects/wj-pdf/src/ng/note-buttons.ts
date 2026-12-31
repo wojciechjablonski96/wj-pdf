@@ -61,6 +61,25 @@ export class NoteButtons {
     return said ? this.texts()[said.text] + (said.count % 2 ? '' : '\u00a0') : '';
   });
 
+  /** The window of the system for the files. The menu would stay over the new picture. */
+  protected pick(picker: HTMLInputElement): void {
+    if (this.rules().isReady()) {
+      this.menu().nativeElement.hidePopover();
+      picker.click();
+    }
+  }
+
+  protected async add(picker: HTMLInputElement, failure: HTMLElement): Promise<void> {
+    const file = picker.files?.[0];
+    // Or the browser would say nothing when the reader takes the same file again.
+    picker.value = '';
+    const isAdded = !file || (await this.rules().addPicture(file));
+    // The app may have taken the toolbar away meanwhile.
+    if (!isAdded && failure.isConnected) {
+      failure.showPopover();
+    }
+  }
+
   /** With the keyboard, also for the tool that is already in use. */
   protected openLook(event: Event, tool: WjPdfNoteTool): void {
     const look = this.rules().inUse() === tool ? this.look()?.nativeElement : null;

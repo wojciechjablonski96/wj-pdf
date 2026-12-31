@@ -110,6 +110,9 @@ export type WjPdfNote = WjPdfHighlight | WjPdfTextNote | WjPdfDrawing | WjPdfPic
 export type WjPdfNoteAccess = 'open' | 'locked' | 'fixed';
 
 // @public
+export type WjPdfNoteButton = WjPdfNoteTool | 'picture';
+
+// @public
 export type WjPdfNoteChange<N extends WjPdfNote = WjPdfNote> = N extends WjPdfNote ? Partial<Omit<N, 'id' | 'kind' | 'created' | 'changed'>> : never;
 
 // @public
@@ -170,6 +173,9 @@ export interface WjPdfNotePlace {
 export interface WjPdfNotes {
     add(note: WjPdfNewNote): string | null;
     addLayer(layer?: WjPdfNewNoteLayer): string | null;
+    addPicture(file: Blob, options?: {
+        readonly alt?: string;
+    }): Promise<string | null>;
     apply(data: unknown, options?: WjPdfNotesApplyOptions): WjPdfNotesApplied;
     readonly author: WritableSignal<string | null>;
     // (undocumented)
@@ -472,6 +478,7 @@ export interface WjPdfTextNote extends WjPdfNoteCommon {
 export interface WjPdfTexts {
     // (undocumented)
     readonly addLayer: string;
+    readonly addPicture: string;
     // (undocumented)
     readonly black: string;
     // (undocumented)
@@ -575,6 +582,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly pageWidth: string;
     // (undocumented)
+    readonly pictureNotAdded: string;
+    // (undocumented)
     readonly pictureNote: string;
     // (undocumented)
     readonly pink: string;
@@ -654,7 +663,7 @@ export class WjPdfToolbar {
     readonly fileName: InputSignal<string | null>;
     readonly fileOpened: OutputEmitterRef<File>;
     readonly fullscreenElement: InputSignal<HTMLElement | null>;
-    readonly noteTools: InputSignal<readonly WjPdfNoteTool[] | null>;
+    readonly noteTools: InputSignal<readonly WjPdfNoteButton[] | null>;
     openSearch(): void;
     readonly searchOpen: ModelSignal<boolean>;
     readonly sidePanelOpen: ModelSignal<boolean>;

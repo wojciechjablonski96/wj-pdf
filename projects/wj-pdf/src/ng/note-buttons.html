@@ -1,36 +1,49 @@
-@for (tool of rules().tools(); track tool) {
-  <button
-    class="wj-pdf-toolbar-button wj-pdf-toolbar-tool wj-pdf-toolbar-roomy"
-    type="button"
-    [attr.aria-disabled]="!rules().isReady()"
-    [attr.aria-expanded]="rules().inUse() === tool ? isLookOpen() : null"
-    [attr.aria-label]="texts()[rules().text(tool)]"
-    [attr.aria-pressed]="rules().inUse() === tool"
-    [title]="texts()[rules().text(tool)]"
-    (click)="take($event, tool)"
-    (keydown.arrowDown)="openLook($event, tool)"
-  >
-    <wj-pdf-icon [name]="rules().icon(tool)" />
-  </button>
-  @if (rules().inUse() === tool) {
-    <div
-      #look
-      class="wj-pdf-toolbar-menu wj-pdf-toolbar-look wj-pdf-toolbar-roomy"
-      popover
-      role="group"
-      [attr.aria-label]="texts()[rules().text(tool)]"
-      (toggle)="isLookOpen.set($event.newState === 'open')"
+@for (button of rules().buttons(); track button) {
+  @if (button === 'picture') {
+    <button
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-picture wj-pdf-toolbar-roomy"
+      type="button"
+      [attr.aria-disabled]="!rules().isReady()"
+      [attr.aria-label]="texts().addPicture"
+      [title]="texts().addPicture"
+      (click)="pick(picker)"
     >
-      <wj-pdf-note-look
-        [format]="format()"
-        [percentText]="percentText()"
-        [rules]="rules()"
-        [texts]="texts()"
-      />
-    </div>
+      <wj-pdf-icon name="picture" />
+    </button>
+  } @else {
+    <button
+      class="wj-pdf-toolbar-button wj-pdf-toolbar-tool wj-pdf-toolbar-roomy"
+      type="button"
+      [attr.aria-disabled]="!rules().isReady()"
+      [attr.aria-expanded]="rules().inUse() === button ? isLookOpen() : null"
+      [attr.aria-label]="texts()[rules().text(button)]"
+      [attr.aria-pressed]="rules().inUse() === button"
+      [title]="texts()[rules().text(button)]"
+      (click)="take($event, button)"
+      (keydown.arrowDown)="openLook($event, button)"
+    >
+      <wj-pdf-icon [name]="rules().icon(button)" />
+    </button>
+    @if (rules().inUse() === button) {
+      <div
+        #look
+        class="wj-pdf-toolbar-menu wj-pdf-toolbar-look wj-pdf-toolbar-roomy"
+        popover
+        role="group"
+        [attr.aria-label]="texts()[rules().text(button)]"
+        (toggle)="isLookOpen.set($event.newState === 'open')"
+      >
+        <wj-pdf-note-look
+          [format]="format()"
+          [percentText]="percentText()"
+          [rules]="rules()"
+          [texts]="texts()"
+        />
+      </div>
+    }
   }
 }
-@if (rules().tools().length > 0) {
+@if (rules().buttons().length > 0) {
   <span class="wj-pdf-toolbar-line wj-pdf-toolbar-roomy"></span>
 }
 <button
@@ -55,7 +68,7 @@
 </button>
 
 <button
-  class="wj-pdf-toolbar-button wj-pdf-toolbar-tight"
+  class="wj-pdf-toolbar-button wj-pdf-toolbar-picture wj-pdf-toolbar-tight"
   type="button"
   [attr.aria-label]="name()"
   [attr.popovertarget]="menuId"
@@ -65,16 +78,27 @@
   <wj-pdf-icon [name]="icon()" />
 </button>
 <div #menu class="wj-pdf-toolbar-menu wj-pdf-toolbar-tight" popover [id]="menuId">
-  @for (tool of rules().tools(); track tool) {
-    <button
-      class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
-      type="button"
-      [attr.aria-disabled]="!rules().isReady()"
-      [attr.aria-pressed]="rules().inUse() === tool"
-      (click)="take($event, tool)"
-    >
-      <wj-pdf-icon [name]="rules().icon(tool)" />{{ texts()[rules().text(tool)] }}
-    </button>
+  @for (button of rules().buttons(); track button) {
+    @if (button === 'picture') {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+        type="button"
+        [attr.aria-disabled]="!rules().isReady()"
+        (click)="pick(picker)"
+      >
+        <wj-pdf-icon name="picture" />{{ texts().addPicture }}
+      </button>
+    } @else {
+      <button
+        class="wj-pdf-toolbar-button wj-pdf-toolbar-entry"
+        type="button"
+        [attr.aria-disabled]="!rules().isReady()"
+        [attr.aria-pressed]="rules().inUse() === button"
+        (click)="take($event, button)"
+      >
+        <wj-pdf-icon [name]="rules().icon(button)" />{{ texts()[rules().text(button)] }}
+      </button>
+    }
   }
   @if (rules().inUse()) {
     <hr class="wj-pdf-toolbar-rule" />
@@ -85,7 +109,7 @@
       [texts]="texts()"
     />
   }
-  @if (rules().tools().length > 0) {
+  @if (rules().buttons().length > 0) {
     <hr class="wj-pdf-toolbar-rule" />
   }
   <button
@@ -105,4 +129,15 @@
     <wj-pdf-icon name="redo" />{{ texts().redo }}
   </button>
 </div>
+<input
+  #picker
+  accept="image/png,image/jpeg,image/webp"
+  class="wj-pdf-toolbar-picker"
+  type="file"
+  [attr.aria-label]="texts().addPicture"
+  (change)="add(picker, failure)"
+/>
+<p #failure class="wj-pdf-toolbar-menu wj-pdf-toolbar-failure" popover>
+  {{ texts().pictureNotAdded }}
+</p>
 <span class="wj-pdf-toolbar-spoken" role="status">{{ spoken() }}</span>

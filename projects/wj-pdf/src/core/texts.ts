@@ -58,6 +58,9 @@ export interface WjPdfTexts {
   readonly highlightTool: string;
   readonly textTool: string;
   readonly drawingTool: string;
+  /** The button that adds a picture from a file, and what it says of a file that it cannot add. */
+  readonly addPicture: string;
+  readonly pictureNotAdded: string;
   /** What a new note begins with. */
   readonly noteColor: string;
   readonly noteThickness: string;
@@ -272,6 +275,9 @@ const english = (): WjPdfTexts => ({
   highlightTool: 'Highlight',
   textTool: 'Write',
   drawingTool: 'Draw',
+  addPicture: 'Add a picture',
+  pictureNotAdded:
+    'The picture was not added. It must be a PNG, a JPEG or a WebP, not too large, with a page in sight.',
   noteColor: 'Colour',
   noteThickness: 'Thickness',
   noteOpacity: 'Opacity',

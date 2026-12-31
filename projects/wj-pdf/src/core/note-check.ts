@@ -32,7 +32,7 @@ export const MAX_WEIGHT: Weight = { characters: 100_000_000, numbers: 5_000_000 
 const MAX_ID = 100;
 export const MAX_NAME = 200;
 export const MAX_TEXT = 10_000;
-const MAX_PICTURE = 10_000_000;
+export const MAX_PICTURE = 10_000_000;
 const MAX_QUADS = 2_000;
 /** In one drawing. */
 const MAX_NUMBERS = 200_000;

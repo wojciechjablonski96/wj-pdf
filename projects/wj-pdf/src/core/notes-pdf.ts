@@ -12,7 +12,7 @@ import type {
   WjPdfPicture,
   WjPdfTextNote,
 } from './note-types';
-import { pictureSize } from './picture-size';
+import { MAX_DECLARED, pictureSize } from './picture-size';
 
 // pdf.js does not document the names in its storage, nor the shape of what is in it. All that this library
 // knows of them is in this file, and the contract tests read the result again.
@@ -27,8 +27,6 @@ const PIXELS_PER_POINT = (4 * 96) / 72;
 /** Of one picture: what every browser can draw. */
 const MAX_PIXELS = 16_000_000;
 const MAX_SIDE = 8_192;
-/** Of a file that declares more, nothing is read: it could fill the memory. A page does not show it either. */
-const MAX_DECLARED = 64_000_000;
 /** Of all the pictures together, which are in the memory at the same time, with 4 bytes for each pixel. */
 const MAX_ALL_PIXELS = 64_000_000;
 

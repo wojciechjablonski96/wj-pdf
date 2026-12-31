@@ -482,6 +482,19 @@ never be deleted when its replacement is not written.
 - The words of a note and its comment take one line each. The whole is in the title, and for screen readers in the name.
 - What the reader writes in a field is theirs. The app may change the name or the comment, move the row or hide the layer: what was written goes on, or is saved. Only a layer that the app locks or removes loses it.
 - 500 notes at first, and a button for 500 more.
+
+**As built in the first part of E**, the pictures:
+
+- The public method is `viewer.notes.addPicture(file, { alt })`, so an app with its own toolbar, or a drop, does the same as our button. It resolves to the `id`, or to `null`: an app needs one answer for "it is not there". What reads the file comes with the first picture.
+- The place is that of the page of which most is seen, when the file has been read: the reader may scroll meanwhile. The picture is upright as the reader sees the page, 0.75 points for each pixel, at most half of what is seen, and at least 8 points.
+- The type is found in the bytes, with the same check as the other notes. Before anything is decoded: at most 50 MB, and 64 million declared pixels.
+- Every picture is drawn again, also a small one: the review found that our button gives the app no way to take the place of a photo out of the file, and who reads the notes would have it. A photo that says that it is turned is written upright. The cost: a small JPEG is compressed twice, and a browser that hides what a canvas has (Tor Browser) spoils the picture, as it already did for the large ones and in the PDF. `add()` keeps the bytes.
+- A thin picture keeps its shape: to have 8 points it grows as a whole, while all of it is seen.
+- As the tools do, it shows the current layer and writes the `author`.
+- Known: a turned photo that an app gives with `add()` loses some detail in the PDF, because its size is read as it is stored.
+- When it is still over 10 million characters, it is made smaller by 30 % at a time.
+- `noteTools` takes `WjPdfNoteButton`: the tools and `'picture'`. A picture is still not a tool, and `viewer.notes.tool` does not know it.
+- The button puts down the tool in use, and the picture gets the focus, so that the arrows move it.
 - The panel looks as the picture that the owner chose. The lock of a `'fixed'` layer is a picture, not a button.
 
 ### W13. What is downloaded

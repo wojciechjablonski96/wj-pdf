@@ -10,7 +10,7 @@ import Example from '../../../components/Example.astro';
 The notes are yours to save. The library gives them as plain data, and stores nothing by itself.
 
 :::caution
-In this version the reader highlights text, writes and draws, and selects, changes and deletes any note. The pictures come from your app: the reader has no tool for them yet.
+In this version the reader highlights text, writes, draws and adds pictures, and selects, changes and deletes any note.
 :::
 
 <Example name="notes" title="Notes that are saved a moment after each change, and come back at the next visit" />
@@ -172,6 +172,28 @@ With `viewer.notes.tool.set('drawing')` the reader draws on the pages, with a pe
 - A line keeps only the points that it needs: it is less than half a pixel from where the pointer went.
 - There is no eraser: the undo takes away the last line, and `Delete` the whole selected note.
 - Drawing needs a pointer. To select a drawing, the reader puts down the pen first and clicks it; your app selects it with `select()` or `goTo()`. Then the keys move and delete it.
+
+## The pictures
+
+The toolbar has [a button](../../toolbar/ready/#the-notes) that adds a picture from a file. With a button of your own, or for a file that the reader drops, call `addPicture()`:
+
+```ts
+async drop(file: File) {
+  const id = await this.viewer().notes.addPicture(file, { alt: 'The stamp of the office' });
+  if (id === null) {
+    // Not a PNG, a JPEG or a WebP, or too large; or no page was in sight.
+  }
+}
+```
+
+- The picture goes in the middle of what the reader sees, upright also on a page that is turned, and is selected. It is as large as the browser would show it, and at most half of what is seen.
+- What counts is what is in the file, not its name. A file has at most 50 MB, and a picture 64 million pixels.
+- **The picture is drawn again**, so what else is in the file stays out of the notes, such as the place where a photo was taken. A side of more than 2,000 pixels is made smaller, and the notes that you save stay light. The kind of the picture stays the same, except that a WebP becomes a PNG in the browsers that cannot write one.
+- To keep a picture byte by byte, use `add()` with its data. A browser that is set to hide what a canvas has, as Tor Browser is, spoils the pictures that are drawn again.
+- The current layer is shown, if it was hidden. The author is that of `notes.author`.
+- Nothing is sent anywhere: the picture is in the data of the notes, that your app saves.
+
+For a picture in a place of your choice, use `add()` with its data and `placeAt()`, as below.
 
 ## Going to a note, and placing one
 

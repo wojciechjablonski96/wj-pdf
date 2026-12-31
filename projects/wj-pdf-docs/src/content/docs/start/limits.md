@@ -7,7 +7,7 @@ description: What is not there yet, what to know before you choose the viewer, a
 
 All of this is planned before 1.0, in this order:
 
-1. A panel with the notes and their layers; pictures and signatures as notes.
+1. Signatures as notes.
 2. Printing, forms, two pages side by side, attachments, properties of the file.
 3. Server-side rendering; texts written from right to left, in selection and search.
 

@@ -44,6 +44,12 @@ for (const scheme of ['light', 'dark']) {
       await button(page, 'Draw').click();
       await expect(page.getByRole('slider', { name: 'Thickness' })).toBeVisible();
       expect(await problemsOf(page)).toEqual([]);
+      const chooser = page.waitForEvent('filechooser');
+      await button(page, 'Add a picture').click();
+      const words = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('words') };
+      await (await chooser).setFiles(words);
+      await expect(page.locator('.wj-pdf-toolbar-failure')).toBeVisible();
+      expect(await problemsOf(page)).toEqual([]);
     });
 
     test('in the side panel', async ({ page, viewer }) => {

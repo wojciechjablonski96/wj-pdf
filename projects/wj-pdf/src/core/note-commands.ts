@@ -2,8 +2,13 @@ import type { IconName } from './icons';
 import type { WjPdfStatus } from './loader';
 import { colorsFor } from './note-colors';
 import { NOTE_STYLE, startOf } from './note-style';
-import { isTool } from './note-tools';
-import type { WjPdfNoteColor, WjPdfNoteColors, WjPdfNoteStyle, WjPdfNoteTool } from './note-types';
+import type {
+  WjPdfNoteButton,
+  WjPdfNoteColor,
+  WjPdfNoteColors,
+  WjPdfNoteStyle,
+  WjPdfNoteTool,
+} from './note-types';
 import { computed, signal, type Signal, type WritableSignal } from './signals';
 import type { NoteTexts } from './texts';
 import { undoKey } from './undo-keys';
@@ -19,6 +24,8 @@ export interface NotesViewer {
     readonly canRedo: Signal<boolean>;
     undo(): boolean;
     redo(): boolean;
+    addPicture(file: Blob): Promise<string | null>;
+    goTo(id: string, options?: { readonly focus?: boolean }): boolean;
   };
 }
 
@@ -51,19 +58,27 @@ const OPACITY: NoteRange = {
   step: 0.05,
 };
 
-interface ToolButton {
+interface NoteButton {
   readonly icon: IconName;
-  readonly text: 'highlightTool' | 'textTool' | 'drawingTool';
+  readonly text: 'highlightTool' | 'textTool' | 'drawingTool' | 'addPicture';
   readonly ranges: readonly NoteRange[];
 }
 
-const BUTTONS: Readonly<Record<WjPdfNoteTool, ToolButton>> = {
+const BUTTONS: Readonly<Record<WjPdfNoteButton, NoteButton>> = {
   highlight: { icon: 'highlight', text: 'highlightTool', ranges: [] },
   text: { icon: 'text', text: 'textTool', ranges: [SIZE] },
   drawing: { icon: 'drawing', text: 'drawingTool', ranges: [THICKNESS, OPACITY] },
+  picture: { icon: 'picture', text: 'addPicture', ranges: [] },
 };
 
-const ALL = Object.keys(BUTTONS) as readonly WjPdfNoteTool[];
+const ALL = Object.keys(BUTTONS) as readonly WjPdfNoteButton[];
+
+/** An app without types can give anything. */
+function isButton(value: unknown): value is WjPdfNoteButton {
+  return typeof value === 'string' && Object.hasOwn(BUTTONS, value);
+}
+
+type Said = 'undone' | 'redone' | 'pictureNotAdded';
 
 /** The browser closes it with the same key, and only it. */
 function hasOpenMenu(toolbar: EventTarget | null): boolean {
@@ -73,20 +88,20 @@ function hasOpenMenu(toolbar: EventTarget | null): boolean {
 /** The rules of the buttons for the notes, without a framework. */
 export class NoteCommands {
   /** Those that the app wants, in its order. */
-  readonly tools = computed(() => {
+  readonly buttons = computed(() => {
     const wanted = this.wanted();
-    return Array.isArray(wanted) ? [...new Set(wanted.filter(isTool))] : ALL;
+    return Array.isArray(wanted) ? [...new Set(wanted.filter(isButton))] : ALL;
   });
   readonly isReady = computed(() => this.viewer().status() === 'ready');
   /** One without a button is in use for the app only. */
   readonly inUse = computed(() => {
     const tool = this.viewer().notes.tool();
-    return tool && this.tools().includes(tool) ? tool : null;
+    return tool && this.buttons().includes(tool) ? tool : null;
   });
   readonly canUndo = computed(() => this.viewer().notes.canUndo());
   readonly canRedo = computed(() => this.viewer().notes.canRedo());
 
-  private readonly lastSaid = signal<{ text: 'undone' | 'redone'; count: number } | null>(null);
+  private readonly lastSaid = signal<{ text: Said; count: number } | null>(null);
 
   /** What to say to who does not see it. `count` tells two that are the same apart. */
   readonly said = this.lastSaid.asReadonly();
@@ -107,16 +122,16 @@ export class NoteCommands {
 
   constructor(
     private readonly viewer: Signal<NotesViewer>,
-    private readonly wanted: Signal<readonly WjPdfNoteTool[] | null>,
+    private readonly wanted: Signal<readonly WjPdfNoteButton[] | null>,
   ) {}
 
-  icon(tool: WjPdfNoteTool): IconName {
-    return BUTTONS[tool].icon;
+  icon(button: WjPdfNoteButton): IconName {
+    return BUTTONS[button].icon;
   }
 
-  /** The text that names its button. */
-  text(tool: WjPdfNoteTool): ToolButton['text'] {
-    return BUTTONS[tool].text;
+  /** The text that names it. */
+  text(button: WjPdfNoteButton): NoteButton['text'] {
+    return BUTTONS[button].text;
   }
 
   /** What the reader chooses the colour of the tool in use from. */
@@ -134,6 +149,21 @@ export class NoteCommands {
     const isTaken = this.inUse() !== tool;
     this.viewer().notes.tool.set(isTaken ? tool : null);
     return isTaken;
+  }
+
+  /** Adds the picture in this file, and gives it the focus: the keys move it. Whether it is there. */
+  async addPicture(file: Blob): Promise<boolean> {
+    const { notes } = this.viewer();
+    // Or the next press on the page would write, and not move the picture.
+    notes.tool.set(null);
+    const id = await notes.addPicture(file);
+    if (id === null) {
+      this.tell('pictureNotAdded');
+      return false;
+    }
+    // Unless the reader has gone on: a large file takes a while.
+    if (notes.tool() === null) notes.goTo(id, { focus: true });
+    return true;
   }
 
   /** Of the tool in use, which has it. */
@@ -173,9 +203,13 @@ export class NoteCommands {
 
   private say(isDone: boolean, text: 'undone' | 'redone'): boolean {
     if (isDone) {
-      this.lastSaid.update((last) => ({ text, count: (last?.count ?? 0) + 1 }));
+      this.tell(text);
     }
     return isDone;
+  }
+
+  private tell(text: Said): void {
+    this.lastSaid.update((last) => ({ text, count: (last?.count ?? 0) + 1 }));
   }
 
   /** What the other tools begin with stays as it is. */

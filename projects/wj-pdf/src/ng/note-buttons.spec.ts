@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 
 import type { WjPdfCommands } from '../core/commands';
 import type { WjPdfSource } from '../core/loader';
-import type { WjPdfNoteTool } from '../core/note-types';
+import type { WjPdfNoteButton } from '../core/note-types';
+import { pictureOf } from '../../testing/pictures';
 import { provideWjPdf } from './provide';
 import { WjPdfToolbar } from './toolbar';
 import { WjPdfViewer } from './viewer';
@@ -23,11 +24,11 @@ class App {
   readonly src = signal<WjPdfSource | null>('/wj-test/small.pdf');
   readonly width = signal(1100);
   readonly commands = signal<WjPdfCommands | null>({ notes: true });
-  readonly tools = signal<readonly WjPdfNoteTool[] | null>(null);
+  readonly tools = signal<readonly WjPdfNoteButton[] | null>(null);
   readonly viewer = viewChild.required(WjPdfViewer);
 }
 
-const TOOLS = ['Highlight', 'Write', 'Draw'];
+const TOOLS = ['Highlight', 'Write', 'Draw', 'Add a picture'];
 
 async function opened(prepare?: (app: App) => void) {
   TestBed.configureTestingModule({
@@ -179,6 +180,88 @@ describe('The buttons for the notes', () => {
     expect(notes.style().drawing).toEqual({ color: '#3558a8', thickness: 6, opacity: 0.5 });
     expect(find('Thickness').getAttribute('aria-valuetext')).toBe('6');
     expect(find('Opacity').getAttribute('aria-valuetext')).toBe('50%');
+  });
+});
+
+describe('The buttons for the notes, a picture', () => {
+  const FAILURE = '.wj-pdf-toolbar-failure:popover-open';
+
+  /** As the window of the system does, which a test cannot open. */
+  function choose(bar: Element, ...files: File[]) {
+    const picker = bar.querySelector<HTMLInputElement>('.wj-pdf-note-buttons input[type="file"]')!;
+    const data = new DataTransfer();
+    files.forEach((file) => data.items.add(file));
+    picker.files = data.files;
+    picker.dispatchEvent(new Event('change'));
+    return picker;
+  }
+
+  const spyOnPicker = () =>
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('comes from a file, and has the focus', async () => {
+    const { bar, notes, press } = await opened();
+    const click = spyOnPicker();
+    await press('Draw');
+    await press('Add a picture');
+    expect(click).toHaveBeenCalledOnce();
+    const picker = choose(bar, new File([await pictureOf('png', 40, 20)], 'flag.png'));
+    expect(picker.value).toBe('');
+    await vi.waitFor(() => expect(notes.notes()).toMatchObject([{ kind: 'picture', page: 1 }]));
+    expect(notes.tool()).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement!.className).toContain('note-frame'));
+    expect(bar.querySelector(FAILURE)).toBeNull();
+  });
+
+  it('is not there when the file has none, and the reader is told', async () => {
+    const { bar, find, notes, spoken } = await opened();
+    choose(bar, new File(['words'], 'flag.png', { type: 'image/png' }));
+    await vi.waitFor(() => expect(bar.querySelector(FAILURE)).not.toBeNull());
+    const failure = bar.querySelector(FAILURE)!;
+    expect(failure.textContent).toContain('must be a PNG, a JPEG or a WebP');
+    expect(spoken()).toContain('was not added');
+    const [button, box] = [find('Add a picture'), failure].map((each) =>
+      each.getBoundingClientRect(),
+    );
+    expect(box.top).toBeGreaterThanOrEqual(button.bottom);
+    expect(box.right).toBeCloseTo(button.right, 0);
+    expect(notes.notes()).toEqual([]);
+  });
+
+  it('is not asked for without a document, nor when the reader changes their mind', async () => {
+    const { bar, press, spoken } = await opened((app) => app.src.set(null));
+    const click = spyOnPicker();
+    await press('Add a picture');
+    expect(click).not.toHaveBeenCalled();
+    choose(bar);
+    expect(spoken()).toBe('');
+  });
+
+  it('shows nothing when the toolbar is gone meanwhile', async () => {
+    const { app, bar, fixture } = await opened();
+    const show = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    choose(bar, new File(['words'], 'flag.png'));
+    app.commands.set({ notes: false });
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('closes the menu, where the toolbar is narrow', async () => {
+    const { bar, find, menu, press } = await opened((app) => app.width.set(700));
+    const click = spyOnPicker();
+    find('Notes').click();
+    expect(menu()).not.toBeNull();
+    await press('Add a picture');
+    expect(menu()).toBeNull();
+    expect(click).toHaveBeenCalledOnce();
+    choose(bar, new File(['words'], 'flag.png'));
+    await vi.waitFor(() => expect(bar.querySelector(FAILURE)).not.toBeNull());
+    expect(bar.querySelector(FAILURE)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      find('Notes').getBoundingClientRect().bottom,
+    );
   });
 });
 

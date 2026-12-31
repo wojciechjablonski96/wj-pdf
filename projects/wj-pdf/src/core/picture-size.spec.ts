@@ -109,6 +109,15 @@ it('gives up on a JPEG made only of small parts', () => {
   expect(pictureSize(`data:image/jpeg;base64,${btoa(bytes)}`)).toBeNull();
 });
 
+it.each([
+  ['VP8X', 26, [0]],
+  ['VP8L', 23, [0x2f]],
+  ['VP8 ', 28, [0, 0, 0, 0x9d, 1, 0x2a]],
+  ['ALPH', 40, []],
+])('refuses a WebP that ends before its size: %s', (kind, length, data) => {
+  expect(pictureSize(address('webp', webp(kind, ...data).slice(0, length)))).toBeNull();
+});
+
 it('refuses what is not base64', () => {
   expect(pictureSize('data:image/png;base64,=')).toBeNull();
   expect(pictureSize('data:image/png;base64,A')).toBeNull();
