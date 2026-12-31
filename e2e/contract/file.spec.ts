@@ -138,9 +138,10 @@ for (const renderWorker of [true, false]) {
       await viewer.set({ src: FILED, layersAtOpening: { [red]: false } });
       await expect.poll(() => visible(viewer)).toEqual([false, true, false]);
       await expect.poll(() => squaresOf(sheet(page))).toEqual(WITHOUT_RED);
-      const { frames, red: withRed } = await seen.jsonValue();
-      expect(frames).toBeGreaterThan(0);
-      expect(withRed).toBe(0);
+      // A slow browser may not have had a frame with the drawing yet.
+      const before = (await seen.jsonValue()).frames;
+      await expect.poll(async () => (await seen.jsonValue()).frames).toBeGreaterThan(before);
+      expect((await seen.jsonValue()).red).toBe(0);
     });
   });
 }

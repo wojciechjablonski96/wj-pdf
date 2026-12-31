@@ -53,10 +53,10 @@ describe('WjPdfAttachments', () => {
     const { before, panel, buttons, spoken } = await opened(attachedFiles(FILES));
     expect(before).toBe('');
     expect(panel.querySelector('ul')!.ariaLabel).toBe('Attachments');
-    expect(buttons().map(({ innerText }) => innerText.trim().split(/\s*\n\s*/))).toEqual([
-      ['one.txt', 'The first'],
-      ['two.txt'],
-    ]);
+    // Not `innerText`: it is empty until the browser has laid out a row, which it does late.
+    const texts = (row: Element) =>
+      Array.from(row.querySelectorAll('bdi, .wj-pdf-file-panel-more'), (part) => part.textContent);
+    expect(buttons().map(texts)).toEqual([['one.txt', 'The first'], ['two.txt']]);
 
     buttons()[0].click();
     await vi.waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
