@@ -141,6 +141,15 @@ export interface WjPdfNoteLayer {
 export type WjPdfNoteLayerChange = Omit<WjPdfNewNoteLayer, 'id'>;
 
 // @public
+export interface WjPdfNotePlace {
+    readonly page: number;
+    readonly rotation: WjPdfRotation;
+    readonly x: number;
+    // (undocumented)
+    readonly y: number;
+}
+
+// @public
 export interface WjPdfNotes {
     add(note: WjPdfNewNote): string | null;
     addLayer(layer?: WjPdfNewNoteLayer): string | null;
@@ -157,11 +166,13 @@ export interface WjPdfNotes {
         readonly undo?: boolean;
     }): void;
     export(options?: WjPdfNotesExportOptions): WjPdfNotesData | null;
+    goTo(id: string): boolean;
     readonly incomplete: Signal<boolean>;
     readonly layers: Signal<readonly WjPdfNoteLayer[]>;
     markSaved(data: WjPdfNotesData): boolean;
     moveLayer(id: string, index: number): boolean;
     readonly notes: Signal<readonly WjPdfNote[]>;
+    placeAt(clientX: number, clientY: number): WjPdfNotePlace | null;
     // (undocumented)
     redo(): boolean;
     // (undocumented)
@@ -412,6 +423,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly download: string;
     // (undocumented)
+    readonly drawingNote: string;
+    // (undocumented)
     readonly enterFullscreen: string;
     // (undocumented)
     readonly exitFullscreen: string;
@@ -419,6 +432,7 @@ export interface WjPdfTexts {
     readonly firstPage: string;
     // (undocumented)
     readonly highlightAll: string;
+    readonly highlightNote: string;
     // (undocumented)
     readonly lastPage: string;
     readonly linkToPage: (page: string) => string;
@@ -450,6 +464,8 @@ export interface WjPdfTexts {
     // (undocumented)
     readonly pageWidth: string;
     // (undocumented)
+    readonly pictureNote: string;
+    // (undocumented)
     readonly previousPage: string;
     // (undocumented)
     readonly previousResult: string;
@@ -464,6 +480,8 @@ export interface WjPdfTexts {
     readonly searchMissing: (count: string) => string;
     readonly searchPage: (page: string) => string;
     readonly sidePanel: string;
+    // (undocumented)
+    readonly textNote: string;
     readonly thumbnail: (page: string) => string;
     readonly thumbnails: string;
     readonly toolbar: string;
