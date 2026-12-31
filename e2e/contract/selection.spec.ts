@@ -181,7 +181,8 @@ test.describe('a drag', () => {
       const middle = line.y + line.height / 2;
       await page.mouse.move(line.x + 1, middle);
       await page.mouse.down();
-      await page.mouse.move(line.x + line.width / 2, middle);
+      // Little, as when a hand starts: the next one is already far.
+      await page.mouse.move(line.x + 3, middle);
       await page.mouse.move(line.x + line.width + 12, middle, { steps });
       await page.mouse.up();
       expect(same(await selected(page))).toBe(LINES[0]);

@@ -46,10 +46,24 @@ function press(offset: number, index = 0): void {
   document.getSelection()!.collapse(words(index), offset);
 }
 
+/** The pointer goes to a blank after the line, in as many moves as a real one needs. */
+function leave(y: number, init?: PointerEventInit): void {
+  send('pointermove', [380, y], init);
+  send('pointermove', [400, y], init);
+}
+
 describe('followWayOut', () => {
+  it('waits for the second move, or the browser would drag the text away', () => {
+    press(2);
+    send('pointermove', [380, letter(2)[1]]);
+    expect(selected()).toBe('');
+    send('pointermove', [400, letter(2)[1]]);
+    expect(selected()).toBe('rst line');
+  });
+
   it('selects up to the end of a line that the pointer has left at once', () => {
     press(2);
-    send('pointermove', [400, letter(2)[1]]);
+    leave(letter(2)[1]);
     expect(selected()).toBe('rst line');
   });
 
@@ -95,14 +109,14 @@ describe('followWayOut', () => {
   it('goes on with a selection from a press with Shift', () => {
     document.getSelection()!.setBaseAndExtent(words(), 0, words(), 5);
     send('pointerdown', letter(5), { shiftKey: true });
-    send('pointermove', [400, letter(5)[1]]);
+    leave(letter(5)[1]);
     expect(selected()).toBe('first line');
   });
 
   it('is only for a drag that selects, with one pointer that is no finger', () => {
     const away = (init?: PointerEventInit) => {
       press(2);
-      send('pointermove', [400, letter(2)[1]], init);
+      leave(letter(2)[1], init);
       return selected();
     };
     expect(away({ pointerType: 'touch' })).toBe('');
@@ -115,7 +129,7 @@ describe('followWayOut', () => {
   it('does nothing when the text is no longer on the way', () => {
     press(2);
     page.querySelector('span')!.style.top = '300px';
-    send('pointermove', [400, 60]);
+    leave(60);
     expect(selected()).toBe('');
   });
 
@@ -125,7 +139,7 @@ describe('followWayOut', () => {
     Reflect.deleteProperty(prototype, 'caretPositionFromPoint');
     try {
       press(2);
-      send('pointermove', [400, letter(2)[1]]);
+      leave(letter(2)[1]);
     } finally {
       Object.defineProperty(prototype, 'caretPositionFromPoint', newer);
     }

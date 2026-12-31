@@ -87,6 +87,10 @@ export function followWayOut(isSelecting: () => boolean, signal: AbortSignal): v
       isNew = false;
       // Else a double click has selected a word, or the reader drags what was selected before.
       isByLetter = selection.isCollapsed || isLonger;
+      // With the first move the browser looks whether what was pressed is selected, to drag it away:
+      // here it must not be yet. The second move finds the way from the press.
+      last = placeOf(event) ?? last;
+      return;
     }
     const from = last;
     last = placeOf(event);
