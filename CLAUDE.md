@@ -40,7 +40,7 @@ the three browsers on Linux.
 - One GitHub issue per branch, `<issue>-<short-slug>` off `main`, and a pull request with `Closes #<issue>`, or
   `Part of #<issue>` when something is missing.
 - Commits and titles are Conventional Commits. Pull requests are squash-merged.
-- Merging needs `ci-ok` green, SonarQube included. GitHub does not enforce it while the repository is private: check it by hand.
+- Merging needs `ci-ok` green, SonarQube included. The `main` ruleset enforces `ci-ok`.
 - release-please will write the version and the changelog from step 11: never edit them by hand. Publishing on npm is for good:
   only when the owner asks.
 
